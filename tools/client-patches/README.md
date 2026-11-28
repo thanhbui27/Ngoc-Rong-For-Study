@@ -25,3 +25,23 @@ remove only the previous bag effect, preserving titles in the 201–254 ID range
 
 The Unity project is outside this repository; an existing distributed player
 build requires a rebuild from these patched sources.
+
+
+## Full-body mount and back animation (V32)
+
+Apply `full-body-animation.patch` to `Assets/Scripts/Char.cs` after the earlier
+preview/title patches, and copy `FullBodyAnimation.cs` to `Assets/Scripts`.
+Copy `FullBodyAnimationCheck.cs` to `Assets/Editor` for the optional 45-case check.
+These files are already applied to the local NroHihi checkout.
+
+Mount parts 11–16 now use 12-pose, two-layer atlases: takeoff 0–3, flight 4–7,
+landing 8–11. Phase elapsed time resets when the mount state changes; the last
+launch/landing pose is held rather than looping. Other mounts keep their original
+frame logic. The 7 full-body dwarves on bag IDs 125–131 choose idle gestures while
+standing, walk frames while running and a tucked pose while jumping/falling.
+
+An existing distributed client still displays the 12-pose atlas as a single loop.
+Rebuild from the patched Unity source to enable the separate action states.
+Raw drawings and the actual built-in image_gen prompts are retained under
+`tools/part-editor/artwork/full-animation`; export them with
+`import_full_animation_art.py --snapshot PRE_V32_EXPORT`.

@@ -1,0 +1,22 @@
+{
+  "mode": "built-in image_gen",
+  "outputs": {
+    "mount-11": "f36f6dce-caed-46e1-b82b-af48a746f06a",
+    "mount-12": "86f05a5e-cb7a-4a36-a857-882aa56bae73",
+    "mount-13": "74d56634-c6f9-4f81-ae42-c63fe683ec40",
+    "mount-14": "8ab21177-5757-4881-b985-2e6c7ab0fec9",
+    "mount-15": "c0410ced-de6c-45fc-b69c-709f680fb389",
+    "mount-16": "98fa6f4e-e47b-4d44-99ae-a01b712df6c2",
+    "back-1109": "f944c1e7-9ac3-4066-87a0-37de4c82d0b8",
+    "back-1158": "f7dd50d8-966f-4691-845b-9725a5d90a4e",
+    "back-1159": "0436e58a-21a9-4e84-b9d4-5ef96a7b8cd4",
+    "back-1160": "711d8a2a-445d-45e5-9023-6cd3faa39621",
+    "back-1161": "68499726-00df-485f-8a7f-46794e66ecb4",
+    "back-1162": "bbda42b3-aadc-4ffc-ba6e-2f97a35d5abf",
+    "back-1163": "9575ad3c-716e-4eea-a5a7-b0dcb34dbcab",
+    "back-1164": "fead0f64-bbaf-4824-8b73-2f47b19dc363",
+    "back-1197": "2aafeb48-f04e-4b50-b4d8-4c0c102a4982",
+    "back-2106": "54e6cb4e-57b3-411a-ad4b-620cd52c0fe6"
+  },
+  "note": "Sprites newly drawn from their inventory reference; dwarf1164 background removed by image_gen edit"
+}

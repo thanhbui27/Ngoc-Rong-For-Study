@@ -175,3 +175,33 @@ Các ô body là vị trí trang bị, còn `type` là loại item; đừng dùn
   Both isolated SQL rehearsal runs produced identical results. Live V31 applied
   through the existing DBeaver tunnel without Docker; visual snapshots retained in
   `%TEMP%/nro-animation-recovery`.
+
+
+## V32 — User requested actual full-body action frames, superseding V31 icon motion
+
+- User corrected V31: the image was still an inventory icon and requested complete
+  character bodies, articulated limbs/wings and full mount actions. Generated 16
+  production sprite sheets with the built-in image_gen tool, one per requested
+  asset. Raw PNGs, generation identifiers and exact prompts are in
+  `tools/part-editor/artwork/full-animation/`. Dwarf1164's opaque background was
+  removed with a second built-in image_gen edit; export strips alpha<=8 noise.
+- Seven dwarves now have full arms/legs, four walking poses and four idle gesture
+  poses. Broom bristles deform, duck has wings/feet and flaps, sword has animated
+  flame silhouettes. Reused their 80 V31 output IDs 32615–32694 because they are
+  explicit replacements; no unallocated short IDs were exhausted or overwritten.
+- Six mount sets have 12 fully drawn poses: four launch, four flight, four land.
+  Phoenix/boar/beetles have complete bodies and moving wings/legs. Staff and ball
+  remain object mounts with shape/rotation/magic animation. Both native layers are
+  now 12-frame atlases; rear holds the full mount and lower foreground overlaps feet.
+- Local Unity Char.cs and FullBodyAnimation.cs select the proper action state.
+  The portable patch and installation steps are in tools/client-patches/README.md.
+  Existing distributed player builds require a rebuild for state selection.
+- Preserved all 17 genuine source-animation sets restored in V31. V32 only changes
+  twelve named-atlas frame counts and editor versions to data33/item31; the flag,
+  item, part, costume and pet tables remain identical to the pre-V32 export.
+- Asset verification passed at x1–x4 for 152 drawn poses/368 runtime PNGs; SQL ran
+  twice identically against temporary table copies. C# selectors compiled and passed
+  45 state/boundary checks outside Unity using a minimal editor-attribute stub.
+- Windows became locked while work was underway. User has been asked to unlock;
+  direct Unity refresh/compilation/render verification is pending until unlocked.
+  Do not report native visual checks as passed before that verification.

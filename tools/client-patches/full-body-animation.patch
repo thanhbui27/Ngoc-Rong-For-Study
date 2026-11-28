@@ -1,0 +1,68 @@
+--- a/Assets/Scripts/Char.cs
++++ b/Assets/Scripts/Char.cs
+@@ -4443,8 +4443,21 @@
+ 		isEndMount = false;
+ 	}
+ 
++    private int fullMountPhase = -1;
++    private int fullMountTicks;
++
++    public int getFullMountFrame(int count)
++    {
++        return FullBodyAnimation.MountFrame(idMount - ID_NEW_MOUNT, count,
++            fullMountPhase < 0 ? 1 : fullMountPhase, fullMountTicks, frameNewMount);
++    }
++
+ 	public void updateMount()
+ 	{
++        int nextPhase = FullBodyAnimation.MountPhase(isStartMount, isMount, isEndMount);
++        if (nextPhase != fullMountPhase) { fullMountPhase = nextPhase; fullMountTicks = 0; }
++        else fullMountTicks++;
++
+ 		frameMount++;
+ 		if (frameMount > FrameMount.Length - 1)
+ 		{
+@@ -4601,7 +4614,7 @@
+ 			{
+ 				string nameImg = strMount + (idMount - ID_NEW_MOUNT) + "_0";
+ 				FrameImage fraImage = mSystem.getFraImage(nameImg);
+-				fraImage?.drawFrame(frameNewMount / 2 % fraImage.nFrame, xMount, yMount + fy, transMount, 3, g);
++				fraImage?.drawFrame(getFullMountFrame(fraImage.nFrame), xMount, yMount + fy, transMount, 3, g);
+ 			}
+ 			else
+ 			{
+@@ -4647,7 +4660,7 @@
+ 			{
+ 				string nameImg2 = strMount + (idMount - ID_NEW_MOUNT) + "_0";
+ 				FrameImage fraImage2 = mSystem.getFraImage(nameImg2);
+-				fraImage2?.drawFrame(frameNewMount / 2 % fraImage2.nFrame, xMount, yMount + fy, transMount, 3, g);
++				fraImage2?.drawFrame(getFullMountFrame(fraImage2.nFrame), xMount, yMount + fy, transMount, 3, g);
+ 			}
+ 			else
+ 			{
+@@ -4708,7 +4721,7 @@
+ 			{
+ 				string nameImg = strMount + (idMount - ID_NEW_MOUNT) + "_1";
+ 				FrameImage fraImage = mSystem.getFraImage(nameImg);
+-				fraImage?.drawFrame(frameNewMount / 2 % fraImage.nFrame, xMount, yMount + fy, transMount, 3, g);
++				fraImage?.drawFrame(getFullMountFrame(fraImage.nFrame), xMount, yMount + fy, transMount, 3, g);
+ 			}
+ 			else if (isSpeacialMount)
+ 			{
+@@ -4759,7 +4772,7 @@
+ 			{
+ 				string nameImg2 = strMount + (idMount - ID_NEW_MOUNT) + "_1";
+ 				FrameImage fraImage2 = mSystem.getFraImage(nameImg2);
+-				fraImage2?.drawFrame(frameNewMount / 2 % fraImage2.nFrame, xMount, yMount + fy, transMount, 3, g);
++				fraImage2?.drawFrame(getFullMountFrame(fraImage2.nFrame), xMount, yMount + fy, transMount, 3, g);
+ 				return;
+ 			}
+ 			if (isSpeacialMount)
+@@ -6396,6 +6409,7 @@
+ 				b = 1;
+ 			}
+ 		}
++		b = (sbyte)FullBodyAnimation.BackFrame(bag, id.Length, statusMe, fBag, b);
+ 		SmallImage.drawSmallImage(g, id[b], x + ((dir != 1) ? num : (-num)), y - num2, (dir != 1) ? 2 : 0, StaticObj.VCENTER_HCENTER);
+ 	}
+ 
