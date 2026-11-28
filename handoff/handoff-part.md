@@ -145,3 +145,33 @@ Các ô body là vị trí trang bị, còn `type` là loại item; đừng dùn
 - Evidence: `tools/client-patches/visual-equipment-verification.json`. The local
   one-use Unity editor helper has unsubscribed itself; its login request file was
   deleted immediately after use. Temporary DB credential copy was removed.
+
+
+## 2026-11-28 — V31, animated mounts and back accessories
+
+- User asked to restore animations for the V30 static fallbacks. Searched all
+  source icon sets, clone references, Unity Resources and both packaged clients
+  (`Mod Local.rar`, `NroHihi/pc.rar`; extracted resource metadata only).
+- Restored 17 original sequences after visually checking complete frame cycles:
+  1013; 1025–1027; 1100; 1112; 1128–1130; 1137–1140; 1149; 1185–1186; 1231.
+  Sword swing arcs and the glowing wooden staff were wrongly classified as
+  different artwork in V30. Gold weapon icons have duplicates at 20526/20539/
+  20552; their real 12-frame sequences were present under 20514–20551.
+- The remaining 10 back accessories and 6 mounts have no original sequence in
+  any inspected source. User explicitly approved creating motion from their own
+  artwork ("bạn tự tạo luôn đi bro"). Generated eight-frame gentle float/tilt
+  cycles with the original pixels, colors and alpha; this is derived motion,
+  not restored wing/body animation. The 17 recovered original sequences stay intact.
+- All 27 back-accessory flag IDs 110–136 remain stable. Added 80 image IDs
+  32615–32694 at x1–x4. Six mount front atlases mount_11_1 through mount_16_1 now
+  have 8 frames; transparent back layers and mount 66's existing animation stay intact.
+- V31 changes only flag_bag.icon_data, six img_by_name.n_frame entries and editor
+  versions (data=32/item=30). No item names, item parts or costume/pet tables change.
+- `restore_source_animations.py --snapshot PRE_V31_EXPORT --animate-missing`
+  documents reproducible generation; its manifest is `restored-animation-frames.json`.
+  It supersedes V30's static-fallback classification for these 33 items.
+- `verify_animation_recovery.py` checks actual frame differences, all four zooms,
+  atlas slicing, bounds, hashes, exact expected SQL rows and unchanged item/part data.
+  Both isolated SQL rehearsal runs produced identical results. Live V31 applied
+  through the existing DBeaver tunnel without Docker; visual snapshots retained in
+  `%TEMP%/nro-animation-recovery`.
