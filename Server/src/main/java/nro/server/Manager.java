@@ -596,6 +596,7 @@ public class Manager {
             Log.success("Load side task thành công (" + SIDE_TASKS_TEMPLATE.size() + ")");
 
             // load item template
+            nro.models.item.ItemIdAliases.load(con);
             // Item IDs are implicit list indexes in the client item-data protocol.
             ps = con.prepareStatement("select * from item_template order by id");
             rs = ps.executeQuery();

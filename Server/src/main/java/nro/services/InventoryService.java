@@ -59,7 +59,7 @@ public class InventoryService {
 
     private boolean existItemInList(List<Item> list, int tempId) {
         for (int i = 0; i < list.size(); i++) {
-            if (list.get(i).isNotNullItem() && list.get(i).template.id == tempId) {
+            if (list.get(i).isNotNullItem() && nro.models.item.ItemIdAliases.same(list.get(i).template.id, tempId)) {
                 return true;
             }
         }
@@ -82,7 +82,7 @@ public class InventoryService {
         }
 
         // quả trứng
-        if (item.template.id == 568) {
+        if (nro.models.item.ItemIdAliases.same(item.template.id, 568)) {
             if (player.mabuEgg == null) {
                 MabuEgg.createMabuEgg(player);
             }
@@ -90,12 +90,12 @@ public class InventoryService {
         }
 
         // tennis spaceship
-        if (item.template.id == 453) {
+        if (nro.models.item.ItemIdAliases.same(item.template.id, 453)) {
             player.haveTennisSpaceShip = true;
             return true;
         }
         // đùi gà nướng
-        if (item.template.id == 74) {
+        if (nro.models.item.ItemIdAliases.same(item.template.id, 74)) {
             player.nPoint.setFullHpMp();
             PlayerService.gI().sendInfoHpMp(player);
             return true;
@@ -128,7 +128,7 @@ public class InventoryService {
         }
 
         // mở rộng hành trang - rương đồ
-        if (item.template.id == 517) {
+        if (nro.models.item.ItemIdAliases.same(item.template.id, 517)) {
             if (player.inventory.itemsBag.size() < 60) {
                 player.inventory.itemsBag.add(ItemService.gI().createItemNull());
                 return true;
@@ -136,7 +136,7 @@ public class InventoryService {
                 Service.getInstance().sendThongBaoOK(player, "Hành trang của bạn đã đạt tối đa");
                 return false;
             }
-        } else if (item.template.id == 518) {
+        } else if (nro.models.item.ItemIdAliases.same(item.template.id, 518)) {
             if (player.inventory.itemsBox.size() < 60) {
                 player.inventory.itemsBox.add(ItemService.gI().createItemNull());
                 return true;
@@ -144,7 +144,7 @@ public class InventoryService {
                 Service.getInstance().sendThongBaoOK(player, "Rương đồ của bạn đã đạt tối đa");
                 return false;
             }
-        } else if (item.template.id == 988) {
+        } else if (nro.models.item.ItemIdAliases.same(item.template.id, 988)) {
             if (player.inventory.getGoldLimit() < 10000000000L) {
                 player.inventory.goldLimit += 100000000;
                 Service.getInstance().sendThongBao(player, "Giới hạn vàng của bạn đã tăng lên 100Tr\n"
@@ -205,7 +205,7 @@ public class InventoryService {
             }
             assert itemo != null;
             for (Item it : items) {
-                if (it.isNotNullItem() && it.template.id == item.template.id) {
+                if (it.isNotNullItem() && nro.models.item.ItemIdAliases.same(it.template.id, item.template.id)) {
                     for (ItemOption io : it.itemOptions) {
                         if (io.optionTemplate.id == optionId) {
                             if (itemo.param > 0) {
@@ -223,7 +223,7 @@ public class InventoryService {
         // item tăng số lượng
         if (isItemIncremental(item)) {
             for (Item it : items) {
-                if (it.isNotNullItem() && it.template.id == item.template.id) {
+                if (it.isNotNullItem() && nro.models.item.ItemIdAliases.same(it.template.id, item.template.id)) {
                     if (item.template.id != 457
                             && item.template.type != 14
                             && item.template.id != 590
@@ -273,7 +273,7 @@ public class InventoryService {
     }
 
     private boolean isItemIncremental(Item item) { // item cộng dồn số lượng
-        if (item.template.id == 454 || item.template.id == 921) {
+        if (nro.models.item.ItemIdAliases.same(item.template.id, 454) || nro.models.item.ItemIdAliases.same(item.template.id, 921)) {
             return false;
         }
         switch (item.template.type) {
@@ -746,7 +746,7 @@ public class InventoryService {
         if (item != null) {
             for (Item it : items) {
                 if (item.equals(it)) {
-                    if (item.template.id == 933) {
+                    if (nro.models.item.ItemIdAliases.same(item.template.id, 933)) {
                         for (ItemOption io : item.itemOptions) {
                             if (io.optionTemplate.id == 31) {
                                 io.param -= quantity;
@@ -824,7 +824,7 @@ public class InventoryService {
 
     public Item findItem(List<Item> list, int tempId) {
         for (Item item : list) {
-            if (item.isNotNullItem() && item.template.id == tempId) {
+            if (item.isNotNullItem() && nro.models.item.ItemIdAliases.same(item.template.id, tempId)) {
                 return item;
             }
         }
@@ -834,7 +834,7 @@ public class InventoryService {
     /// item sự kiện
     public Item findVeTangNgoc(Player player) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && (item.template.id == 2023)) {
+            if (item.isNotNullItem() && (nro.models.item.ItemIdAliases.same(item.template.id, 2023))) {
                 return item;
             }
         }
@@ -843,7 +843,7 @@ public class InventoryService {
 
     public Item findBuaBaoVeNangCap(Player player) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && item.template.id == 2019) {
+            if (item.isNotNullItem() && nro.models.item.ItemIdAliases.same(item.template.id, 2019)) {
                 return item;
             }
         }
@@ -852,7 +852,7 @@ public class InventoryService {
 
     public Item finditemnguyenlieuKeo(Player player) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && (item.template.id == 2013) && item.quantity >= 10) {
+            if (item.isNotNullItem() && (nro.models.item.ItemIdAliases.same(item.template.id, 2013)) && item.quantity >= 10) {
                 return item;
             }
         }
@@ -861,7 +861,7 @@ public class InventoryService {
 
     public Item finditemnguyenlieuBanh(Player player) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && (item.template.id == 2014) && item.quantity >= 10) {
+            if (item.isNotNullItem() && (nro.models.item.ItemIdAliases.same(item.template.id, 2014)) && item.quantity >= 10) {
                 return item;
             }
         }
@@ -870,7 +870,7 @@ public class InventoryService {
 
     public Item finditemnguyenlieuBingo(Player player) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && (item.template.id == 2015) && item.quantity >= 10) {
+            if (item.isNotNullItem() && (nro.models.item.ItemIdAliases.same(item.template.id, 2015)) && item.quantity >= 10) {
                 return item;
             }
         }
@@ -879,7 +879,7 @@ public class InventoryService {
 
     public Item finditemnguyenlieuGiokeo(Player player) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && (item.template.id == 2016) && item.quantity >= 3) {
+            if (item.isNotNullItem() && (nro.models.item.ItemIdAliases.same(item.template.id, 2016)) && item.quantity >= 3) {
                 return item;
             }
         }
@@ -888,7 +888,7 @@ public class InventoryService {
 
     public Item finditemnguyenlieuVe(Player player) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && (item.template.id == 2018) && item.quantity >= 3) {
+            if (item.isNotNullItem() && (nro.models.item.ItemIdAliases.same(item.template.id, 2018)) && item.quantity >= 3) {
                 return item;
             }
         }
@@ -897,7 +897,7 @@ public class InventoryService {
 
     public Item finditemnguyenlieuHopmaquy(Player player) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && (item.template.id == 2017) && item.quantity >= 3) {
+            if (item.isNotNullItem() && (nro.models.item.ItemIdAliases.same(item.template.id, 2017)) && item.quantity >= 3) {
                 return item;
             }
         }
@@ -906,7 +906,7 @@ public class InventoryService {
 
     public Item finditemBongHoa(Player player, int soluong) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && (item.template.id == 589) && item.quantity >= soluong) {
+            if (item.isNotNullItem() && (nro.models.item.ItemIdAliases.same(item.template.id, 589)) && item.quantity >= soluong) {
                 return item;
             }
         }
@@ -915,12 +915,12 @@ public class InventoryService {
 
     public boolean finditemWoodChest(Player player) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && item.template.id == 570) {
+            if (item.isNotNullItem() && nro.models.item.ItemIdAliases.same(item.template.id, 570)) {
                 return false;
             }
         }
         for (Item item : player.inventory.itemsBox) {
-            if (item.isNotNullItem() && item.template.id == 570) {
+            if (item.isNotNullItem() && nro.models.item.ItemIdAliases.same(item.template.id, 570)) {
                 return false;
             }
         }
@@ -929,7 +929,7 @@ public class InventoryService {
 
     public Item finditemKeoGiangSinh(Player player) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && item.template.id == 2026) {
+            if (item.isNotNullItem() && nro.models.item.ItemIdAliases.same(item.template.id, 2026)) {
                 return item;
             }
         }
@@ -938,7 +938,7 @@ public class InventoryService {
 
     public Item findItem(Player player, int id, int quantity) {
         for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && (item.template.id == id) && item.quantity >= quantity) {
+            if (item.isNotNullItem() && (nro.models.item.ItemIdAliases.same(item.template.id, id)) && item.quantity >= quantity) {
                 return item;
             }
         }
@@ -954,7 +954,7 @@ public class InventoryService {
     }
 
     private boolean in(Item item, int... items) {
-        return IntStream.of(items).anyMatch(id -> (item.isNotNullItem() && item.template.id == id));
+        return IntStream.of(items).anyMatch(id -> (item.isNotNullItem() && nro.models.item.ItemIdAliases.same(item.template.id, id)));
     }
 
     public Item findMealChangeDestroyClothes(Player player) {

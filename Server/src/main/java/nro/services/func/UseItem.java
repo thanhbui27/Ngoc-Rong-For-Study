@@ -234,7 +234,7 @@ public class UseItem {
         if (player.zone != null) {
             int count = player.zone.getSatellites().size();
             if (count < 3) {
-                switch (item.template.id) {
+                switch (nro.models.item.ItemIdAliases.behaviorId(item.template.id)) {
                     case ConstItem.VE_TINH_TRI_LUC:
                         satellite = new SatelliteMP(player.zone, ConstItem.VE_TINH_TRI_LUC, player.location.x,
                                 player.location.y, player);
@@ -307,7 +307,7 @@ public class UseItem {
                     Service.getInstance().sendThongBao(pl, "Bạn nhận được " + caiTrang.Name() + " từ " + item.Name());
                 }
             } else {
-                switch (item.template.id) {
+                switch (nro.models.item.ItemIdAliases.behaviorId(item.template.id)) {
                     case ConstItem.GOI_10_RADA_DO_NGOC:
                         findNamekBall(pl, item);
                         break;
@@ -759,7 +759,7 @@ public class UseItem {
     }
 
     private void useItemChangeFlagBag(Player player, Item item) {
-        switch (item.template.id) {
+        switch (nro.models.item.ItemIdAliases.behaviorId(item.template.id)) {
             case 865: // kiem Z
                 if (!player.effectFlagBag.useKiemz) {
                     player.effectFlagBag.reset();
@@ -1705,7 +1705,7 @@ public class UseItem {
 
     private void useItemTime(Player pl, Item item) {
         boolean updatePoint = false;
-        switch (item.template.id) {
+        switch (nro.models.item.ItemIdAliases.behaviorId(item.template.id)) {
             case 382: // bổ huyết
                 if (pl.itemTime.isUseBoHuyet2) {
                     Service.getInstance().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
@@ -1961,7 +1961,7 @@ public class UseItem {
             return;
         }
         try {
-            switch (item.template.id) {
+            switch (nro.models.item.ItemIdAliases.behaviorId(item.template.id)) {
                 case 402: // skill 1
                     if (SkillUtil.upSkillPet(pl.pet.playerSkill.skills, 0)) {
                         Service.getInstance().chatJustForMe(pl, pl.pet, "Cảm ơn sư phụ");

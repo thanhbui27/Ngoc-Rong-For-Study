@@ -393,7 +393,7 @@ public class NPoint {
         resetPoint();
         for (Item item : this.player.inventory.itemsBody) {
             if (item.isNotNullItem()) {
-                int tempID = item.template.id;
+                int tempID = nro.models.item.ItemIdAliases.behaviorId(item.template.id);
                 if (tempID >= 592 && tempID <= 594) {
                     teleport = true;
                 }
@@ -412,7 +412,7 @@ public class NPoint {
         if (Manager.EVENT_SEVER == 3) {
             if (!this.player.isBoss && !this.player.isMiniPet) {
                 if (itemsBody.get(5).isNotNullItem()) {
-                    int tempID = itemsBody.get(5).getId();
+                    int tempID = nro.models.item.ItemIdAliases.behaviorId(itemsBody.get(5).getId());
                     switch (tempID) {
                         case 386:
                         case 389:

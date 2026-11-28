@@ -366,7 +366,7 @@ public class EffectSkin {
             }
             for (Player pl : players) {
                 Item ct = pl.inventory.itemsBody.get(5);
-                if (ct.isNotNullItem() && ct.template.id >= 618 && ct.template.id <= 626) {
+                if (ct.isNotNullItem() && nro.models.item.ItemIdAliases.behaviorId(ct.template.id) >= 618 && nro.models.item.ItemIdAliases.behaviorId(ct.template.id) <= 626) {
                     for (ItemOption io : ct.itemOptions) {
                         if (io.optionTemplate.id == 147
                                 || io.optionTemplate.id == 77

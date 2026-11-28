@@ -62,7 +62,7 @@ public class SetClothes {
         }
         Item ct = this.player.inventory.itemsBody.get(5);
         if (ct.isNotNullItem()) {
-            switch (ct.template.id) {
+            switch (nro.models.item.ItemIdAliases.behaviorId(ct.template.id)) {
                 case 618:
                 case 619:
                 case 620:
@@ -72,7 +72,7 @@ public class SetClothes {
                 case 624:
                 case 626:
                 case 627:
-                    this.ctHaiTac = ct.template.id;
+                    this.ctHaiTac = nro.models.item.ItemIdAliases.behaviorId(ct.template.id);
                     break;
             }
         }

@@ -168,7 +168,7 @@ public class ItemService {
     }
 
     public ItemTemplate getTemplate(int id) {
-        return Manager.ITEM_TEMPLATES.get(id);
+        return Manager.ITEM_TEMPLATES.get(nro.models.item.ItemIdAliases.resolve(id));
     }
 
     public boolean isItemActivation(Item item) {
@@ -271,7 +271,7 @@ public class ItemService {
 
     public int getPercentTrainArmor(Item item) {
         if (item != null) {
-            switch (item.template.id) {
+            switch (nro.models.item.ItemIdAliases.behaviorId(item.template.id)) {
                 case 529:
                 case 534:
                     return 10;
@@ -291,7 +291,7 @@ public class ItemService {
 
     public boolean isTrainArmor(Item item) {
         if (item != null) {
-            switch (item.template.id) {
+            switch (nro.models.item.ItemIdAliases.behaviorId(item.template.id)) {
                 case 529:
                 case 534:
                 case 530:
