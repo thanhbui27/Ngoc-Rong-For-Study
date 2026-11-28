@@ -20,6 +20,16 @@ public static class FullBodyAnimation
         return (phase == 2 ? 8 : 0) + frame;
     }
 
+    public static int MountYOffset(int mountPart, int count)
+    {
+        if (count != 12) return 0;
+        // The native anchor is the rider's feet. Align the staff shaft and ball
+        // surface there; creatures already have their saddle/back at this point.
+        if (mountPart == 11) return -17;
+        if (mountPart == 12) return 31;
+        return 0;
+    }
+
     public static int BackFrame(int bag, int count, int status, int tick, int legacy)
     {
         bool fullDwarf = bag >= 125 && bag <= 131;

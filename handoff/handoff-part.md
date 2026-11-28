@@ -202,6 +202,23 @@ Các ô body là vị trí trang bị, còn `type` là loại item; đừng dùn
 - Asset verification passed at x1–x4 for 152 drawn poses/368 runtime PNGs; SQL ran
   twice identically against temporary table copies. C# selectors compiled and passed
   45 state/boundary checks outside Unity using a minimal editor-attribute stub.
-- Windows became locked while work was underway. User has been asked to unlock;
-  direct Unity refresh/compilation/render verification is pending until unlocked.
-  Do not report native visual checks as passed before that verification.
+- User unlocked Windows; native Unity 2022.3.62f2 compiled the patched client.
+  All 50 selector/state/anchor checks passed in Unity. Native rendering exposed
+  staff/ball alignment defects; mount parts 11/12 now offset the atlas by -17/+31
+  logical pixels, respectively. Creature saddle/back positions remain unchanged.
+- V32 resources/server changes were pushed in e08f67644 and deployed successfully
+  without Docker (GitHub Actions run 46153091479, completed 2026-11-28 21:12 +07).
+  Production reported no pending migrations and restarted services.
+- Cleared the local Unity RMS cache with a retained directory backup, downloaded
+  again and logged into the authorized test account via a one-use local request.
+  All 160 back-frame PNGs and all 12 mount atlases downloaded by the native client
+  match the repository bytes; all atlas frame counts are 12.
+- Native preview used the normal Char mount renderer and movement in Kame, with a
+  temporary client-only equipment-array copy, then restored the original array.
+  Six full-body mounts rendered advancing flight frames; original and generated
+  back animations advanced too. No server-side purchase/equipment changes were
+  needed for these animation checks. Evidence is in
+  tools/client-patches/full-body-animation-verification.json.
+- The portable Unity patch includes the final anchor corrections. The deployed
+  server serves the new artwork, but older distributed player executables still
+  require rebuilding from the patched client for separate action-state selection.

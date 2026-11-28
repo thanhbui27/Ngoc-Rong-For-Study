@@ -28,6 +28,11 @@ public static class FullBodyAnimationCheck
             require(FullBodyAnimation.MountFrame(part, 12, 2, 0, 99) == 8);
             require(FullBodyAnimation.MountFrame(part, 12, 2, 50, 99) == 11);
         }
+        require(FullBodyAnimation.MountYOffset(11, 12) == -17);
+        require(FullBodyAnimation.MountYOffset(12, 12) == 31);
+        require(FullBodyAnimation.MountYOffset(16, 12) == 0);
+        require(FullBodyAnimation.MountYOffset(66, 12) == 0);
+        require(FullBodyAnimation.MountYOffset(11, 8) == 0);
         require(FullBodyAnimation.MountFrame(66, 8, 0, 0, 14) == 7);
         require(FullBodyAnimation.MountFrame(11, 1, 2, 99, 99) == 0);
         require(FullBodyAnimation.BackFrame(128, 8, 1, 0, 7) == 0);

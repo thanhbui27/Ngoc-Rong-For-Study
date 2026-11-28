@@ -1,0 +1,64 @@
+{
+  "verifiedAt": "2026-11-28",
+  "serverCommit": "e08f67644",
+  "deploy": {
+    "run": 46153091479,
+    "conclusion": "success",
+    "dockerUsed": false,
+    "schema": 32,
+    "dataVersion": 33,
+    "itemVersion": 31
+  },
+  "assets": {
+    "passed": true,
+    "fullBodyBacks": 10,
+    "fullMounts": 6,
+    "drawnPoses": 152,
+    "mountStates": [
+      "takeoff",
+      "flight",
+      "landing"
+    ],
+    "zooms": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "exportedPngs": 368,
+    "unchangedItemsAndParts": true
+  },
+  "unitySelectors": {
+    "passed": true,
+    "checks": 50
+  },
+  "nativeUnity": {
+    "passed": true,
+    "flagSets": 27,
+    "mountSets": 12,
+    "downloadedFrameImages": 160,
+    "originalRenderedFrameIndices": 8,
+    "derivedRenderedFrameIndices": 3,
+    "equipmentUnchanged": true,
+    "nativeRenderedMounts": [
+      1092,
+      1131,
+      1144,
+      1172,
+      1252,
+      1253
+    ]
+  },
+  "downloadedCache": {
+    "backFramePngs": 160,
+    "mountAtlases": 12,
+    "newV32Files": 92,
+    "allMatchRepositoryBytes": true
+  },
+  "nativePreviewMode": "Normal Char renderer and movement; temporary local equipment array, restored after rendering; no inventory RPC mutations",
+  "finalMountAnchors": {
+    "11": -17,
+    "12": 31
+  },
+  "distributedClientRequiresRebuild": true
+}

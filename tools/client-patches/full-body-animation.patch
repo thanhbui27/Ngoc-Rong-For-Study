@@ -1,6 +1,6 @@
 --- a/Assets/Scripts/Char.cs
 +++ b/Assets/Scripts/Char.cs
-@@ -4443,8 +4443,21 @@
+@@ -4443,8 +4443,26 @@
  		isEndMount = false;
  	}
  
@@ -13,6 +13,11 @@
 +            fullMountPhase < 0 ? 1 : fullMountPhase, fullMountTicks, frameNewMount);
 +    }
 +
++    private int getFullMountY(int count)
++    {
++        return yMount + fy + FullBodyAnimation.MountYOffset(idMount - ID_NEW_MOUNT, count);
++    }
++
  	public void updateMount()
  	{
 +        int nextPhase = FullBodyAnimation.MountPhase(isStartMount, isMount, isEndMount);
@@ -22,43 +27,43 @@
  		frameMount++;
  		if (frameMount > FrameMount.Length - 1)
  		{
-@@ -4601,7 +4614,7 @@
+@@ -4601,7 +4619,7 @@
  			{
  				string nameImg = strMount + (idMount - ID_NEW_MOUNT) + "_0";
  				FrameImage fraImage = mSystem.getFraImage(nameImg);
 -				fraImage?.drawFrame(frameNewMount / 2 % fraImage.nFrame, xMount, yMount + fy, transMount, 3, g);
-+				fraImage?.drawFrame(getFullMountFrame(fraImage.nFrame), xMount, yMount + fy, transMount, 3, g);
++				fraImage?.drawFrame(getFullMountFrame(fraImage.nFrame), xMount, getFullMountY(fraImage.nFrame), transMount, 3, g);
  			}
  			else
  			{
-@@ -4647,7 +4660,7 @@
+@@ -4647,7 +4665,7 @@
  			{
  				string nameImg2 = strMount + (idMount - ID_NEW_MOUNT) + "_0";
  				FrameImage fraImage2 = mSystem.getFraImage(nameImg2);
 -				fraImage2?.drawFrame(frameNewMount / 2 % fraImage2.nFrame, xMount, yMount + fy, transMount, 3, g);
-+				fraImage2?.drawFrame(getFullMountFrame(fraImage2.nFrame), xMount, yMount + fy, transMount, 3, g);
++				fraImage2?.drawFrame(getFullMountFrame(fraImage2.nFrame), xMount, getFullMountY(fraImage2.nFrame), transMount, 3, g);
  			}
  			else
  			{
-@@ -4708,7 +4721,7 @@
+@@ -4708,7 +4726,7 @@
  			{
  				string nameImg = strMount + (idMount - ID_NEW_MOUNT) + "_1";
  				FrameImage fraImage = mSystem.getFraImage(nameImg);
 -				fraImage?.drawFrame(frameNewMount / 2 % fraImage.nFrame, xMount, yMount + fy, transMount, 3, g);
-+				fraImage?.drawFrame(getFullMountFrame(fraImage.nFrame), xMount, yMount + fy, transMount, 3, g);
++				fraImage?.drawFrame(getFullMountFrame(fraImage.nFrame), xMount, getFullMountY(fraImage.nFrame), transMount, 3, g);
  			}
  			else if (isSpeacialMount)
  			{
-@@ -4759,7 +4772,7 @@
+@@ -4759,7 +4777,7 @@
  			{
  				string nameImg2 = strMount + (idMount - ID_NEW_MOUNT) + "_1";
  				FrameImage fraImage2 = mSystem.getFraImage(nameImg2);
 -				fraImage2?.drawFrame(frameNewMount / 2 % fraImage2.nFrame, xMount, yMount + fy, transMount, 3, g);
-+				fraImage2?.drawFrame(getFullMountFrame(fraImage2.nFrame), xMount, yMount + fy, transMount, 3, g);
++				fraImage2?.drawFrame(getFullMountFrame(fraImage2.nFrame), xMount, getFullMountY(fraImage2.nFrame), transMount, 3, g);
  				return;
  			}
  			if (isSpeacialMount)
-@@ -6396,6 +6409,7 @@
+@@ -6396,6 +6414,7 @@
  				b = 1;
  			}
  		}
