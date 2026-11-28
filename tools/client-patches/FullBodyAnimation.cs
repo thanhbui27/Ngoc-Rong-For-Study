@@ -30,10 +30,14 @@ public static class FullBodyAnimation
         return 0;
     }
 
+    public static bool UsesDwarfActions(int bag, int count)
+    {
+        return bag >= 125 && bag <= 131 && count == 8;
+    }
+
     public static int BackFrame(int bag, int count, int status, int tick, int legacy)
     {
-        bool fullDwarf = bag >= 125 && bag <= 131;
-        if (!fullDwarf || count != 8) return legacy;
+        if (!UsesDwarfActions(bag, count)) return legacy;
         // The first four frames are idle gestures; the last four are walking.
         if (status == 2) return 4 + tick / 4 % 4;
         if (status == 3 || status == 4 || status == 9 || status == 10) return 3;

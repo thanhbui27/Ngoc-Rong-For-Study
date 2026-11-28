@@ -39,6 +39,12 @@ public static class FullBodyAnimationCheck
         require(FullBodyAnimation.BackFrame(128, 8, 2, 0, 0) == 4);
         require(FullBodyAnimation.BackFrame(128, 8, 3, 0, 0) == 3);
         require(FullBodyAnimation.BackFrame(69, 11, 2, 0, 6) == 6);
+        require(FullBodyAnimation.UsesDwarfActions(125, 8));
+        require(!FullBodyAnimation.UsesDwarfActions(124, 8));
+        require(!FullBodyAnimation.UsesDwarfActions(125, 1));
+        require(FullBodyAnimation.BackFrame(128, 8, 2, 4, 0) == 5);
+        require(FullBodyAnimation.BackFrame(128, 8, 2, 8, 0) == 6);
+        require(FullBodyAnimation.BackFrame(128, 8, 2, 12, 0) == 7);
         string folder = Path.Combine(Path.GetTempPath(), "nro-animation-recovery");
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "full-body-state-check.json"),

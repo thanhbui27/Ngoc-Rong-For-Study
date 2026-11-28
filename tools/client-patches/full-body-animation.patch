@@ -63,6 +63,15 @@
  				return;
  			}
  			if (isSpeacialMount)
+@@ -6387,7 +6405,7 @@
+ 				}
+ 			}
+ 		}
+-		else if (id.Length > 1 && (b == 0 || b == 1) && statusMe != 1 && statusMe != 6)
++		else if (!FullBodyAnimation.UsesDwarfActions(bag, id.Length) && id.Length > 1 && (b == 0 || b == 1) && statusMe != 1 && statusMe != 6)
+ 		{
+ 			fBag = 0;
+ 			b = 0;
 @@ -6396,6 +6414,7 @@
  				b = 1;
  			}
