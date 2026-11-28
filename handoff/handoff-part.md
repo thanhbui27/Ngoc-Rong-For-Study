@@ -222,3 +222,53 @@ Các ô body là vị trí trang bị, còn `type` là loại item; đừng dùn
 - The portable Unity patch includes the final anchor corrections. The deployed
   server serves the new artwork, but older distributed player executables still
   require rebuilding from the patched client for separate action-state selection.
+
+
+## V33–V37 — Exhaustive catalog verification and repairs
+
+- User requested testing everything. Complete per-ID evidence is now in
+  `tools/client-patches/exhaustive-visual-verification.json`; its companion Markdown
+  explains scope and limitations. 1520 named visual/equipment entries were checked
+  through actual BE equipment methods on three races: 4560 attempts, zero errors.
+  The isolated JVM bypasses only server bootstrap and does not write to DB.
+- Native Unity rendered all 1469 ready entries for at least 96 cycles and both
+  directions. Costumes covered all 33 poses; mini pets covered native movement
+  poses. Compared 2203 named inventory templates and all 13288 referenced icon IDs
+  against native downloaded metadata/cache. Decoded 53212 existing referenced
+  x1–x4 PNGs. Unnamed reserved templates were excluded.
+- Final 136-item regression passed: all 118 mini pets, seven dwarf backs, recovered
+  costume art, blue fusion costumes 1869/2662 and transparent-layer mount 897.
+  All seven dwarves advanced walking frames [4,5,6,7]. No unexpected native image,
+  equipment or rendering errors remain in the measured scope. Also passed 20 Java
+  unit tests, five clone mapping tests and 56 native Unity state/selector checks.
+- 51 entries remain blocked: 30 costumes, seven backs, 12 follow pets, one title
+  and malformed ordinary test shirt 1273. They are not counted as renderable.
+  The 19 source icon IDs still absent belong to blocked entries. Missing original
+  frame art remains unavailable; keep the user's requested equip guards.
+- V33: reject actual alpha-empty/1px costume art; validate clothing part types
+  both at equip and for previously saved appearances. Fixed 13 item icon fields
+  and published 36 existing missing source icons at x1–x4.
+- V34: normalize five negative frame sentinels in parts 2098/2118; use 2955 as a
+  transparent layer. New part loads normalize future negative image IDs too.
+  Native mini-pet rendering restores rear wings behind a full body and skips
+  redundant heads in jump/fall poses. Local Char.cs patched; portable diff is
+  `tools/client-patches/mini-pet-layering.patch`.
+- V35/V36: recover 14 missing/empty low-zoom files and 112 placeholder zoom files
+  from intact same-ID art at another zoom. Of the latter, 111 restore visible art;
+  one is an equivalent single-pixel layer. Manifests under tools/part-editor retain
+  source zooms, dimensions and hashes. Nine affected costume items were re-rendered.
+- V37: blue fusion 1869/2662 used golden Piccolo full-body parts. Kept own head
+  2415 and corrected body/leg to 2410/2411. Matching clone reference 1869 now resolves
+  by frame fingerprints; local clone test mapping uses its own IDs 1817/1810/1811.
+  Fixed legacy dwarf bag reset so walking advances rather than remaining at pose 4.
+- Migrations V33–V37 were rehearsed twice on temporary table copies and snapshot
+  diffs checked only intended catalog changes. Current SQL schema=37, data=38,
+  item=36. Runtime/resource HEAD 9d5c06d6c deployed without Docker successfully:
+  https://github.com/thanhbui27/Ngoc-Rong-For-Study/actions/runs/46162710993
+  Deployment log confirmed no pending migrations and successful service restart.
+- Local Unity is running at Kame beside Thần Mèo admin; harness detached after
+  completion and real equipment stayed unchanged. One-use login/temporary DB
+  credential copies were removed. No live purchase of every item was performed.
+  The distributed player binary still needs rebuilding for native client patches.
+- Preserve the unrelated dirty combat sources and thousands of unrelated PNG edits.
+  These tests used committed resource bytes when a working-tree asset differed.

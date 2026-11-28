@@ -1,0 +1,22 @@
+--- a/Assets/Scripts/Main.cs
++++ b/Assets/Scripts/Main.cs
+@@ -139,6 +139,9 @@
+ 		}
+ 	}
+ 
++#if UNITY_EDITOR
++    public static System.Action exhaustiveCatalogPaint;
++#endif
+ 	private void OnGUI()
+ 	{
+ 		if (count >= 10)
+@@ -165,6 +168,9 @@
+ 				g.reset();
+ 			}
+ 		}
++#if UNITY_EDITOR
++        if (exhaustiveCatalogPaint != null && UnityEngine.Event.current.type == EventType.Repaint) exhaustiveCatalogPaint();
++#endif
+ 	}
+ 	private static Main i = new Main();
+ 	public static Main gI()
