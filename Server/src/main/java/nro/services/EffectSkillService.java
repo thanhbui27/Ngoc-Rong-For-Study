@@ -331,15 +331,20 @@ public class EffectSkillService {
     // Biến khỉ *****************************************************************
     // Bắt đầu biến khỉ
     public void setIsMonkey(Player player) {
+        int skillLevel = player.playerSkill.skillSelect.point;
+        nro.models.map.Zone castZone = player.zone;
         Util.setTimeout(() -> {
-            int timeMonkey = SkillUtil.getTimeMonkey(player.playerSkill.skillSelect.point);
+            if (player.zone != castZone || player.isDie()) {
+                return;
+            }
+            int timeMonkey = SkillUtil.getTimeMonkey(skillLevel);
             if (player.setClothes.cadic == 5) {
                 timeMonkey *= 5;
             }
             player.effectSkill.isMonkey = true;
             player.effectSkill.timeMonkey = timeMonkey;
             player.effectSkill.lastTimeUpMonkey = System.currentTimeMillis();
-            player.effectSkill.levelMonkey = (byte) player.playerSkill.skillSelect.point;
+            player.effectSkill.levelMonkey = (byte) skillLevel;
             Service.getInstance().sendSpeedPlayer(player, 6);
             Service.getInstance().Send_Caitrang(player);
             Service.getInstance().point(player);

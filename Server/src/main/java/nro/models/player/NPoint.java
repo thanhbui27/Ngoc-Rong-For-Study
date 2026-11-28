@@ -840,90 +840,90 @@ public class NPoint {
         long optionPercent = sumOptionPercent(this.tlDame) + sumOptionPercent(this.tlSDDep);
         this.dame = clampStat(addOptionPercent(baseDame, optionPercent));
         if (player.DH1) {
-            this.dame += calPercent(this.dame, player.ChiSoSD_1);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, player.ChiSoSD_1));
         }
         if (player.DH2) {
-            this.dame += calPercent(this.dame, player.ChiSoSD_2);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, player.ChiSoSD_2));
         }
         if (player.DH3) {
-            this.dame += calPercent(this.dame, player.ChiSoSD_3);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, player.ChiSoSD_3));
         }
         if (player.DH4) {
-            this.dame += calPercent(this.dame, player.ChiSoSD_4);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, player.ChiSoSD_4));
         }
         if (player.DH5) {
-            this.dame += calPercent(this.dame, player.ChiSoSD_5);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, player.ChiSoSD_5));
         }
         // BIẾN HÌNH
         if (this.player.effectSkill.isBienHinh) {
             if (!this.player.isPet || (this.player.isPet
                     && ((Pet) this.player).status != Pet.FUSION)) {
                 int percent = SkillUtil.getPercentHpMonkey(player.effectSkill.levelBienHinh);
-                this.dame += calPercent(this.dame, percent);
+                this.dame = clampStat((long) this.dame + calPercent(this.dame, percent));
             }
         }
         // pet mabư
         if (this.player.isPet && ((Pet) this.player).isMabu
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.dame += calPercent(this.dame, 10);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 10));
         }
         if (this.player.isPet && ((Pet) this.player).isBulo
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.dame += calPercent(this.dame, 20);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 20));
         }
         if (this.player.isPet && ((Pet) this.player).isCellBao
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.dame += calPercent(this.dame, 40);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 40));
         }
         if (this.player.isPet && ((Pet) this.player).isBillNhi
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.dame += calPercent(this.dame, 30);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 30));
         }
         if (this.player.isPet && ((Pet) this.player).isFideTrau
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.dame += calPercent(this.dame, 30);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 30));
         }
         // end
         /// bong tai 1
         if (this.player.isPet && ((Pet) this.player).isMabu
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.dame += calPercent(this.dame, 10);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 10));
         }
         if (this.player.isPet && ((Pet) this.player).isBulo
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.dame += calPercent(this.dame, 20);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 20));
         }
         if (this.player.isPet && ((Pet) this.player).isCellBao
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.dame += calPercent(this.dame, 40);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 40));
         }
         if (this.player.isPet && ((Pet) this.player).isBillNhi
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.dame += calPercent(this.dame, 30);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 30));
         }
         if (this.player.isPet && ((Pet) this.player).isFideTrau
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.dame += calPercent(this.dame, 30);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 30));
         }
         // thức ăn
         if (!this.player.isPet && this.player.itemTime.isEatMeal
                 || this.player.isPet && ((Pet) this.player).master.itemTime.isEatMeal) {
-            this.dame += calPercent(this.dame, 10);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, 10));
         }
         // hợp thể
         if (this.player.fusion.typeFusion != 0) {
-            this.dame += this.player.pet.nPoint.dame;
+            this.dame = clampStat((long) this.dame + this.player.pet.nPoint.dame);
         }
         // cuồng nộ
         if (this.player.itemTime != null && this.player.itemTime.isUseCuongNo) {
-            this.dame *= 2;
+            this.dame = clampStat((long) this.dame * 2L);
         }
         // cuồng nộ 2
         if (this.player.itemTime != null && this.player.itemTime.isUseCuongNo2) {
-            this.dame += calPercent(dame, 120);
+            this.dame = clampStat((long) this.dame + calPercent(dame, 120));
         }
         // giảm dame
-        this.dame -= calPercent(this.dame, tlSubSD);
+        this.dame = clampStat((long) this.dame - calPercent(this.dame, tlSubSD));
         // map cold
         if (this.player.zone != null && MapService.gI().isMapCold(this.player.zone.map)
                 && !this.isKhongLanh) {
@@ -931,21 +931,21 @@ public class NPoint {
         }
         // ngọc rồng đen 1 sao
         if (this.player.rewardBlackBall.timeOutOfDateReward[0] > System.currentTimeMillis()) {
-            this.dame += calPercent(this.dame, RewardBlackBall.R1S);
+            this.dame = clampStat((long) this.dame + calPercent(this.dame, RewardBlackBall.R1S));
         }
         if (!player.isBoss) {
             Attribute at = ServerManager.gI().getAttributeManager().find(ConstAttribute.SUC_DANH);
             if (at != null && !at.isExpired()) {
-                this.dame += calPercent(dame, at.getValue());
+                this.dame = clampStat((long) this.dame + calPercent(dame, at.getValue()));
             }
         }
         if (this.player.itemTime != null) {
             if (this.player.itemTime.isUseBanhChung) {
-                dame += calPercent(dame, 20);
+                dame = clampStat((long) dame + calPercent(dame, 20));
             }
         }
         if (player.getBuff() == Buff.BUFF_ATK) {
-            dame += calPercent(dame, 20);
+            dame = clampStat((long) dame + calPercent(dame, 20));
         }
     }
 

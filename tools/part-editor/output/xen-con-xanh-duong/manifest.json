@@ -1,0 +1,237 @@
+[
+  {
+    "file": "00-dung.png",
+    "redReference": 17125,
+    "clientFrame": 0,
+    "sizeX4": [
+      104,
+      128
+    ],
+    "sources": [
+      {
+        "slot": "head",
+        "frame": 0,
+        "imageId": 2715
+      },
+      {
+        "slot": "body",
+        "frame": 1,
+        "imageId": 2718
+      }
+    ]
+  },
+  {
+    "file": "01-chan-dung.png",
+    "redReference": 17126,
+    "clientFrame": null,
+    "sizeX4": [
+      68,
+      36
+    ],
+    "sources": [
+      {
+        "slot": "leg",
+        "frame": 1,
+        "imageId": 2734
+      }
+    ]
+  },
+  {
+    "file": "02-chay.png",
+    "redReference": 17127,
+    "clientFrame": 2,
+    "sizeX4": [
+      100,
+      120
+    ],
+    "sources": [
+      {
+        "slot": "head",
+        "frame": 1,
+        "imageId": 2716
+      },
+      {
+        "slot": "leg",
+        "frame": 2,
+        "imageId": 2735
+      },
+      {
+        "slot": "body",
+        "frame": 2,
+        "imageId": 2719
+      }
+    ]
+  },
+  {
+    "file": "03-chay.png",
+    "redReference": 17128,
+    "clientFrame": 3,
+    "sizeX4": [
+      124,
+      116
+    ],
+    "sources": [
+      {
+        "slot": "head",
+        "frame": 1,
+        "imageId": 2716
+      },
+      {
+        "slot": "leg",
+        "frame": 3,
+        "imageId": 2736
+      },
+      {
+        "slot": "body",
+        "frame": 3,
+        "imageId": 2720
+      }
+    ]
+  },
+  {
+    "file": "04-chay.png",
+    "redReference": 17129,
+    "clientFrame": 4,
+    "sizeX4": [
+      120,
+      124
+    ],
+    "sources": [
+      {
+        "slot": "head",
+        "frame": 1,
+        "imageId": 2716
+      },
+      {
+        "slot": "leg",
+        "frame": 4,
+        "imageId": 2737
+      },
+      {
+        "slot": "body",
+        "frame": 4,
+        "imageId": 2721
+      }
+    ]
+  },
+  {
+    "file": "05-chay.png",
+    "redReference": 17130,
+    "clientFrame": 5,
+    "sizeX4": [
+      116,
+      120
+    ],
+    "sources": [
+      {
+        "slot": "head",
+        "frame": 1,
+        "imageId": 2716
+      },
+      {
+        "slot": "leg",
+        "frame": 5,
+        "imageId": 2738
+      },
+      {
+        "slot": "body",
+        "frame": 5,
+        "imageId": 2722
+      }
+    ]
+  },
+  {
+    "file": "06-chay.png",
+    "redReference": 17131,
+    "clientFrame": 6,
+    "sizeX4": [
+      120,
+      124
+    ],
+    "sources": [
+      {
+        "slot": "head",
+        "frame": 1,
+        "imageId": 2716
+      },
+      {
+        "slot": "leg",
+        "frame": 6,
+        "imageId": 2739
+      },
+      {
+        "slot": "body",
+        "frame": 6,
+        "imageId": 2723
+      }
+    ]
+  },
+  {
+    "file": "07-nhay.png",
+    "redReference": 17132,
+    "clientFrame": 7,
+    "sizeX4": [
+      100,
+      120
+    ],
+    "sources": [
+      {
+        "slot": "head",
+        "frame": 0,
+        "imageId": 2715
+      },
+      {
+        "slot": "leg",
+        "frame": 7,
+        "imageId": 2740
+      },
+      {
+        "slot": "body",
+        "frame": 7,
+        "imageId": 2724
+      }
+    ]
+  },
+  {
+    "file": "08-roi.png",
+    "redReference": 17133,
+    "clientFrame": 12,
+    "sizeX4": [
+      120,
+      148
+    ],
+    "sources": [
+      {
+        "slot": "head",
+        "frame": 0,
+        "imageId": 2715
+      },
+      {
+        "slot": "leg",
+        "frame": 8,
+        "imageId": 2741
+      },
+      {
+        "slot": "body",
+        "frame": 8,
+        "imageId": 2725
+      }
+    ]
+  },
+  {
+    "file": "09-dau.png",
+    "redReference": 17134,
+    "clientFrame": null,
+    "sizeX4": [
+      72,
+      72
+    ],
+    "sources": [
+      {
+        "slot": "head",
+        "frame": 0,
+        "imageId": 2715
+      }
+    ]
+  }
+]

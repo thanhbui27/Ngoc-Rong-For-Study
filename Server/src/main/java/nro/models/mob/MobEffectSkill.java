@@ -50,7 +50,13 @@ public class MobEffectSkill {
     private void handleDmgEffectSkill() {
         if (isMafuba && Util.canDoWithTime(lastTimeBurn, 1000) && !mob.isDie()) {
             lastTimeBurn = System.currentTimeMillis();
-            this.mob.injured(plUseMafuba, plUseMafuba.nPoint.hpMax / 10 * 100, false);
+            if (plUseMafuba == null || plUseMafuba.nPoint == null) {
+                removeMafuba();
+                return;
+            }
+            int damage = (int) Math.min(Integer.MAX_VALUE,
+                    Math.max(0L, (long) plUseMafuba.nPoint.hpMax / 10L));
+            this.mob.injured(plUseMafuba, damage, false);
         }
     }
 
@@ -209,6 +215,17 @@ public class MobEffectSkill {
         removeSocola();
         removeThoiMien();
         removeMafuba();
+    }
+
+    public void clearOnDeath() {
+        isStun = false;
+        isThoiMien = false;
+        isBlindDCTT = false;
+        isSocola = false;
+        isAnTroi = false;
+        isMafuba = false;
+        pointMafuba = 0;
+        plUseMafuba = null;
     }
 
 }

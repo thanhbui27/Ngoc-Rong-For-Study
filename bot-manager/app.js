@@ -112,6 +112,7 @@ async function loadAiConnection() {
     $('ai-research').disabled = !status.model;
     fill('ai-research-result', status.research ? `GPT đã ghi nhớ: ${status.research}` : 'Chưa tìm hiểu tài liệu NRO.');
     $('ai-sign-in').textContent = status.connected ? 'Đăng nhập lại ChatGPT' : 'Kết nối ChatGPT';
+    $('ai-new-account').hidden = !status.connected;
     if (status.connected) {
       const models = await request('/api/ai/models');
       $('ai-model').innerHTML = '<option value="">Chọn model</option>' + models.map(item => `<option value="${esc(item.slug)}">${esc(item.name)}</option>`).join('');
@@ -413,12 +414,14 @@ $('trade-form').onsubmit = async event => {
 };
 $('trade-invite').onclick = () => command('trade');
 $('skip-quest').onclick = () => command('skip-quest');
-$('ai-sign-in').onclick = async () => {
+async function beginAiSignIn(newAccount) {
   try {
-    const result = await request('/api/ai/sign-in', {method:'POST',body:'{}'});
+    const result = await request('/api/ai/sign-in', {method:'POST',body:JSON.stringify({new_account:newAccount})});
     window.location.assign(result.url);
   } catch (error) { fill('ai-connection-notice', error.message); }
-};
+}
+$('ai-sign-in').onclick = () => beginAiSignIn(false);
+$('ai-new-account').onclick = () => beginAiSignIn(true);
 $('ai-bot-modes').onchange = async event => {
   const input = event.target.closest('select[data-ai-bot-id]');
   if (!input) return;

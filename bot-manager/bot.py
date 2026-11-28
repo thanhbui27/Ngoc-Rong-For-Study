@@ -28,6 +28,8 @@ ROUTES = Routes()
 MOVEMENT = MovementUtility(ROUTES)
 PEA_ITEMS = (13, 60, 61, 62, 63, 64, 65, 352, 523, 595)
 GREEN_GRAPE_ID = 212
+DEATH_LOOP_WINDOW = 600
+DEATH_LOOP_LIMIT = 3
 STARTER_GEAR = ((21, 6, 0, 27, 12), (22, 7, 1, 28, 12),
                 (23, 8, 2, 29, 12))  # Gloves, pants, shirt, shoes, radar.
 PLANET_VILLAGE_MAPS = (0, 7, 14)  # Earth, Namek, Xayda
@@ -202,8 +204,11 @@ class BotRunner:
         self._ai_action_cooldown: dict[str, float] = {}
         self._ai_selected_skill = -1
         self._ai_feedback: tuple[str, str, dict, float, str] | None = None
+        self._ai_last_none_entry: str | None = None
         self._ai_goal = "quest"
         self._ai_goal_until = 0.0
+        self._recent_deaths: deque[tuple[float, int, int, int]] = deque(maxlen=20)
+        self._ai_quest_block: tuple[int, int, int] | None = None
         self._ai_stat_focus = ""
         self._reconnect_attempt = 0
         self._recovering = False
@@ -911,6 +916,7 @@ class BotRunner:
                 with self._lock:
                     self.hp = 0
                 self.log("Nhân vật đã chết")
+                self._record_death(time.monotonic())
             elif command == 6:
                 with self._lock:
                     self.gold = reader.i64()
@@ -1257,7 +1263,24 @@ class BotRunner:
                 for option in options if ROUTES.option_names.get(option["id"], "unknown")]
 
     def _ai_choices(self, now: float) -> list[dict]:
-        choices = [{"id": "none", "description": "Tiếp tục nhiệm vụ hoặc đánh quái hiện tại"}]
+        if self._ai_quest_block is not None and self._ai_goal == "quest":
+            return [
+                {"id": "goal:farm", "description": "Luyện sức mạnh ở bản đồ an toàn trước khi thử lại nhiệm vụ"},
+                {"id": "goal:pause", "description": "Tạm dừng di chuyển và chờ đánh giá lại"},
+            ]
+        current_goal = {"quest": "Tiếp tục nhiệm vụ hiện tại",
+                        "farm": "Tiếp tục luyện sức mạnh",
+                        "pause": "Tiếp tục tạm dừng"}.get(self._ai_goal, "Tiếp tục hành động hiện tại")
+        choices = [{"id": "none", "description": current_goal}]
+        if self._ai_quest_block is not None:
+            _, _, blocked_power = self._ai_quest_block
+            if self.power >= blocked_power + max(1000, blocked_power // 4):
+                choices.append({"id": "goal:quest", "description":
+                                "Sức mạnh đã tăng ít nhất 25%; thử lại nhiệm vụ"})
+            elif self._ai_goal == "farm":
+                choices.append({"id": "goal:pause", "description": "Tạm dừng để tránh rủi ro"})
+            elif self._ai_goal == "pause":
+                choices.append({"id": "goal:farm", "description": "Tiếp tục luyện sức mạnh"})
         if self._ai_goal == "quest":
             if now >= self._ai_action_cooldown.get("goal:farm", 0):
                 choices.append({"id": "goal:farm", "description":
@@ -1336,6 +1359,8 @@ class BotRunner:
         return choices[:24]
 
     def _ai_observation(self) -> dict:
+        recent_deaths = [death for death in self._recent_deaths
+                         if time.monotonic() - death[0] <= DEATH_LOOP_WINDOW]
         return {
             "gender": self.gender, "map": self._map_label(self.map_id),
             "power": self.power, "damage": self.damage, "defense": self.defense,
@@ -1350,7 +1375,30 @@ class BotRunner:
                      for item_id, info in self.worn_details.items()],
             "skills": self._ai_skill_levels(), "task": self._task_title(),
             "recent_feedback": ai_memory.recent(self.id),
+            "deaths_last_10_minutes": len(recent_deaths),
+            "last_death_map": self._map_label(recent_deaths[-1][3]) if recent_deaths else "",
+            "quest_paused_after_deaths": self._ai_quest_block is not None,
         }
+
+    def _record_death(self, now: float) -> None:
+        task_id = self.task.get("task_id", -1)
+        index = self.task.get("index", -1)
+        self._recent_deaths.append((now, task_id, index, self.map_id))
+        if self._ai_last_none_entry is not None:
+            ai_memory.update(self.id, self._ai_last_none_entry,
+                             f"Nhân vật đã chết tại {self._map_label(self.map_id)}; nhiệm vụ chưa tiến triển",
+                             "no_change")
+            self._ai_last_none_entry = None
+        if (self.config.mode != "ai" or self._ai_goal != "quest"
+                or self._ai_quest_block is not None or task_id < 0):
+            return
+        deaths_on_step = sum(death_task == task_id and death_index == index
+                             and now - at <= DEATH_LOOP_WINDOW
+                             for at, death_task, death_index, _ in self._recent_deaths)
+        if deaths_on_step >= DEATH_LOOP_LIMIT:
+            self._ai_quest_block = (task_id, index, self.power)
+            self._ai_next = 0
+            self.log(f"Chết {deaths_on_step} lần ở bước nhiệm vụ này; chờ AI chọn cách xử lý", "error")
 
     def _ai_shop_step(self, now: float) -> bool:
         goal = self._ai_shop_goal
@@ -1393,7 +1441,15 @@ class BotRunner:
         return True
 
     def _ai_tick(self, now: float) -> bool:
-        if self._ai_goal == "farm" and now >= self._ai_goal_until:
+        if self._ai_quest_block is not None:
+            task_id, index, _ = self._ai_quest_block
+            if (self.task.get("task_id"), self.task.get("index")) != (task_id, index):
+                self._ai_quest_block = None
+                self._recent_deaths.clear()
+                self._ai_goal = "quest"
+                self._ai_goal_until = 0
+                self.log("Nhiệm vụ đã đổi; tiếp tục mục tiêu mới")
+        if self._ai_goal == "farm" and self._ai_quest_block is None and now >= self._ai_goal_until:
             self._ai_goal = "quest"
             self.log("AI kết thúc lượt luyện sức mạnh; quay lại nhiệm vụ")
         if self._ai_feedback and now - self._ai_feedback[3] >= 3:
@@ -1415,12 +1471,15 @@ class BotRunner:
         if self._ai_shop_goal and self._ai_shop_phase != "ready":
             if self._ai_shop_step(now):
                 return True
+        waiting_for_safe_choice = self._ai_quest_block is not None and self._ai_goal == "quest"
         if self._ai_future is not None:
             if not self._ai_future.done():
                 if self._ai_shop_goal:
                     self.set_action("AI đang đọc dữ liệu shop và chọn hành động")
                     return True
-                return False
+                if waiting_for_safe_choice:
+                    self.set_action("AI đang chọn cách tránh chết lặp ở nhiệm vụ")
+                return waiting_for_safe_choice or self._ai_goal == "pause"
             try:
                 decision = self._ai_future.result()
             except Exception as exc:
@@ -1431,23 +1490,24 @@ class BotRunner:
                 self._ai_shop_goal = None
                 self._ai_shop_phase = ""
                 self._ai_future = None
-                return False
+                return waiting_for_safe_choice or self._ai_goal == "pause"
             self._ai_future = None
             self._ai_next = now + 60
-            return self._ai_apply(decision, now)
+            applied = self._ai_apply(decision, now)
+            return applied or waiting_for_safe_choice or self._ai_goal == "pause"
         if now < self._ai_next:
-            return bool(self._ai_shop_goal)
+            return bool(self._ai_shop_goal) or waiting_for_safe_choice or self._ai_goal == "pause"
         choices = self._ai_choices(now)
         if len(choices) <= 1:
             self._ai_next = now + 60
-            return bool(self._ai_shop_goal)
+            return bool(self._ai_shop_goal) or waiting_for_safe_choice or self._ai_goal == "pause"
         self._ai_future = CHATGPT_EXECUTOR.submit(CHATGPT_MODEL.decide,
                                                   self._ai_observation(), choices)
         self._ai_next = now + 60
         if self._ai_shop_goal:
             self.set_action("AI đang đánh giá trang bị và sách kỹ năng trong shop")
             return True
-        return False
+        return waiting_for_safe_choice or self._ai_goal == "pause"
 
     def _ai_apply(self, decision: dict, now: float) -> bool:
         choice = decision["choice"]
@@ -1459,15 +1519,22 @@ class BotRunner:
             self._ai_shop_goal = None
             self._ai_shop_phase = ""
             return False
+        self._ai_last_none_entry = None
         if choice == "none":
-            ai_memory.append(self.id, choice, reason,
-                             "Tiếp tục hành động hiện tại", "completed")
+            outcome = {"quest": "Tiếp tục hành động hiện tại",
+                       "farm": "Tiếp tục luyện sức mạnh",
+                       "pause": "Tiếp tục tạm dừng"}.get(self._ai_goal, "Tiếp tục hành động hiện tại")
+            self._ai_last_none_entry = ai_memory.append(
+                self.id, choice, reason, outcome, "completed")
             self._ai_shop_goal = None
             self._ai_shop_phase = ""
             return False
         if choice.startswith("goal:"):
             self._ai_goal = choice.split(":", 1)[1]
-            self._ai_goal_until = now + 300 if self._ai_goal == "farm" else 0
+            self._ai_goal_until = now + 300 if self._ai_goal == "farm" and self._ai_quest_block is None else 0
+            if self._ai_goal == "quest":
+                self._ai_quest_block = None
+                self._recent_deaths.clear()
             self.set_action(f"AI chọn mục tiêu {self._ai_goal}: {reason}")
             ai_memory.append(self.id, choice, reason, "Đã đổi mục tiêu chơi", "completed")
             return True

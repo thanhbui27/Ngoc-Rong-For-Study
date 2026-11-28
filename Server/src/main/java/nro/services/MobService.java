@@ -64,11 +64,19 @@ public class MobService {
             msg = new Message(-12);
             msg.writer().writeByte(mob.id);
             msg.writer().writeInt(dameHit);
-            msg.writer().writeBoolean(plKill.nPoint.isCrit); // crit
-            List<ItemMap> items = mobReward(mob, plKill, msg);
+            msg.writer().writeBoolean(plKill != null && plKill.nPoint.isCrit); // crit
+            List<ItemMap> items;
+            if (plKill != null) {
+                items = mobReward(mob, plKill, msg);
+            } else {
+                msg.writer().writeByte(0);
+                items = List.of();
+            }
             Service.getInstance().sendMessAllPlayerInMap(mob.zone, msg);
             msg.cleanup();
-            hutItem(plKill, items);
+            if (plKill != null) {
+                hutItem(plKill, items);
+            }
         } catch (Exception e) {
             // Logger.logException(MobService.class, e);
             e.printStackTrace();

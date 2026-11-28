@@ -42,11 +42,13 @@ public class SkillService {
 
     public boolean useSkill(Player player, Player plTarget, Mob mobTarget, Message message) {
         try {
-            if (player == null || player.playerSkill == null || player.playerSkill.skillSelect == null
+            if (player == null || player.zone == null || player.isDie()
+                    || player.playerSkill == null || player.playerSkill.skillSelect == null
                     || player.playerSkill.skillSelect.template == null) {
                 return false;
             }
-            if (player.playerSkill.skillSelect.template.type == 2 && canUseSkillWithMana(player)
+            if (player.playerSkill.skillSelect.template.type == 2
+                    && !player.effectSkill.isHaveEffectSkill() && canUseSkillWithMana(player)
                     && canUseSkillWithCooldown(player)) {
                 useSkillBuffToPlayer(player, plTarget);
                 return true;
@@ -110,6 +112,18 @@ public class SkillService {
     }
 
     private void useSkillAttack(Player player, Player plTarget, Mob mobTarget) {
+        Skill selectedSkill = player.playerSkill.skillSelect;
+        int skillId = selectedSkill.template.id;
+        int range = switch (skillId) {
+            case Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN ->
+                Skill.RANGE_ATTACK_CHIEU_DAM;
+            default -> Skill.RANGE_ATTACK_CHIEU_CHUONG;
+        };
+        if ((plTarget != null && (plTarget.zone != player.zone || Util.getDistance(player, plTarget) > range))
+                || (mobTarget != null && (mobTarget.zone != player.zone
+                        || Util.getDistance(player, mobTarget) > range))) {
+            return;
+        }
         if (!player.isBoss) {
             if (player.isPet) {
                 if (player.nPoint.stamina > 0) {
@@ -393,16 +407,19 @@ public class SkillService {
     }
 
     public void useSkillTuSat(Player player) {
+        player.playerSkill.prepareTuSat = true;
+        affterUseSkill(player, Skill.TU_SAT);
         sendPlayerPrepareBom(player, 2000);
     }
 
-    public void handleTuSat(Player player) {
+    public void handleTuSat(Player player, Skill skill) {
         if (player == null || player.zone == null || player.playerSkill == null
-                || player.playerSkill.skillSelect == null) {
+                || skill == null || skill.template.id != Skill.TU_SAT
+                || !player.playerSkill.prepareTuSat || player.isDie()) {
             return;
         }
         player.playerSkill.prepareTuSat = false;
-        int rangeBom = SkillUtil.getRangeBom(player.playerSkill.skillSelect.point);
+        int rangeBom = SkillUtil.getRangeBom(skill.point);
         rangeBom += (int) ((long) rangeBom * player.setClothes.getCadicMExplosionRangeBonus() / 100);
         int dame = player.nPoint.hpMax;
         if (player.effectSkill.isMonkey) {
@@ -425,7 +442,6 @@ public class SkillService {
                 Service.getInstance().Send_Info_NV(pl);
             }
         }
-        affterUseSkill(player, player.playerSkill.skillSelect.template.id);
         player.injured(null, 2000000000, true, false);
     }
 
@@ -515,7 +531,7 @@ public class SkillService {
                     List<Player> playersMap = player.zone.getNotBosses();
                     for (Player pl : playersMap) {
                         if (!pl.equals(plTarget)) {
-                            if (canHsPlayer(player, plTarget) && Util.getDistance(player, pl) <= 300) {
+                            if (canHsPlayer(player, pl) && Util.getDistance(player, pl) <= 300) {
                                 players.add(pl);
                             }
                         }
@@ -523,8 +539,10 @@ public class SkillService {
                     // playerAttackPlayer(player, plTarget, false);
                     for (Player pl : players) {
                         boolean isDie = pl.isDie();
-                        int hpHoi = pl.nPoint.hpMax * percentTriThuong / 100;
-                        int mpHoi = pl.nPoint.mpMax * percentTriThuong / 100;
+                        int hpHoi = (int) Math.min(Integer.MAX_VALUE,
+                                (long) pl.nPoint.hpMax * percentTriThuong / 100L);
+                        int mpHoi = (int) Math.min(Integer.MAX_VALUE,
+                                (long) pl.nPoint.mpMax * percentTriThuong / 100L);
                         pl.nPoint.addHp(hpHoi);
                         pl.nPoint.addMp(mpHoi);
                         if (isDie) {
@@ -535,11 +553,12 @@ public class SkillService {
                             PlayerService.gI().sendInfoHpMp(pl);
                         }
                     }
-                    int hpHoiMe = player.nPoint.hp * percentTriThuong / 100;
+                    int hpHoiMe = (int) Math.min(Integer.MAX_VALUE,
+                            (long) player.nPoint.hp * percentTriThuong / 100L);
                     player.nPoint.addHp(hpHoiMe);
                     PlayerService.gI().sendInfoHp(player);
+                    affterUseSkill(player, player.playerSkill.skillSelect.template.id);
                 }
-                affterUseSkill(player, player.playerSkill.skillSelect.template.id);
 
             }
         }
@@ -587,8 +606,8 @@ public class SkillService {
     private void hutHPMP(Player player, int dame, boolean attackMob) {
         int tiLeHutHp = player.nPoint.getTileHutHp(attackMob);
         int tiLeHutMp = player.nPoint.getTiLeHutMp();
-        int hpHoi = dame * tiLeHutHp / 100;
-        int mpHoi = dame * tiLeHutMp / 100;
+        int hpHoi = (int) Math.min(Integer.MAX_VALUE, (long) dame * tiLeHutHp / 100L);
+        int mpHoi = (int) Math.min(Integer.MAX_VALUE, (long) dame * tiLeHutMp / 100L);
         if (hpHoi > 0 || mpHoi > 0) {
             PlayerService.gI().hoiPhuc(player, hpHoi, mpHoi);
         }
@@ -657,18 +676,13 @@ public class SkillService {
                 dameHit = 0;
             }
             if (plAtt.charms.tdManhMe > System.currentTimeMillis()) {
-                dameHit += (dameHit * 150 / 100);
-            }
-            if (plAtt.isPet) {
-                if (((Pet) plAtt).charms.tdDeTu > System.currentTimeMillis()) {
-                    dameHit *= 2;
-                }
+                dameHit = (int) Math.min(Integer.MAX_VALUE, (long) dameHit * 250L / 100L);
             }
             if (miss) {
                 dameHit = 0;
             }
-            hutHPMP(plAtt, dameHit, true);
-            mob.injured(plAtt, dameHit, dieWhenHpFull);
+            int actualDamage = mob.injuredAndGetDamage(plAtt, dameHit, dieWhenHpFull);
+            hutHPMP(plAtt, actualDamage, true);
             sendPlayerAttackMob(plAtt, mob);
         }
     }
@@ -735,6 +749,22 @@ public class SkillService {
     public boolean canUseSkillWithCooldown(Player player) {
         return Util.canDoWithTime(player.playerSkill.skillSelect.lastTimeUseThisSkill,
                 player.playerSkill.skillSelect.coolDown);
+    }
+
+    public boolean canUseSelectedSkill(Player player, int skillId) {
+        if (player == null || player.zone == null || player.isDie()
+                || player.playerSkill == null || player.playerSkill.skillSelect == null
+                || player.playerSkill.skillSelect.template == null
+                || player.playerSkill.skillSelect.template.id != skillId
+                || !player.playerSkill.skills.contains(player.playerSkill.skillSelect)
+                || player.playerSkill.skillSelect.skillId == -1
+                || (skillId == Skill.TU_SAT && player.playerSkill.prepareTuSat)) {
+            return false;
+        }
+        if (player.effectSkill.isHaveEffectSkill() && skillId != Skill.TU_SAT) {
+            return false;
+        }
+        return canUseSkillWithMana(player) && canUseSkillWithCooldown(player);
     }
 
     public void affterUseSkill(Player player, int skillId) {
@@ -885,7 +915,8 @@ public class SkillService {
         } else if (plTarget.cFlag != 0) {
             return false;
         }
-        return true;
+        return player.zone != null && plTarget.zone == player.zone
+                && Util.getDistance(player, plTarget) <= 300;
     }
 
     private boolean canAttackPlayer(Player pl1, Player pl2) {
@@ -962,7 +993,7 @@ public class SkillService {
             short y) {
         try {
             if ((skillID != Skill.SUPER_KAME && skillID != Skill.SUPER_ANTOMIC && skillID != Skill.MAFUBA)
-                    || player.zone == null) {
+                    || player.zone == null || player.isDie()) {
                 return;
             }
             Skill selectedSkill = player.playerSkill.getSkillbyId(skillID);

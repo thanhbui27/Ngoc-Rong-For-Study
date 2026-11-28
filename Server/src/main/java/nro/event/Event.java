@@ -22,14 +22,18 @@ public abstract class Event {
     }
 
     public static void initEvent(String event) {
-//        if (event != null) {
-//            try {
-//                instance = (Event) Class.forName(event).newInstance();
-//                Log.success("Event " + event);
-//            } catch (ClassNotFoundException | InstantiationException | IllegalAccessException e) {
-//                e.printStackTrace();
-//            }
-//        }
+        instance = null;
+        if (event == null || event.isBlank() || "null".equalsIgnoreCase(event)) {
+            return;
+        }
+        String className = event.contains(".") ? event : "nro.event." + event;
+        try {
+            instance = Class.forName(className).asSubclass(Event.class)
+                    .getDeclaredConstructor().newInstance();
+            Log.success("Event " + className);
+        } catch (ReflectiveOperationException | ClassCastException e) {
+            Log.error(Event.class, e);
+        }
     }
 
     public static boolean isEvent() {

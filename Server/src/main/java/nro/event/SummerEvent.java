@@ -69,8 +69,15 @@ public class SummerEvent extends Event {
                                 break;
                         }
                     } else if (menuID == ConstNpc.ORTHER_MENU) {
+                        if (select < 0 || select > 4) {
+                            return;
+                        }
+                        if (InventoryService.gI().getCountEmptyBag(player) == 0) {
+                            Service.getInstance().sendThongBao(player, "Hành trang đầy");
+                            return;
+                        }
                         int itemExchange = -1;
-                        if (select < 3) {
+                        if (select <= 3) {
                             switch (select) {
                                 case 0:
                                     itemExchange = ConstItem.VO_OC;

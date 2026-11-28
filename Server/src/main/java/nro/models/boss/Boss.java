@@ -678,13 +678,19 @@ public abstract class Boss extends Player implements BossInterface {
 
             // Đảm bảo rằng this.zone không null trước khi thực hiện getRandomPlayerInMap()
             if (this.zone != null) {
-                plAttack = this.zone.getRandomPlayerInMap();
-
-                // Kiểm tra plAttack có null hay không và có đang ở trong trạng thái VoHinh
-                // không
-                if (plAttack != null && plAttack.effectSkin.isVoHinh) {
-                    plAttack = null;
+                List<Player> candidates = new ArrayList<>();
+                List<Player> playersInZone = this.zone.getNotBosses();
+                synchronized (playersInZone) {
+                    for (Player candidate : playersInZone) {
+                        if (candidate != null && candidate.zone == this.zone && !candidate.isDie()
+                                && !candidate.isMiniPet && candidate.effectSkin != null
+                                && !candidate.effectSkin.isVoHinh) {
+                            candidates.add(candidate);
+                        }
+                    }
                 }
+                plAttack = candidates.isEmpty() ? null
+                        : candidates.get(Util.nextInt(0, candidates.size() - 1));
             } else {
                 // Xử lý khi this.zone là null
                 plAttack = null;

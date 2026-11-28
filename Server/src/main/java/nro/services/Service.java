@@ -1563,6 +1563,23 @@ public class Service {
     public void useSkillNotFocus(Player player, Message m) {
         try {
             byte status = m.reader().readByte();
+            int requiredSkill = switch (status) {
+                case 0 -> Skill.THAI_DUONG_HA_SAN;
+                case 1 -> Skill.TAI_TAO_NANG_LUONG;
+                case 6 -> Skill.BIEN_KHI;
+                case 7 -> Skill.TU_SAT;
+                case 8 -> Skill.DE_TRUNG;
+                case 9 -> Skill.KHIEN_NANG_LUONG;
+                case 10 -> Skill.HUYT_SAO;
+                default -> -1;
+            };
+            if (requiredSkill != -1 && !SkillService.gI().canUseSelectedSkill(player, requiredSkill)) {
+                return;
+            }
+            if (status == 4 && !SkillService.gI().canUseSelectedSkill(player, Skill.MAKANKOSAPPO)
+                    && !SkillService.gI().canUseSelectedSkill(player, Skill.QUA_CAU_KENH_KHI)) {
+                return;
+            }
             switch (status) {
                 case 0 -> {
                     SkillService.gI().useSkillThaiDuong(player);
@@ -1577,14 +1594,12 @@ public class Service {
                     SkillService.gI().useSkillBienKhi(player);
                 }
                 case 7 -> {
-                    if (!SkillService.gI().canUseSkillWithCooldown(player)) {
-                        return;
-                    }
+                    Skill castSkill = player.playerSkill.skillSelect;
                     SkillService.gI().useSkillTuSat(player);
                     Zone zone = player.zone;
                     Util.setTimeout(() -> {
                         if (player.zone == zone) {
-                            SkillService.gI().handleTuSat(player);
+                            SkillService.gI().handleTuSat(player, castSkill);
                         }
                     }, 2000, "Thread skill tu sat");
                     break;
@@ -2477,9 +2492,13 @@ public class Service {
             case Skill.KHIEN_NANG_LUONG ->
                 SkillService.gI().useSkillKhien(player);
             case Skill.TU_SAT -> {
+                Skill castSkill = player.playerSkill.skillSelect;
+                Zone zone = player.zone;
                 SkillService.gI().useSkillTuSat(player);
                 Util.setTimeout(() -> {
-                    SkillService.gI().handleTuSat(player);
+                    if (player.zone == zone) {
+                        SkillService.gI().handleTuSat(player, castSkill);
+                    }
                 }, 2000, "tu sat");
             }
         }

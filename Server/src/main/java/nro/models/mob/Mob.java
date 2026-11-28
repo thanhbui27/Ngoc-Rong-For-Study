@@ -88,6 +88,7 @@ public class Mob {
 
     public synchronized void injured(Player plAtt, int damage, boolean dieWhenHpFull) {
         if (!this.isDie()) {
+            damage = Math.max(0, damage);
             if (plAtt != null) {
                 this.targetID = plAtt.id;
             }
@@ -106,18 +107,29 @@ public class Mob {
             }
             this.point.hp -= damage;
             if (this.isDie()) {
-                MobService.gI().sendMobDieAffterAttacked(this, plAtt, damage);
-                MobService.gI().dropItemTask(plAtt, this);
-                TaskService.gI().checkDoneTaskKillMob(plAtt, this);
-                TaskService.gI().checkDoneSideTaskKillMob(plAtt, this);
-                setDie();
+                try {
+                    MobService.gI().sendMobDieAffterAttacked(this, plAtt, damage);
+                    if (plAtt != null) {
+                        MobService.gI().dropItemTask(plAtt, this);
+                        TaskService.gI().checkDoneTaskKillMob(plAtt, this);
+                        TaskService.gI().checkDoneSideTaskKillMob(plAtt, this);
+                    }
+                } finally {
+                    setDie();
+                }
             } else {
                 MobService.gI().sendMobStillAliveAffterAttacked(this, damage, plAtt != null ? plAtt.nPoint.isCrit : false);
             }
-            if (plAtt != null) {
+            if (plAtt != null && damage > 0) {
                 Service.getInstance().addSMTN(plAtt, (byte) 2, getTiemNangForPlayer(plAtt, damage), true);
             }
         }
+    }
+
+    public synchronized int injuredAndGetDamage(Player attacker, int damage, boolean dieWhenHpFull) {
+        int hpBefore = this.point.getHP();
+        injured(attacker, damage, dieWhenHpFull);
+        return Math.max(0, hpBefore - this.point.getHP());
     }
 
    public long getTiemNangForPlayer(Player pl, long dame) {
@@ -230,6 +242,7 @@ public class Mob {
     }
 
     public void setDie() {
+        this.effectSkill.clearOnDeath();
         this.lastTimeDie = System.currentTimeMillis();
     }
 }

@@ -81,6 +81,40 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(history[-1]["choice"], "none")
                 self.assertEqual(history[-1]["status"], "completed")
                 self.assertEqual(history[-1]["outcome"], "Tiếp tục hành động hiện tại")
+                runner.task = {"task_id": 9, "index": 2}
+                runner.map_id = 47
+                runner._record_death(100)
+                history = runner.snapshot(include_logs=True)["ai_history"]
+                self.assertEqual(history[-1]["status"], "no_change")
+                self.assertIn("Nhân vật đã chết", history[-1]["outcome"])
+            finally:
+                runner.close()
+
+    def test_repeated_quest_deaths_pause_ai_quest_until_stronger(self):
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(bot, "LOG_DIR", Path(directory) / "logs"), \
+                patch.object(bot.ai_memory, "ROOT", Path(directory) / "memory"):
+            runner = BotRunner(BotConfig("AI", "testuser", "testpass", mode="ai"))
+            try:
+                runner.task = {"task_id": 9, "index": 2, "name": "Bỏ chạy lên tháp Karin"}
+                runner.map_id = 47
+                runner.power = 200_000
+                for at in (100, 160, 220):
+                    runner._record_death(at)
+                self.assertEqual(runner._ai_goal, "quest")
+                self.assertEqual(runner._ai_quest_block, (9, 2, 200_000))
+                self.assertEqual(runner._ai_observation()["quest_paused_after_deaths"], True)
+                self.assertEqual({choice["id"] for choice in runner._ai_choices(220)},
+                                 {"goal:farm", "goal:pause"})
+                runner._ai_next = 2_000
+                self.assertTrue(runner._ai_tick(1_000))
+                self.assertTrue(runner._ai_apply({"choice": "goal:farm", "reason": "Chết lặp lại"}, 1_000))
+                self.assertEqual(runner._ai_goal, "farm")
+                runner.power = 250_000
+                self.assertIn("goal:quest", {choice["id"] for choice in runner._ai_choices(1_001)})
+                self.assertTrue(runner._ai_apply({"choice": "goal:quest", "reason": "Đã mạnh hơn"}, 1_001))
+                self.assertIsNone(runner._ai_quest_block)
+                self.assertEqual(runner._ai_goal, "quest")
             finally:
                 runner.close()
 

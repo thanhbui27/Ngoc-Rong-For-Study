@@ -14,6 +14,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -78,7 +79,16 @@ public final class PartEditorServer {
             if (args.length == 1) port = Integer.parseInt(args[0]);
             initConfig();
         }
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+        HttpServer server;
+        try {
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+        } catch (BindException ex) {
+            if (port != 8182) throw ex;
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            System.out.println("Cổng 8182 đang được dùng; Part Studio chuyển sang cổng "
+                    + server.getAddress().getPort() + ".");
+        }
+        port = server.getAddress().getPort();
         server.createContext("/", PartEditorServer::handle);
         server.setExecutor(Executors.newFixedThreadPool(4));
         server.start();

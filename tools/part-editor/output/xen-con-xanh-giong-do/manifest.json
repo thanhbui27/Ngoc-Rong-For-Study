@@ -1,0 +1,62 @@
+[
+  {
+    "file": "00-dung.png",
+    "redReference": 17125,
+    "width": 104,
+    "height": 128
+  },
+  {
+    "file": "01-chan-dung.png",
+    "redReference": 17126,
+    "width": 68,
+    "height": 36
+  },
+  {
+    "file": "02-chay.png",
+    "redReference": 17127,
+    "width": 100,
+    "height": 136
+  },
+  {
+    "file": "03-chay.png",
+    "redReference": 17128,
+    "width": 132,
+    "height": 124
+  },
+  {
+    "file": "04-chay.png",
+    "redReference": 17129,
+    "width": 116,
+    "height": 140
+  },
+  {
+    "file": "05-chay.png",
+    "redReference": 17130,
+    "width": 116,
+    "height": 128
+  },
+  {
+    "file": "06-chay.png",
+    "redReference": 17131,
+    "width": 116,
+    "height": 132
+  },
+  {
+    "file": "07-nhay.png",
+    "redReference": 17132,
+    "width": 104,
+    "height": 144
+  },
+  {
+    "file": "08-roi.png",
+    "redReference": 17133,
+    "width": 120,
+    "height": 160
+  },
+  {
+    "file": "09-dau.png",
+    "redReference": 17134,
+    "width": 72,
+    "height": 72
+  }
+]

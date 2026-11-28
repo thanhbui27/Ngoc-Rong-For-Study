@@ -231,7 +231,7 @@ class ChatGPTModel:
             self.select_model(model)
         allowed = {entry["id"] for entry in choices}
         payload = {"model": model, "store": False, "stream": True,
-                   "instructions": "Bạn chọn 1 hành động cho bot game Ngọc Rồng từ choices. Ưu tiên sống sót, tăng sức mạnh, nhiệm vụ và trang bị phù hợp. Chỉ trả JSON gồm choice là ID có sẵn và reason ngắn. Không bịa ID. Kiến thức tham khảo: " + self._state.get("research", {}).get("text", "")[:1200],
+                   "instructions": "Bạn chọn 1 hành động cho bot game Ngọc Rồng từ choices. Ưu tiên sống sót, tăng sức mạnh, nhiệm vụ và trang bị phù hợp. Xem deaths_last_10_minutes và recent_feedback: nếu chết lặp lại, không nhận định nhiệm vụ đang tiến triển chỉ vì HP/KI đã hồi. Chỉ trả JSON gồm choice là ID có sẵn và reason ngắn. Không bịa ID. Kiến thức tham khảo: " + self._state.get("research", {}).get("text", "")[:1200],
                    "input": [{"role": "user", "content": json.dumps({"observation": observation,
                                                                         "choices": choices}, ensure_ascii=False)}]}
         raw = self._stream(payload)
