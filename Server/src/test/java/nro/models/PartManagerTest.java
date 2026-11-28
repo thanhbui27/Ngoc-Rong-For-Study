@@ -23,6 +23,15 @@ public class PartManagerTest {
     }
 
     @Test
+    public void convertsNegativeImageSentinelsToTheProtocolEmptyLayer() {
+        int[][] source = {{-1, -1, -1}, {123, -12, 7}};
+        int[][] normalized = PartManager.normalizePartData(2118, (byte) 2, source);
+        assertArrayEquals(new int[]{0, 0, 0}, normalized[0]);
+        assertArrayEquals(source[1], normalized[1]);
+        assertArrayEquals(new int[]{-1, -1, -1}, source[0]);
+    }
+
+    @Test
     public void rejectsUnsupportedPartType() {
         assertThrows(IllegalStateException.class,
                 () -> PartManager.normalizePartData(42, (byte) 4, new int[0][]));

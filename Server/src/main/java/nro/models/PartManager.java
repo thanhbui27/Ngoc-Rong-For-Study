@@ -90,6 +90,9 @@ public class PartManager {
         for (int i = 0; i < frames; i++) {
             if (source[i] != null) {
                 System.arraycopy(source[i], 0, normalized[i], 0, Math.min(source[i].length, 3));
+                // Legacy dumps use -1 for an empty layer; clients index the
+                // small-image array directly and require a nonnegative ID.
+                if (normalized[i][0] < 0) normalized[i] = new int[]{0, 0, 0};
             }
         }
         return normalized;

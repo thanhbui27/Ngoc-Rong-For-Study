@@ -1,0 +1,33 @@
+--- a/Assets/Scripts/Char.cs
++++ b/Assets/Scripts/Char.cs
+@@ -6515,24 +6515,21 @@
+ 		else
+ 		{
+ 			paintHat_behind(g, cf, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy);
+-			bool drawMiniPetHeadInFront = isMiniPet || (cName != null && cName.StartsWith("#"));
+-			if (!drawMiniPetHeadInFront && isHead_2Fr(head))
++			// Head parts can be rear wings/halos or a complete standing pet.
++            // Keep the native head -> leg -> body order instead of covering the pet.
++            bool miniPet = isMiniPet || (cName != null && cName.StartsWith("#"));
++            bool omitMiniPetHead = miniPet && (cf == 7 || cf == 8 || cf == 12 || cf == 23);
++			if (!omitMiniPetHead && isHead_2Fr(head))
+ 			{
+ 				Part part2 = GameScr.parts[getFHead(head)];
+ 				SmallImage.drawSmallImage(g, part2.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + part2.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + part2.pi[CharInfo[cf][0][0]].dy, num, anchor);
+ 			}
+-			else if (!drawMiniPetHeadInFront)
++			else if (!omitMiniPetHead)
+ 			{
+ 				SmallImage.drawSmallImage(g, ph.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
+ 			}
+ 			SmallImage.drawSmallImage(g, pl.pi[CharInfo[cf][1][0]].id, cx + (CharInfo[cf][1][1] + pl.pi[CharInfo[cf][1][0]].dx) * num2, cy - CharInfo[cf][1][2] + pl.pi[CharInfo[cf][1][0]].dy, num, anchor);
+ 			SmallImage.drawSmallImage(g, pb.pi[CharInfo[cf][2][0]].id, cx + (CharInfo[cf][2][1] + pb.pi[CharInfo[cf][2][0]].dx) * num2, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy, num, anchor);
+-			// MiniPet jump/fall/roll sprites already contain the full head.
+-			if (drawMiniPetHeadInFront && cf != 7 && cf != 8 && cf != 12 && cf != 23)
+-			{
+-				Part frontHead = isHead_2Fr(head) ? GameScr.parts[getFHead(head)] : ph;
+-				SmallImage.drawSmallImage(g, frontHead.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + frontHead.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + frontHead.pi[CharInfo[cf][0][0]].dy, num, anchor);
+-			}
+ 			paintRedEye(g, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
+ 		}
+ 		ch = ((isMonkey != 1 && !isFusion) ? (CharInfo[0][0][2] + ph.pi[CharInfo[0][0][0]].dy + 10) : 60);
