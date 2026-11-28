@@ -272,3 +272,17 @@ Các ô body là vị trí trang bị, còn `type` là loại item; đừng dùn
   The distributed player binary still needs rebuilding for native client patches.
 - Preserve the unrelated dirty combat sources and thousands of unrelated PNG edits.
   These tests used committed resource bytes when a working-tree asset differed.
+
+## User decision — defer the remaining 51 entries
+
+- User requested noting these for later rather than repairing them now. Leave
+  their equip guards in place; resume repairs only when the user asks.
+- Costumes (30): 628, 1254, 1303, 1415, 1790, 1839, 1849, 1905, 1908, 1911,
+  1912, 1991, 2000, 2044, 2047, 2062, 2063, 2081, 2288, 2522, 2627, 2653,
+  2656, 2673, 2676, 2677, 2678, 2707, 2734, 2735.
+- Back accessories (7): 1258, 1259, 1260, 1261, 1262, 1263, 1298.
+- Follow pets (12): 2054, 2055, 2056, 2057, 2058, 2059, 2060, 2071, 2072,
+  2073, 2074, 2097.
+- Title (1): 1308. Malformed test shirt (1): 1273.
+- Names and mappings are retained in the `blocked` section of
+  `tools/client-patches/exhaustive-visual-verification.json`.
