@@ -36,22 +36,30 @@ public final class CostumeAppearance {
     }
 
     public static int[] forPlayer(Player player, ItemTemplate item) {
-        if (item == null || item.type != 5) return null;
+        if (item == null || item.type != 5 || !isReady(item)) return null;
         int body = player.gender == ConstPlayer.NAMEC ? 59 : 57;
         int leg = player.gender == ConstPlayer.NAMEC ? 60 : 58;
         if (player.inventory != null) {
             Item shirt = player.inventory.itemsBody.get(0);
             Item pants = player.inventory.itemsBody.get(1);
-            if (shirt.isNotNullItem()) body = shirt.template.part;
-            if (pants.isNotNullItem()) leg = pants.template.part;
+            if (shirt.isNotNullItem() && VisualEquipment.clothingPart(shirt.template.part, 1)) body = shirt.template.part;
+            if (pants.isNotNullItem() && VisualEquipment.clothingPart(pants.template.part, 2)) leg = pants.template.part;
         }
         return resolve(item, mapping(item), new int[]{player.head, body, leg, player.getFlagBag()},
                 CostumeAppearance::partType);
     }
 
     public static boolean isReady(ItemTemplate item) {
-        return resolve(item, mapping(item), new int[]{-1, -1, -1, -1},
-                CostumeAppearance::partType) != null;
+        if (item == null || item.type != 5) return false;
+        int[] resolved = resolve(item, mapping(item), new int[]{-1, -1, -1, -1},
+                CostumeAppearance::partType);
+        if (resolved == null) return false;
+        for (int slot = 0; slot < 3; slot++) {
+            if (resolved[slot] >= 0 && VisualEquipment.partHasArt(resolved[slot])) return true;
+        }
+        int bag = resolved.length > 3 ? resolved[3] : -1;
+        if (bag == 201 || bag == 205 || bag == 207) return VisualEquipment.effect(bag);
+        return bag >= 0 && VisualEquipment.flag(nro.services.FlagBagService.gI().getFlagBag(bag));
     }
 
     private static int[] mapping(ItemTemplate item) {

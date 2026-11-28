@@ -881,8 +881,8 @@ public class Player {
             }
         } else if (inventory != null && inventory.itemsBody.get(5).isNotNullItem()) {
             if (checkSkinFusion()) {
-                if (inventory != null && inventory.itemsBody.get(0).isNotNullItem()) {
-                    if (inventory != null && inventory.itemsBody.get(0).isNotNullItem()) {
+                if (inventory != null && inventory.itemsBody.get(0).isNotNullItem() && nro.models.item.VisualEquipment.clothingPart(inventory.itemsBody.get(0).template.part, 1)) {
+                    if (inventory != null && inventory.itemsBody.get(0).isNotNullItem() && nro.models.item.VisualEquipment.clothingPart(inventory.itemsBody.get(0).template.part, 1)) {
                         return inventory.itemsBody.get(0).template.part;
                     }
                 }
@@ -890,7 +890,7 @@ public class Player {
             int[] appearance = CostumeAppearance.forPlayer(this, inventory.itemsBody.get(5).template);
             if (appearance != null) return (short) appearance[1];
         }
-        if (inventory != null && inventory.itemsBody.get(0).isNotNullItem()) {
+        if (inventory != null && inventory.itemsBody.get(0).isNotNullItem() && nro.models.item.VisualEquipment.clothingPart(inventory.itemsBody.get(0).template.part, 1)) {
             return inventory.itemsBody.get(0).template.part;
         }
         return (short) (gender == ConstPlayer.NAMEC ? 59 : 57);
@@ -950,14 +950,14 @@ public class Player {
             }
         } else if (inventory != null && inventory.itemsBody.get(5).isNotNullItem()) {
             if (checkSkinFusion()) {
-                if (inventory != null && inventory.itemsBody.get(1).isNotNullItem()) {
+                if (inventory != null && inventory.itemsBody.get(1).isNotNullItem() && nro.models.item.VisualEquipment.clothingPart(inventory.itemsBody.get(1).template.part, 2)) {
                     return inventory.itemsBody.get(1).template.part;
                 }
             }
             int[] appearance = CostumeAppearance.forPlayer(this, inventory.itemsBody.get(5).template);
             if (appearance != null) return (short) appearance[2];
         }
-        if (inventory != null && inventory.itemsBody.get(1).isNotNullItem()) {
+        if (inventory != null && inventory.itemsBody.get(1).isNotNullItem() && nro.models.item.VisualEquipment.clothingPart(inventory.itemsBody.get(1).template.part, 2)) {
             return inventory.itemsBody.get(1).template.part;
         }
         return (short) (gender == 1 ? 60 : 58);

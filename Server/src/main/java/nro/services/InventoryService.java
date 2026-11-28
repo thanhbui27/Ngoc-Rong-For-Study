@@ -416,7 +416,9 @@ public class InventoryService {
             byte type = item.getType();
             if (item.isNotNullItem()) {
                 if (type == 5 && !costumeReady(player, item)) return sItem;
-                boolean missing = ((type == 23 || type == 24) && nro.models.item.VisualEquipment.mount(
+                boolean missing = (type == 0 && !nro.models.item.VisualEquipment.clothingPart(item.template.part, 1))
+                        || (type == 1 && !nro.models.item.VisualEquipment.clothingPart(item.template.part, 2))
+                        || ((type == 23 || type == 24) && nro.models.item.VisualEquipment.mount(
                         item.template, player.gender, nro.models.item.VisualEquipment::mountImages) < 0)
                         || ((type == 11 || type == 17) && FlagBagService.gI().forItem(item.template) == null)
                         || (type == 39 && !nro.models.item.VisualEquipment.effect(item.template.part));

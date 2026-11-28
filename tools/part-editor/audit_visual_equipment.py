@@ -1,6 +1,8 @@
 """Audit every wearable visual in an exported catalog, using only local resources."""
 import argparse
 import json
+import struct
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -14,6 +16,23 @@ def audit(snapshot, server):
 
     def icon(id):
         return id >= 0 and all((server / f'resources/normal/image/{z}/icon/{id}.png').is_file() for z in range(1, 5))
+
+    @lru_cache(maxsize=None)
+    def part_has_art(id):
+        # Download placeholders exist at all zooms but are only one pixel at x1.
+        # The exhaustive pixel audit and runtime guard additionally inspect alpha.
+        p = parts.get(id)
+        if not p:
+            return False
+        for frame in json.loads(p['data']):
+            if not frame or frame[0] <= 0:
+                continue
+            path = server / f'resources/normal/image/1/icon/{frame[0]}.png'
+            if path.is_file():
+                header = path.read_bytes()[:24]
+                if len(header) >= 24 and header[:8] == b'\x89PNG\r\n\x1a\n' and max(struct.unpack('>II', header[16:24])) > 1:
+                    return True
+        return False
 
     def effect(id):
         # Same definition and PNG at another zoom is a valid EffectAssetResolver source.
@@ -42,6 +61,8 @@ def audit(snapshot, server):
                 if slots[slot] < 0:
                     slots[slot] = part
             ready = any(s >= 0 for s in slots) if kind == 5 else all(s >= 0 for s in slots)
+            if kind == 5 and ready and not any(part_has_art(pid) for pid in slots if pid >= 0):
+                ready = False
             for slot, pid in enumerate(slots):
                 if pid < 0:
                     continue
