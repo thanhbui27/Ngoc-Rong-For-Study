@@ -18,4 +18,10 @@ public class VisualEquipmentPixelTest {
         assertFalse(VisualEquipment.hasVisiblePixels(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)));
         assertTrue(VisualEquipment.hasVisiblePixels(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB)));
     }
+
+    @Test public void aVisibleReservedPoseCannotMakeAnEmptyCostumeWearable() {
+        assertFalse(VisualEquipment.hasPartArt(new int[][]{{14536,0,0},{14537,0,0},{16,0,0}}, id -> id==16));
+        assertTrue(VisualEquipment.hasPartArt(new int[][]{{14536,0,0},{14537,0,0},{16,0,0}}, id -> id==14536));
+        assertFalse(VisualEquipment.hasPartArt(null, id -> true));
+    }
 }

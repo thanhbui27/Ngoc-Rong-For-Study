@@ -104,8 +104,16 @@ public final class VisualEquipment {
     public static boolean partHasArt(int id) {
         Part part = PartManager.getInstance().find(id);
         if (part == null || part.getPartData() == null) return false;
-        for (int[] frame : part.getPartData()) {
-            if (frame != null && frame.length > 0 && visibleIcon(frame[0])) return true;
+        return hasPartArt(part.getPartData(), VisualEquipment::visibleIcon);
+    }
+
+    static boolean hasPartArt(int[][] frames, IntPredicate visible) {
+        if (frames == null) return false;
+        // The final protocol entry is a reserved pose. Legacy placeholders can
+        // point that entry at an unrelated, visible icon such as image 16.
+        for (int index = 0; index < frames.length - 1; index++) {
+            int[] frame = frames[index];
+            if (frame != null && frame.length > 0 && visible.test(frame[0])) return true;
         }
         return false;
     }

@@ -24,7 +24,7 @@ def audit(snapshot, server):
         p = parts.get(id)
         if not p:
             return False
-        for frame in json.loads(p['data']):
+        for frame in json.loads(p['data'])[:-1]:
             if not frame or frame[0] <= 0:
                 continue
             path = server / f'resources/normal/image/1/icon/{frame[0]}.png'
