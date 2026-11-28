@@ -131,8 +131,8 @@ public class RewardService {
                     }
                 }
                 if (inMap) {
-                    if (ir.forAllGender || ItemService.gI().getTemplate(ir.tempId).gender == player.gender
-                            || ItemService.gI().getTemplate(ir.tempId).gender > 2) {
+                    if (ir.forAllGender || ItemService.gI().getLegacyTemplate(ir.tempId).gender == player.gender
+                            || ItemService.gI().getLegacyTemplate(ir.tempId).gender > 2) {
 
                         // up SKH
                         if (player.hasNewMemberBadge() && isRewardSuccessful(player, 1, 1000)) {
@@ -179,8 +179,8 @@ public class RewardService {
                             initEventOption(itemMap);
 
                             // end init option
-                            if (itemMap.itemTemplate.id >= 555 && itemMap.itemTemplate.id <= 567
-                                    || itemMap.itemTemplate.id == 2009) {
+                            if (itemMap.itemTemplate.behaviorId() >= 555 && itemMap.itemTemplate.behaviorId() <= 567
+                                    || itemMap.itemTemplate.behaviorId() == 2009) {
                                 ServerNotify.gI().notify(player.name + " vừa nhặt được " + itemMap.itemTemplate.name
                                         + " tại " + mob.zone.map.mapName + " khu vực " + mob.zone.zoneId);
                                 ServerLog.logItemDrop(player.name, itemMap.itemTemplate.name);
@@ -257,12 +257,12 @@ public class RewardService {
                 if (mapid >= 169 && mapid <= 171) {
                     // Up Hồng Ngọc
                     if (isRewardSuccessful(player, 1, 10)) {
-                        Item HONG_NGOC = ItemService.gI().createNewItem((short) ConstItem.HONG_NGOC);
+                        Item HONG_NGOC = ItemService.gI().createLegacyItem((short) ConstItem.HONG_NGOC);
                         InventoryService.gI().addItemBag(player, HONG_NGOC, 1);
                         InventoryService.gI().sendItemBags(player);
                     }
                     if (isRewardSuccessful(player, 1, 10)) {
-                        Item THOI_VANG = ItemService.gI().createNewItem((short) ConstItem.THOI_VANG);
+                        Item THOI_VANG = ItemService.gI().createLegacyItem((short) ConstItem.THOI_VANG);
                         InventoryService.gI().addItemBag(player, THOI_VANG, 1);
                         InventoryService.gI().sendItemBags(player);
                     }
@@ -336,7 +336,7 @@ public class RewardService {
     }
 
     private void initQuantityGold(ItemMap item) {
-        switch (item.itemTemplate.id) {
+        switch (item.itemTemplate.behaviorId()) {
             case 76:
                 item.quantity = Util.nextInt(1000, 5000);
                 break;
@@ -374,6 +374,7 @@ public class RewardService {
 
     // chỉ số cơ bản: hp, ki, hồi phục, sđ, crit
     public void initBaseOptionClothes(int tempId, int type, List<ItemOption> list) {
+        tempId = nro.models.item.ItemIdAliases.behaviorId(tempId);
         int[][] option_param = { { -1, -1 }, { -1, -1 }, { -1, -1 }, { -1, -1 }, { -1, -1 } };
         switch (type) {
             case 0: // áo
@@ -1039,7 +1040,7 @@ public class RewardService {
 
     private void initBaseOptionSaoPhaLe(ItemMap item) {
         int optionId = -1;
-        switch (item.itemTemplate.id) {
+        switch (item.itemTemplate.behaviorId()) {
             case 441: // hút máu
                 optionId = 95;
                 break;
@@ -1066,7 +1067,7 @@ public class RewardService {
     public void initBaseOptionSaoPhaLe(Item item) {
         int optionId = -1;
         int param = 5;
-        switch (item.template.id) {
+        switch (item.template.behaviorId()) {
             case 441: // hút máu
                 optionId = 95;
                 break;
@@ -1113,7 +1114,7 @@ public class RewardService {
 
     // vật phẩm sự kiện
     private void initEventOption(ItemMap item) {
-        switch (item.itemTemplate.id) {
+        switch (item.itemTemplate.behaviorId()) {
             case 2013:
                 item.options.add(new ItemOption(74, 0));
                 break;
@@ -1133,7 +1134,7 @@ public class RewardService {
 
     // vật phẩm không thể giao dịch
     private void initNotTradeOption(ItemMap item) {
-        switch (item.itemTemplate.id) {
+        switch (item.itemTemplate.behaviorId()) {
             case 2009:
                 item.options.add(new ItemOption(30, 0));
                 break;
@@ -1182,7 +1183,7 @@ public class RewardService {
     }
 
     private byte getMaxStarOfItemReward(ItemMap itemMap) {
-        switch (itemMap.itemTemplate.id) {
+        switch (itemMap.itemTemplate.behaviorId()) {
             case 232:
             case 233:
             case 244:
@@ -1248,7 +1249,7 @@ public class RewardService {
                 }
                 list.add(it);
             } else {
-                Item it = ItemService.gI().createNewItem((short) 189, Util.nextInt(5, 50) * 1000);
+                Item it = ItemService.gI().createLegacyItem((short) 189, Util.nextInt(5, 50) * 1000);
                 list.add(it);
             }
         }

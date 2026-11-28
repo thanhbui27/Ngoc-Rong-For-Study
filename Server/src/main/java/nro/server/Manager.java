@@ -656,7 +656,7 @@ public class Manager {
                         double percent = ((Double) obj.get("percent"));
                         JSONArray jOptions = (JSONArray) obj.get("options");
                         ItemLuckyRound item = new ItemLuckyRound();
-                        item.temp = ItemService.gI().getTemplate(id);
+                        item.temp = ItemService.gI().getLegacyTemplate(id);
                         item.percent = percent;
                         sum += percent;
                         for (int j = 0; j < jOptions.size(); j++) {

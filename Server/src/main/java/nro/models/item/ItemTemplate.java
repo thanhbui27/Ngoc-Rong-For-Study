@@ -29,4 +29,9 @@ public class ItemTemplate {
     public boolean isUpToUp;
 
     public int strRequire;
+
+    /** For legacy gameplay switches/ranges only; id is always the DB/client ID. */
+    public int behaviorId() {
+        return ItemIdAliases.behaviorId(id);
+    }
 }

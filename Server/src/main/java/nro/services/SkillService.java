@@ -1163,9 +1163,9 @@ public class SkillService {
                         InventoryService.gI().sendItemBody(player);
                     }
                 }
-                if ((gender == 0 & player.inventory.itemsBody.get(7).template.id == 1285)
-                        || (gender == 1 & player.inventory.itemsBody.get(7).template.id == 1287)
-                        || (gender == 2 & player.inventory.itemsBody.get(7).template.id == 1289)) {
+                if ((gender == 0 & player.inventory.itemsBody.get(7).template.behaviorId() == 1285)
+                        || (gender == 1 & player.inventory.itemsBody.get(7).template.behaviorId() == 1287)
+                        || (gender == 2 & player.inventory.itemsBody.get(7).template.behaviorId() == 1289)) {
                     ds.writeByte(2);// typepaint
                 } else {
                     ds.writeByte(3);// typepaint
@@ -1201,9 +1201,9 @@ public class SkillService {
                         InventoryService.gI().sendItemBody(player);
                     }
                 }
-                if ((gender == 0 & player.inventory.itemsBody.get(7).template.id == 1285)
-                        || (gender == 1 & player.inventory.itemsBody.get(7).template.id == 1287)
-                        || (gender == 2 & player.inventory.itemsBody.get(7).template.id == 1289)) {
+                if ((gender == 0 & player.inventory.itemsBody.get(7).template.behaviorId() == 1285)
+                        || (gender == 1 & player.inventory.itemsBody.get(7).template.behaviorId() == 1287)
+                        || (gender == 2 & player.inventory.itemsBody.get(7).template.behaviorId() == 1289)) {
                     ds.writeByte(2);// typepaint
                 } else {
                     ds.writeByte(3);// typepaint

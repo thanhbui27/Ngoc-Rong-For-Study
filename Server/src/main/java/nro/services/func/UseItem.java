@@ -161,7 +161,7 @@ public class UseItem {
                                             || item.template.type == 17
                                             || item.template.type == 35) {
                                         InventoryService.gI().itemBagToBody(player, index);
-                                    } else if (item.template.id == 401) {
+                                    } else if (item.template.behaviorId() == 401) {
                                         msg = new Message(-43);
                                         msg.writer().writeByte(type);
                                         msg.writer().writeByte(where);
@@ -284,14 +284,14 @@ public class UseItem {
             } else if (type == 22) {
                 useSatellite(pl, item);
             } else if (type == 99) {
-                if (item.template.id == 1313) {
+                if (item.template.behaviorId() == 1313) {
                     InventoryService.gI().subQuantityItemsBag(pl, item, 1);
                     Service.getInstance().point(pl);
                 }
-                if (item.template.id == 1318) {
+                if (item.template.behaviorId() == 1318) {
                     short[] listCaiTrang = { 1271, 1270 };
                     Item caiTrang = ItemService.gI()
-                            .createNewItem(listCaiTrang[Util.nextInt(0, listCaiTrang.length - 1)]);
+                            .createLegacyItem(listCaiTrang[Util.nextInt(0, listCaiTrang.length - 1)]);
                     caiTrang.itemOptions.add(new ItemOption(50, Util.nextInt(7, 30)));
                     caiTrang.itemOptions.add(new ItemOption(77, Util.nextInt(7, 30)));
                     caiTrang.itemOptions.add(new ItemOption(103, Util.nextInt(7, 30)));
@@ -582,7 +582,7 @@ public class UseItem {
 
     private void capsuleThoiTrang(Player pl, Item item) {
         if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
-            Item it = ItemService.gI().createNewItem(
+            Item it = ItemService.gI().createLegacyItem(
                     (short) Util.nextInt(ConstItem.CAI_TRANG_GOKU_THOI_TRANG, ConstItem.CAI_TRANG_CA_DIC_THOI_TRANG));
             it.itemOptions.add(new ItemOption(50, 30));
             it.itemOptions.add(new ItemOption(77, 30));
@@ -635,7 +635,7 @@ public class UseItem {
         rdItemID.add(2, ConstItem.DA_RUBY);
         rdItemID.add(3, ConstItem.VANG_190);
         int itemID = rdItemID.next();
-        Item newItem = ItemService.gI().createNewItem((short) itemID);
+        Item newItem = ItemService.gI().createLegacyItem((short) itemID);
         if (newItem.template.type == 9) {
             newItem.quantity = Util.nextInt(10, 50) * 1000000;
         } else if (newItem.template.type == 14 || newItem.template.type == 30) {
@@ -725,7 +725,7 @@ public class UseItem {
                 pl.textRuongGo.add(text + "|1| " + ruby + " Hồng Ngọc");
             }
             for (var i : listClothesReward) {
-                itemReward = ItemService.gI().createNewItem((short) i);
+                itemReward = ItemService.gI().createLegacyItem((short) i);
                 RewardService.gI().initBaseOptionClothes(itemReward.template.id, itemReward.template.type,
                         itemReward.itemOptions);
                 RewardService.gI().initStarOption(itemReward, new RewardService.RatioStar[] {
@@ -735,14 +735,14 @@ public class UseItem {
                 pl.textRuongGo.add(text + itemReward.getInfoItem());
             }
             for (var i : listItemReward) {
-                itemReward = ItemService.gI().createNewItem((short) i);
+                itemReward = ItemService.gI().createLegacyItem((short) i);
                 RewardService.gI().initBaseOptionSaoPhaLe(itemReward);
                 itemReward.quantity = Util.nextInt(1, 5);
                 InventoryService.gI().addItemBag(pl, itemReward, 0);
                 pl.textRuongGo.add(text + itemReward.getInfoItem());
             }
             if (param == 11) {
-                itemReward = ItemService.gI().createNewItem((short) ConstItem.MANH_NHAN);
+                itemReward = ItemService.gI().createLegacyItem((short) ConstItem.MANH_NHAN);
                 itemReward.quantity = Util.nextInt(1, 3);
                 InventoryService.gI().addItemBag(pl, itemReward, 0);
                 pl.textRuongGo.add(text + itemReward.getInfoItem());
@@ -948,25 +948,25 @@ public class UseItem {
 
             switch (randomItemIndex) {
                 case 0:
-                    vatpham = ItemService.gI().createNewItem((short) 2140, 1);
+                    vatpham = ItemService.gI().createLegacyItem((short) 2140, 1);
                     vatpham.itemOptions.add(new ItemOption(50, Util.nextInt(5, 15)));
                     vatpham.itemOptions.add(new ItemOption(77, Util.nextInt(5, 15)));
                     vatpham.itemOptions.add(new ItemOption(103, Util.nextInt(5, 15)));
                     break;
                 case 1:
-                    vatpham = ItemService.gI().createNewItem((short) 2141, 1);
+                    vatpham = ItemService.gI().createLegacyItem((short) 2141, 1);
                     vatpham.itemOptions.add(new ItemOption(50, Util.nextInt(5, 15)));
                     vatpham.itemOptions.add(new ItemOption(77, Util.nextInt(5, 15)));
                     vatpham.itemOptions.add(new ItemOption(103, Util.nextInt(5, 15)));
                     break;
                 case 2:
-                    vatpham = ItemService.gI().createNewItem((short) 1299, 1);
+                    vatpham = ItemService.gI().createLegacyItem((short) 1299, 1);
                     vatpham.itemOptions.add(new ItemOption(50, Util.nextInt(5, 15)));
                     vatpham.itemOptions.add(new ItemOption(77, Util.nextInt(5, 15)));
                     vatpham.itemOptions.add(new ItemOption(103, Util.nextInt(5, 15)));
                     break;
                 case 3:
-                    vatpham = ItemService.gI().createNewItem((short) 1325, 1);
+                    vatpham = ItemService.gI().createLegacyItem((short) 1325, 1);
                     vatpham.itemOptions.add(new ItemOption(50, Util.nextInt(5, 15)));
                     vatpham.itemOptions.add(new ItemOption(77, Util.nextInt(5, 15)));
                     vatpham.itemOptions.add(new ItemOption(103, Util.nextInt(5, 15)));
@@ -1017,7 +1017,7 @@ public class UseItem {
         }
         /// Quà
         if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
-            Item vatpham = ItemService.gI().createNewItem((short) 2136, 1);
+            Item vatpham = ItemService.gI().createLegacyItem((short) 2136, 1);
             double tile = Math.random();
             if (tile < 0.01) {
                 // vv
@@ -1044,13 +1044,13 @@ public class UseItem {
         if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
             if (Util.isTrue(40, 100)) { // 40% xác suất để tạo ra nrobang
                 // Tạo item nrobang
-                Item nrobang = ItemService.gI().createNewItem((short) 925, 1);
+                Item nrobang = ItemService.gI().createLegacyItem((short) 925, 1);
                 InventoryService.gI().addItemBag(pl, nrobang, 1); // Thêm nrobang vào túi
                 InventoryService.gI().sendItemBags(pl);
                 short icon1 = item.template.iconID;
                 short icon2 = nrobang.template.iconID;
             }
-            Item vatpham = ItemService.gI().createNewItem((short) 746, 1);
+            Item vatpham = ItemService.gI().createLegacyItem((short) 746, 1);
             // Kiểm tra tỷ lệ để mở ra nrobang (40% xác suất)
             vatpham.itemOptions.add(new ItemOption(50, Util.nextInt(5, 15)));
             vatpham.itemOptions.add(new ItemOption(77, Util.nextInt(5, 15)));
@@ -1095,12 +1095,12 @@ public class UseItem {
 
             for (int i = 0; i < arrLength; i++) {
                 if (i < 5) {
-                    Item item = ItemService.gI().createNewItem((short) id[i]);
+                    Item item = ItemService.gI().createLegacyItem((short) id[i]);
                     RewardService.gI().initBaseOptionClothes(item.template.id, item.template.type, item.itemOptions);
                     item.itemOptions.add(new ItemOption(107, 3));
                     InventoryService.gI().addItemBag(pl, item, 0);
                 } else {
-                    Item item = ItemService.gI().createNewItem((short) id[i]);
+                    Item item = ItemService.gI().createLegacyItem((short) id[i]);
                     item.quantity = soluong[i];
                     item.itemOptions.add(new ItemOption(option[i], param[i]));
                     InventoryService.gI().addItemBag(pl, item, 0);
@@ -1109,7 +1109,7 @@ public class UseItem {
 
             int[] idpet = { 916, 917, 918, 942, 943, 944, 1046, 1039, 1040 };
 
-            Item item = ItemService.gI().createNewItem((short) idpet[Util.nextInt(0, idpet.length - 1)]);
+            Item item = ItemService.gI().createLegacyItem((short) idpet[Util.nextInt(0, idpet.length - 1)]);
             item.itemOptions.add(new ItemOption(50, Util.nextInt(5, 10)));
             item.itemOptions.add(new ItemOption(77, Util.nextInt(5, 10)));
             item.itemOptions.add(new ItemOption(103, Util.nextInt(5, 10)));
@@ -1132,7 +1132,7 @@ public class UseItem {
             short[] icon = new short[2];
             icon[0] = item.template.iconID;
 
-            Item it = ItemService.gI().createNewItem(temp[index]);
+            Item it = ItemService.gI().createLegacyItem(temp[index]);
 
             if (temp[index] >= 15 && temp[index] <= 17) {
                 it.itemOptions.add(new ItemOption(73, 0));
@@ -1175,7 +1175,7 @@ public class UseItem {
             short[] icon = new short[2];
             icon[0] = item.template.iconID;
 
-            Item it = ItemService.gI().createNewItem(temp[index]);
+            Item it = ItemService.gI().createLegacyItem(temp[index]);
 
             if (Util.isTrue(30, 100)) {
                 int ruby = Util.nextInt(1, 5);
@@ -1194,13 +1194,13 @@ public class UseItem {
                 it.itemOptions.add(new ItemOption(103, Util.nextInt(20, 35)));
                 it.itemOptions.add(new ItemOption(117, Util.nextInt(10, 20)));
 
-            } else if (it.template.id == 954 || it.template.id == 955) {
+            } else if (it.template.behaviorId() == 954 || it.template.behaviorId() == 955) {
                 it.itemOptions.add(new ItemOption(50, Util.nextInt(10, 20)));
                 it.itemOptions.add(new ItemOption(77, Util.nextInt(10, 20)));
                 it.itemOptions.add(new ItemOption(103, Util.nextInt(10, 20)));
             }
 
-            if (it.template.type == 5 || it.template.id == 954 || it.template.id == 955) {
+            if (it.template.type == 5 || it.template.behaviorId() == 954 || it.template.behaviorId() == 955) {
                 if (Util.isTrue(1, 200)) {
                     it.itemOptions.add(new ItemOption(74, 0));
                 } else {
@@ -1231,7 +1231,7 @@ public class UseItem {
                             short[] icon = new short[2];
                             icon[0] = item.template.iconID;
 
-                            Item it = ItemService.gI().createNewItem(temp[index]);
+                            Item it = ItemService.gI().createLegacyItem(temp[index]);
 
                             if (temp[index] >= 15 && temp[index] <= 16) {
                                 it.itemOptions.add(new ItemOption(73, 0));
@@ -1325,7 +1325,7 @@ public class UseItem {
                             byte index = (byte) Util.nextInt(0, temp.length - 1);
                             short[] icon = new short[2];
                             icon[0] = item.template.iconID;
-                            Item it = ItemService.gI().createNewItem(temp[index]);
+                            Item it = ItemService.gI().createLegacyItem(temp[index]);
                             if (temp[index] >= 15 && temp[index] <= 16) {
                                 it.itemOptions.add(new ItemOption(73, 0));
                             } else if (temp[index] == 1039) {
@@ -1441,7 +1441,7 @@ public class UseItem {
                                 byte index = (byte) Util.nextInt(0, temp.length - 1);
                                 short[] icon = new short[2];
                                 icon[0] = item.template.iconID;
-                                Item it = ItemService.gI().createNewItem((short) temp[index]);
+                                Item it = ItemService.gI().createLegacyItem((short) temp[index]);
 
                                 if (temp[index] >= 441 && temp[index] <= 443) {// sao pha le
                                     it.itemOptions.add(new ItemOption(temp[index] - 346, 5));
@@ -1523,7 +1523,7 @@ public class UseItem {
                             icon[0] = item.template.iconID;
                             RandomCollection<Integer> rd = Manager.HOP_QUA_TET;
                             int tempID = rd.next();
-                            Item it = ItemService.gI().createNewItem((short) tempID);
+                            Item it = ItemService.gI().createLegacyItem((short) tempID);
                             if (it.template.type == 11) {// FLAGBAG
                                 it.itemOptions.add(new ItemOption(50, Util.nextInt(5, 20)));
                                 it.itemOptions.add(new ItemOption(77, Util.nextInt(5, 20)));
@@ -1589,7 +1589,7 @@ public class UseItem {
                 icon[1] = 930;
             } else {
 
-                Item it = ItemService.gI().createNewItem(temp[index]);
+                Item it = ItemService.gI().createLegacyItem(temp[index]);
                 if (temp[index] == 441) {
                     it.itemOptions.add(new ItemOption(95, 5));
                 } else if (temp[index] == 442) {
@@ -1641,14 +1641,14 @@ public class UseItem {
 
     private void openPhieuCaiTrangHaiTac(Player pl, Item item) {
         if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
-            Item ct = ItemService.gI().createNewItem((short) Util.nextInt(618, 626));
+            Item ct = ItemService.gI().createLegacyItem((short) Util.nextInt(618, 626));
             ct.itemOptions.add(new ItemOption(147, 3));
             ct.itemOptions.add(new ItemOption(77, 3));
             ct.itemOptions.add(new ItemOption(103, 3));
             ct.itemOptions.add(new ItemOption(149, 0));
-            if (item.template.id == 2006) {
+            if (item.template.behaviorId() == 2006) {
                 ct.itemOptions.add(new ItemOption(93, Util.nextInt(1, 7)));
-            } else if (item.template.id == 2007) {
+            } else if (item.template.behaviorId() == 2007) {
                 ct.itemOptions.add(new ItemOption(93, Util.nextInt(7, 30)));
             }
             InventoryService.gI().addItemBag(pl, ct, 0);
@@ -1665,10 +1665,10 @@ public class UseItem {
         if (percentCurrentStatima > 50) {
             Service.getInstance().sendThongBao(pl, "Thể lực vẫn còn trên 50%");
             return;
-        } else if (item.template.id == 211) {
+        } else if (item.template.behaviorId() == 211) {
             pl.nPoint.stamina = pl.nPoint.maxStamina;
             Service.getInstance().sendThongBao(pl, "Thể lực của bạn đã được hồi phục 100%");
-        } else if (item.template.id == 212) {
+        } else if (item.template.behaviorId() == 212) {
             pl.nPoint.stamina += (pl.nPoint.maxStamina * 20 / 100);
             Service.getInstance().sendThongBao(pl, "Thể lực của bạn đã được hồi phục 20%");
         }
@@ -1689,7 +1689,7 @@ public class UseItem {
                 PlayerService.gI().sendInfoHpMpMoney(pl);
                 icon[1] = 930;
             } else {
-                Item it = ItemService.gI().createNewItem(temp[index]);
+                Item it = ItemService.gI().createLegacyItem(temp[index]);
                 it.itemOptions.add(new ItemOption(73, 0));
                 InventoryService.gI().addItemBag(pl, it, 0);
                 icon[1] = it.template.iconID;
@@ -1816,7 +1816,7 @@ public class UseItem {
     }
 
     private void controllerCallRongThan(Player pl, Item item) {
-        int tempId = item.template.id;
+        int tempId = item.template.behaviorId();
         if (tempId >= SummonDragon.NGOC_RONG_1_SAO && tempId <= SummonDragon.NGOC_RONG_7_SAO) {
             switch (tempId) {
                 case SummonDragon.NGOC_RONG_1_SAO:
@@ -2045,7 +2045,7 @@ public class UseItem {
         InventoryService.gI().sendItemBags(player);
 
         if (isSuccess) {
-            Item vatpham = ItemService.gI().createNewItem((short) 2152, 1);
+            Item vatpham = ItemService.gI().createLegacyItem((short) 2152, 1);
             if (Util.isTrue(1, 100)) {
                 // vv
             } else {

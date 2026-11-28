@@ -6,6 +6,11 @@
 package nro.consts;
 
 /**
+ * Legacy source/config IDs. Use ItemService.createLegacyItem/getLegacyTemplate
+ * or ItemIdAliases.sameLegacy when comparing with current DB/client IDs.
+ * JSON IDs entered by an admin or loaded from SQL use the current API instead.
+ * These must remain compile-time constants for existing gameplay switches.
+ *
  * @author 💖 YTB ThanhBN 💖
  */
 public class ConstItem {

@@ -345,7 +345,7 @@ public class Input {
                     }
 
                     Item itemSKH = ItemService.gI()
-                            .createNewItem((short) ConstItem.LIST_ITEM_CLOTHES[gender][mon][0]);
+                            .createLegacyItem((short) ConstItem.LIST_ITEM_CLOTHES[gender][mon][0]);
                     RewardService.gI().initBaseOptionClothes(itemSKH.template.id, itemSKH.template.type,
                             itemSKH.itemOptions);
                     itemSKH.itemOptions.add(new ItemOption(idOption[0], 1)); // tên set

@@ -206,7 +206,7 @@ public class DHVT23 {
                 byte[] rwLimit = player.getRewardLimit();
                 if (rwLimit[ConstRewardLimit.QUE_DOT] < 10) {
                     rwLimit[ConstRewardLimit.QUE_DOT]++;
-                    Item item = ItemService.gI().createNewItem((short) ConstItem.QUE_DOT, 1);
+                    Item item = ItemService.gI().createLegacyItem((short) ConstItem.QUE_DOT, 1);
                     InventoryService.gI().addItemBag(player, item, 99);
                 }
             }

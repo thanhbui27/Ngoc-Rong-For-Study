@@ -305,7 +305,7 @@ public class CombineServiceNew {
                         return;
                     }
                     if (player.combineNew.itemsCombine.stream()
-                            .filter(item -> item.isNotNullItem() && item.template.id == 1311 && item.quantity >= 99)
+                            .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 1311 && item.quantity >= 99)
                             .count() < 1) {
                         this.baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                                 "Thiếu Đá Thiên Sứ hoặc số lượng không đủ", "Đóng");
@@ -346,7 +346,7 @@ public class CombineServiceNew {
                     for (Item item : player.combineNew.itemsCombine) {
                         if (issachTuyetKy(item)) {
                             sachTuyetKy = item;
-                        } else if (item.template.id == 1283) {
+                        } else if (item.template.behaviorId() == 1283) {
                             buaGiamDinh = item;
                         }
                     }
@@ -592,9 +592,9 @@ public class CombineServiceNew {
                     Item kimBamGiay = null;
                     for (Item item : player.combineNew.itemsCombine) {
                         if (issachTuyetKy(item)
-                                && (item.template.id == 1285 || item.template.id == 1287 || item.template.id == 1289)) {
+                                && (item.template.behaviorId() == 1285 || item.template.behaviorId() == 1287 || item.template.behaviorId() == 1289)) {
                             sachTuyetKy = item;
-                        } else if (item.template.id == 1282) {
+                        } else if (item.template.behaviorId() == 1282) {
                             kimBamGiay = item;
                         }
                     }
@@ -667,21 +667,21 @@ public class CombineServiceNew {
                     if (player.combineNew.itemsCombine.size() == 1) {
                         Item item = player.combineNew.itemsCombine.get(0);
                         if (item != null && item.isNotNullItem()) {
-                            if ((item.template.id > 14 && item.template.id <= 20) && item.quantity >= 7) {
+                            if ((item.template.behaviorId() > 14 && item.template.behaviorId() <= 20) && item.quantity >= 7) {
                                 String npcSay = "|2|Con có muốn biến 7 " + item.template.name + " thành\n" + "1 viên "
-                                        + ItemService.gI().getTemplate((short) (item.template.id - 1)).name + "\n"
+                                        + ItemService.gI().getLegacyTemplate((short) (item.template.behaviorId() - 1)).name + "\n"
                                         + "|7|Cần 7 " + item.template.name;
                                 this.baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, npcSay, "Làm phép",
                                         "Từ chối");
-                            } else if ((item.template.id == 14 && item.quantity >= 7)) {
+                            } else if ((item.template.behaviorId() == 14 && item.quantity >= 7)) {
                                 String npcSay = "|2|Con có muốn biến 7 " + item.template.name + " thành\n" + "1 viên "
-                                        + ItemService.gI().getTemplate((short) (925)).name + "\n" + "\n|7|Cần 7 "
+                                        + ItemService.gI().getLegacyTemplate((short) (925)).name + "\n" + "\n|7|Cần 7 "
                                         + item.template.name + "\n|7|Cần 500tr Vàng";
                                 this.baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, npcSay, "Làm phép",
                                         "Từ chối");
-                            } else if (item.template.id == 926 && item.quantity >= 7) {
+                            } else if (item.template.behaviorId() == 926 && item.quantity >= 7) {
                                 String npcSay = "|2|Con có muốn biến 7 " + item.template.name + " thành\n" + "1 viên "
-                                        + ItemService.gI().getTemplate((short) (925)).name + "\n" + "\n|7|Cần 7 "
+                                        + ItemService.gI().getLegacyTemplate((short) (925)).name + "\n" + "\n|7|Cần 7 "
                                         + item.template.name + "\n|7|Cần 500tr Vàng";
                                 this.baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, npcSay, "Làm phép",
                                         "Từ chối");
@@ -706,7 +706,7 @@ public class CombineServiceNew {
                     for (Item item : player.combineNew.itemsCombine) {
                         if (checkBongTaiNangCap(item)) {
                             bongtai = item;
-                        } else if (item.template.id == 933) {
+                        } else if (item.template.behaviorId() == 933) {
                             manhvobt = item;
                         }
                     }
@@ -784,11 +784,11 @@ public class CombineServiceNew {
                     Item manhHon = null;
                     Item daXanhLam = null;
                     for (Item item : player.combineNew.itemsCombine) {
-                        if (item.template.id == 921) {
+                        if (item.template.behaviorId() == 921) {
                             bongTai = item;
-                        } else if (item.template.id == 934) {
+                        } else if (item.template.behaviorId() == 934) {
                             manhHon = item;
-                        } else if (item.template.id == 935) {
+                        } else if (item.template.behaviorId() == 935) {
                             daXanhLam = item;
                         }
                     }
@@ -842,7 +842,7 @@ public class CombineServiceNew {
                         if (isHuyDiet(item)) {
                             isItemThanLinh = item;
                         }
-                        if (item.template.id == 1314) {
+                        if (item.template.behaviorId() == 1314) {
                             daNangCap = item;
                         }
                         for (int i = 0; i < item.itemOptions.size(); i++) {
@@ -940,7 +940,7 @@ public class CombineServiceNew {
                         break;
                     }
                     if (player.combineNew.itemsCombine.size() == 3 && player.combineNew.itemsCombine.stream()
-                            .filter(item -> item.isNotNullItem() && item.template.id == 987).count() < 1) {
+                            .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 987).count() < 1) {
                         this.baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Thiếu đồ nâng cấp", "Đóng");
                         break;
                     }
@@ -950,7 +950,7 @@ public class CombineServiceNew {
                     for (int j = 0; j < player.combineNew.itemsCombine.size(); j++) {
                         if (player.combineNew.itemsCombine.get(j).isNotNullItem()) {
                             if (player.combineNew.itemsCombine.size() == 3
-                                    && player.combineNew.itemsCombine.get(j).template.id == 987) {
+                                    && player.combineNew.itemsCombine.get(j).template.behaviorId() == 987) {
                                 itemDBV = player.combineNew.itemsCombine.get(j);
                                 continue;
                             }
@@ -1052,7 +1052,7 @@ public class CombineServiceNew {
             case DOI_VE_HUY_DIET:
                 if (player.combineNew.itemsCombine.size() == 1) {
                     Item item = player.combineNew.itemsCombine.get(0);
-                    if (item.isNotNullItem() && item.template.id >= 555 && item.template.id <= 567) {
+                    if (item.isNotNullItem() && item.template.behaviorId() >= 555 && item.template.behaviorId() <= 567) {
                         String ticketName = "Vé đổi " + (item.template.type == 0 ? "áo"
                                 : item.template.type == 1 ? "quần"
                                         : item.template.type == 2 ? "găng" : item.template.type == 3 ? "giày" : "nhẫn")
@@ -1084,15 +1084,15 @@ public class CombineServiceNew {
             case DOI_HOP_QUA_HALLOWEEN:
                 if (player.combineNew.itemsCombine.size() == 5) {
                     Item bikiep = player.combineNew.itemsCombine.stream()
-                            .filter(item -> item.isNotNullItem() && item.template.id == 590).findFirst().orElse(null);
+                            .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 590).findFirst().orElse(null);
                     Item vpsk1 = player.combineNew.itemsCombine.stream()
-                            .filter(item -> item.isNotNullItem() && item.template.id == 2138).findFirst().orElse(null);
+                            .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 2138).findFirst().orElse(null);
                     Item vpsk2 = player.combineNew.itemsCombine.stream()
-                            .filter(item -> item.isNotNullItem() && item.template.id == 900).findFirst().orElse(null);
+                            .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 900).findFirst().orElse(null);
                     Item vpsk3 = player.combineNew.itemsCombine.stream()
-                            .filter(item -> item.isNotNullItem() && item.template.id == 903).findFirst().orElse(null);
+                            .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 903).findFirst().orElse(null);
                     Item vpsk4 = player.combineNew.itemsCombine.stream()
-                            .filter(item -> item.isNotNullItem() && item.template.id == 899).findFirst().orElse(null);
+                            .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 899).findFirst().orElse(null);
                     // Item dhd = player.combineNew.itemsCombine.stream().filter(item ->
                     // item.isNotNullItem() && item.template.id >= 650 && item.template.id <=
                     // 662).findFirst().orElse(null);
@@ -1146,9 +1146,9 @@ public class CombineServiceNew {
                     Item dhd = null, dtl = null;
                     for (Item item : player.combineNew.itemsCombine) {
                         if (item.isNotNullItem()) {
-                            if (item.template.id >= 650 && item.template.id <= 662) {
+                            if (item.template.behaviorId() >= 650 && item.template.behaviorId() <= 662) {
                                 dhd = item;
-                            } else if (item.template.id >= 555 && item.template.id <= 567) {
+                            } else if (item.template.behaviorId() >= 555 && item.template.behaviorId() <= 567) {
                                 dtl = item;
                             }
                         }
@@ -1276,7 +1276,7 @@ public class CombineServiceNew {
                         if (item.isNotNullItem()) {
                             if (item.template.type == 5) {
                                 caitrang = item;
-                            } else if (item.template.id == 2022) {
+                            } else if (item.template.behaviorId() == 2022) {
                                 vegiahan = item;
                             }
                         }
@@ -1329,7 +1329,7 @@ public class CombineServiceNew {
                     Item angelClothes = null;
                     Item craftingRecipe = null;
                     for (Item item : player.combineNew.itemsCombine) {
-                        int id = item.template.id;
+                        int id = item.template.behaviorId();
                         if (item.isNotNullItem()) {
                             if (isAngelClothes(id)) {
                                 angelClothes = item;
@@ -1561,7 +1561,7 @@ public class CombineServiceNew {
             for (Item item : player.combineNew.itemsCombine) {
                 if (checkBongTaiNangCap(item)) {
                     bongtai = item;
-                } else if (item.template.id == 933) {
+                } else if (item.template.behaviorId() == 933) {
                     manhvobt = item;
                 }
             }
@@ -1591,7 +1591,7 @@ public class CombineServiceNew {
                     player.inventory.gold -= gold;
                     player.inventory.gem -= gem;
                     if (Util.isTrue(player.combineNew.ratioCombine, 100)) {
-                        bongtai.template = ItemService.gI().getTemplate(getidbtsaukhilencap(lvbt));
+                        bongtai.template = ItemService.gI().getLegacyTemplate(getidbtsaukhilencap(lvbt));
                         bongtai.itemOptions.clear();
                         bongtai.itemOptions.add(new ItemOption(72, lvbt + 1));
                         sendEffectSuccessCombine(player);
@@ -1617,7 +1617,7 @@ public class CombineServiceNew {
             for (Item item : player.combineNew.itemsCombine) {
                 if (issachTuyetKy(item)) {
                     sachTuyetKy = item;
-                } else if (item.template.id == 1283) {
+                } else if (item.template.behaviorId() == 1283) {
                     buaGiamDinh = item;
                 }
             }
@@ -1659,11 +1659,11 @@ public class CombineServiceNew {
             for (Item item : player.combineNew.itemsCombine) {
                 if (issachTuyetKy(item)) {
                     sachTuyetKy = item;
-                } else if (item.template.id == 1282) {
+                } else if (item.template.behaviorId() == 1282) {
                     kimBamGiay = item;
                 }
             }
-            Item sachTuyetKy_2 = ItemService.gI().createNewItem((short) ((short) sachTuyetKy.template.id + 1));
+            Item sachTuyetKy_2 = ItemService.gI().createLegacyItem((short) (sachTuyetKy.template.behaviorId() + 1));
             if (sachTuyetKy != null && kimBamGiay != null) {
                 if (kimBamGiay.quantity < 10) {
                     Service.getInstance().sendThongBao(player, "Không đủ Kìm bấm giấy mà đòi nâng cấp");
@@ -1743,7 +1743,7 @@ public class CombineServiceNew {
 
     private void phanRaSach(Player player) {
         if (player.combineNew.itemsCombine.size() == 1) {
-            Item cuonSachCu = ItemService.gI().createNewItem((short) 1284, 5);
+            Item cuonSachCu = ItemService.gI().createLegacyItem((short) 1284, 5);
             int goldPhanra = 10_000_000;
             Item sachTuyetKy = null;
             for (Item item : player.combineNew.itemsCombine) {
@@ -1853,11 +1853,11 @@ public class CombineServiceNew {
             Item manhHon = null;
             Item daXanhLam = null;
             for (Item item : player.combineNew.itemsCombine) {
-                if (item.template.id == 921) {
+                if (item.template.behaviorId() == 921) {
                     bongTai = item;
-                } else if (item.template.id == 934) {
+                } else if (item.template.behaviorId() == 934) {
                     manhHon = item;
-                } else if (item.template.id == 935) {
+                } else if (item.template.behaviorId() == 935) {
                     daXanhLam = item;
                 }
             }
@@ -1925,7 +1925,7 @@ public class CombineServiceNew {
         Item itemTL = player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.isCongThuc())
                 .findFirst().get();
         Item itemHDs = player.combineNew.itemsCombine.stream()
-                .filter(item -> item.isNotNullItem() && item.template.id == 1311).findFirst().get();
+                .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 1311).findFirst().get();
         Item itemManh = player.combineNew.itemsCombine.stream()
                 .filter(item -> item.isNotNullItem() && item.isManhTS() && item.quantity >= 999).findFirst().get();
 
@@ -1955,7 +1955,7 @@ public class CombineServiceNew {
             Item angelClothes = null;
             Item craftingRecipe = null;
             for (Item item : player.combineNew.itemsCombine) {
-                int id = item.template.id;
+                int id = item.template.behaviorId();
                 if (item.isNotNullItem()) {
                     if (isAngelClothes(id)) {
                         angelClothes = item;
@@ -2211,7 +2211,7 @@ public class CombineServiceNew {
                 if (item.isNotNullItem()) {
                     if (item.template.type == 5) {
                         caitrang = item;
-                    } else if (item.template.id == 2022) {
+                    } else if (item.template.behaviorId() == 2022) {
                         vegiahan = item;
                     }
                 }
@@ -2296,7 +2296,7 @@ public class CombineServiceNew {
                     if (gender == 3)
                         gender = player.gender;
 
-                    Item item = ItemService.gI().createNewItem(
+                    Item item = ItemService.gI().createLegacyItem(
                             (short) ConstItem.LIST_ITEM_CLOTHES[gender][firstItem.template.type][id]);
 
                     RewardService.gI().initBaseOptionClothes(item.template.id, item.template.type, item.itemOptions);
@@ -2324,11 +2324,11 @@ public class CombineServiceNew {
         if (player.combineNew.itemsCombine.size() == 2 || player.combineNew.itemsCombine.size() == 3) {
             Item nr1s = null, doThan = null, buaBaoVe = null;
             for (Item it : player.combineNew.itemsCombine) {
-                if (it.template.id == 14) {
+                if (it.template.behaviorId() == 14) {
                     nr1s = it;
-                } else if (it.template.id == 2010) {
+                } else if (it.template.behaviorId() == 2010) {
                     buaBaoVe = it;
-                } else if (it.template.id >= 555 && it.template.id <= 567) {
+                } else if (it.template.behaviorId() >= 555 && it.template.behaviorId() <= 567) {
                     doThan = it;
                 }
             }
@@ -2339,7 +2339,7 @@ public class CombineServiceNew {
                     int tiLe = buaBaoVe != null ? 100 : 50;
                     if (Util.isTrue(tiLe, 100)) {
                         sendEffectSuccessCombine(player);
-                        Item item = ItemService.gI().createNewItem((short) 2009);
+                        Item item = ItemService.gI().createLegacyItem((short) 2009);
                         item.itemOptions.add(new ItemOption(30, 0));
                         InventoryService.gI().addItemBag(player, item, 0);
                     } else {
@@ -2364,15 +2364,15 @@ public class CombineServiceNew {
     private void doihopquahalloween(Player player) {
         if (player.combineNew.itemsCombine.size() == 5) {
             Item bikiep = player.combineNew.itemsCombine.stream()
-                    .filter(item -> item.isNotNullItem() && item.template.id == 590).findFirst().orElse(null);
+                    .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 590).findFirst().orElse(null);
             Item vpsk1 = player.combineNew.itemsCombine.stream()
-                    .filter(item -> item.isNotNullItem() && item.template.id == 2138).findFirst().orElse(null);
+                    .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 2138).findFirst().orElse(null);
             Item vpsk2 = player.combineNew.itemsCombine.stream()
-                    .filter(item -> item.isNotNullItem() && item.template.id == 900).findFirst().orElse(null);
+                    .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 900).findFirst().orElse(null);
             Item vpsk3 = player.combineNew.itemsCombine.stream()
-                    .filter(item -> item.isNotNullItem() && item.template.id == 903).findFirst().orElse(null);
+                    .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 903).findFirst().orElse(null);
             Item vpsk4 = player.combineNew.itemsCombine.stream()
-                    .filter(item -> item.isNotNullItem() && item.template.id == 899).findFirst().orElse(null);
+                    .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 899).findFirst().orElse(null);
             // Item dhd = player.combineNew.itemsCombine.stream().filter(item ->
             // item.isNotNullItem() && item.template.id >= 650 && item.template.id <=
             // 662).findFirst().orElse(null);
@@ -2406,7 +2406,7 @@ public class CombineServiceNew {
             // }
 
             if (Util.isTrue(100, 100)) {
-                Item item = ItemService.gI().createNewItem((short) 2139);
+                Item item = ItemService.gI().createLegacyItem((short) 2139);
                 item.itemOptions.add(new ItemOption(30, 1));
 
                 InventoryService.gI().addItemBag(player, item, 0);
@@ -2437,9 +2437,9 @@ public class CombineServiceNew {
             Item dhd = null, dtl = null;
             for (Item item : player.combineNew.itemsCombine) {
                 if (item.isNotNullItem()) {
-                    if (item.template.id >= 650 && item.template.id <= 662) {
+                    if (item.template.behaviorId() >= 650 && item.template.behaviorId() <= 662) {
                         dhd = item;
-                    } else if (item.template.id >= 555 && item.template.id <= 567) {
+                    } else if (item.template.behaviorId() >= 555 && item.template.behaviorId() <= 567) {
                         dtl = item;
                     }
                 }
@@ -2452,7 +2452,7 @@ public class CombineServiceNew {
                     if (Util.isTrue(tiLe, 100)) {
                         sendEffectSuccessCombine(player);
                         Item item = ItemService.gI()
-                                .createNewItem((short) getTempIdItemC0(dhd.template.gender, dhd.template.type));
+                                .createLegacyItem((short) getTempIdItemC0(dhd.template.gender, dhd.template.type));
                         RewardService.gI().initBaseOptionClothes(item.template.id, item.template.type,
                                 item.itemOptions);
                         RewardService.gI().initActivationOption(
@@ -2477,11 +2477,11 @@ public class CombineServiceNew {
     private void doiVeHuyDiet(Player player) {
         if (player.combineNew.itemsCombine.size() == 1) {
             Item item = player.combineNew.itemsCombine.get(0);
-            if (item.isNotNullItem() && item.template.id >= 555 && item.template.id <= 567) {
+            if (item.isNotNullItem() && item.template.behaviorId() >= 555 && item.template.behaviorId() <= 567) {
                 if (InventoryService.gI().getCountEmptyBag(player) > 0
                         && player.inventory.gold >= COST_DOI_VE_DOI_DO_HUY_DIET) {
                     player.inventory.gold -= COST_DOI_VE_DOI_DO_HUY_DIET;
-                    Item ticket = ItemService.gI().createNewItem((short) (2001 + item.template.type));
+                    Item ticket = ItemService.gI().createLegacyItem((short) (2001 + item.template.type));
                     ticket.itemOptions.add(new ItemOption(30, 0));
                     InventoryService.gI().subQuantityItemsBag(player, item, 1);
                     InventoryService.gI().addItemBag(player, ticket, 99);
@@ -2724,8 +2724,8 @@ public class CombineServiceNew {
             if (!player.combineNew.itemsCombine.isEmpty()) {
                 Item item = player.combineNew.itemsCombine.get(0);
                 if (item != null && item.isNotNullItem()) {
-                    if ((item.template.id > 14 && item.template.id <= 20) && item.quantity >= 7) {
-                        Item nr = ItemService.gI().createNewItem((short) (item.template.id - 1));
+                    if ((item.template.behaviorId() > 14 && item.template.behaviorId() <= 20) && item.quantity >= 7) {
+                        Item nr = ItemService.gI().createLegacyItem((short) (item.template.behaviorId() - 1));
                         InventoryService.gI().addItemBag(player, nr, 0);
                         InventoryService.gI().subQuantityItemsBag(player, item, 7);
                         InventoryService.gI().sendItemBags(player);
@@ -2734,12 +2734,12 @@ public class CombineServiceNew {
                         return;
                     }
                     if (player.inventory.gold >= 500000000) {
-                        if (item.template.id == 14 && item.quantity >= 7) {
-                            Item nr = ItemService.gI().createNewItem((short) (1015));
+                        if (item.template.behaviorId() == 14 && item.quantity >= 7) {
+                            Item nr = ItemService.gI().createLegacyItem((short) (1015));
                             InventoryService.gI().addItemBag(player, nr, 0);
                             sendEffectCombineDB(player, (short) 9650);
-                        } else if (item.template.id == 926 && item.quantity >= 7) {
-                            Item nr = ItemService.gI().createNewItem((short) (925));
+                        } else if (item.template.behaviorId() == 926 && item.quantity >= 7) {
+                            Item nr = ItemService.gI().createLegacyItem((short) (925));
                             nr.itemOptions.add(new ItemOption(93, 70));
                             InventoryService.gI().addItemBag(player, nr, 0);
                             sendEffectCombineDB(player, item.template.iconID);
@@ -2767,7 +2767,7 @@ public class CombineServiceNew {
                     if (isHuyDiet(item)) {
                         doThan = item;
                     }
-                    if (item.template.id == 1314) {
+                    if (item.template.behaviorId() == 1314) {
                         daNangCap = item;
                     }
                     for (int i = 0; i < item.itemOptions.size(); i++) {
@@ -2848,7 +2848,7 @@ public class CombineServiceNew {
                 return;
             }
             if (player.combineNew.itemsCombine.size() == 3 && player.combineNew.itemsCombine.stream()
-                    .filter(item -> item.isNotNullItem() && item.template.id == 987).count() != 1) {
+                    .filter(item -> item.isNotNullItem() && item.template.behaviorId() == 987).count() != 1) {
                 return;// admin
             }
             Item itemDo = null;
@@ -2857,7 +2857,7 @@ public class CombineServiceNew {
             for (int j = 0; j < player.combineNew.itemsCombine.size(); j++) {
                 if (player.combineNew.itemsCombine.get(j).isNotNullItem()) {
                     if (player.combineNew.itemsCombine.size() == 3
-                            && player.combineNew.itemsCombine.get(j).template.id == 987) {
+                            && player.combineNew.itemsCombine.get(j).template.behaviorId() == 987) {
                         itemDBV = player.combineNew.itemsCombine.get(j);
                         continue;
                     }
@@ -2964,15 +2964,15 @@ public class CombineServiceNew {
     // --------------------------------------------------------------------------
     private boolean isCoupleItemNangCapCheck(Item trangBi, Item daNangCap) {
         if (trangBi != null && daNangCap != null) {
-            if (trangBi.template.type == 0 && daNangCap.template.id == 223) {
+            if (trangBi.template.type == 0 && daNangCap.template.behaviorId() == 223) {
                 return true;
-            } else if (trangBi.template.type == 1 && daNangCap.template.id == 222) {
+            } else if (trangBi.template.type == 1 && daNangCap.template.behaviorId() == 222) {
                 return true;
-            } else if (trangBi.template.type == 2 && daNangCap.template.id == 224) {
+            } else if (trangBi.template.type == 2 && daNangCap.template.behaviorId() == 224) {
                 return true;
-            } else if (trangBi.template.type == 3 && daNangCap.template.id == 221) {
+            } else if (trangBi.template.type == 3 && daNangCap.template.behaviorId() == 221) {
                 return true;
-            } else if (trangBi.template.type == 4 && daNangCap.template.id == 220) {
+            } else if (trangBi.template.type == 4 && daNangCap.template.behaviorId() == 220) {
                 return true;
             } else {
                 return false;
@@ -3267,7 +3267,7 @@ public class CombineServiceNew {
     }
 
     private int lvbt(Item bongtai) {
-        switch (bongtai.template.id) {
+        switch (bongtai.template.behaviorId()) {
             case 454:
                 return 1;
             case 921:
@@ -3306,6 +3306,7 @@ public class CombineServiceNew {
     }
 
     public boolean isDestroyClothes(int id) {
+        id = nro.models.item.ItemIdAliases.behaviorId(id);
         if (id >= 650 && id <= 662) {
             return true;
         }
@@ -3329,7 +3330,7 @@ public class CombineServiceNew {
     }
 
     public boolean isManhTrangBi(Item it) {
-        switch (it.template.id) {
+        switch (it.template.behaviorId()) {
             case 1066:
             case 1067:
             case 1068:
@@ -3424,7 +3425,7 @@ public class CombineServiceNew {
     }
 
     private boolean checkBongTaiNangCap(Item item) {
-        if (item.template.id == 454) {
+        if (item.template.behaviorId() == 454) {
             return true;
         }
         return false;
@@ -3464,15 +3465,15 @@ public class CombineServiceNew {
             }
         }
         if (trangBi != null && daNangCap != null) {
-            if (trangBi.template.type == 0 && daNangCap.template.id == 223) {
+            if (trangBi.template.type == 0 && daNangCap.template.behaviorId() == 223) {
                 return true;
-            } else if (trangBi.template.type == 1 && daNangCap.template.id == 222) {
+            } else if (trangBi.template.type == 1 && daNangCap.template.behaviorId() == 222) {
                 return true;
-            } else if (trangBi.template.type == 2 && daNangCap.template.id == 224) {
+            } else if (trangBi.template.type == 2 && daNangCap.template.behaviorId() == 224) {
                 return true;
-            } else if (trangBi.template.type == 3 && daNangCap.template.id == 221) {
+            } else if (trangBi.template.type == 3 && daNangCap.template.behaviorId() == 221) {
                 return true;
-            } else if (trangBi.template.type == 4 && daNangCap.template.id == 220) {
+            } else if (trangBi.template.type == 4 && daNangCap.template.behaviorId() == 220) {
                 return true;
             } else {
                 return false;
@@ -3483,23 +3484,23 @@ public class CombineServiceNew {
     }
 
     private boolean isDaPhaLe(Item item) {
-        return item.template.type == 30 || (item.template.id >= 14 && item.template.id <= 20);
+        return item.template.type == 30 || (item.template.behaviorId() >= 14 && item.template.behaviorId() <= 20);
     }
 
     public boolean isDTL(Item item) {
         if (item.template == null) {
             return false;
         }
-        if (item.template.id == 555 || item.template.id == 556 || item.template.id == 562 || item.template.id == 563
-                || item.template.id == 561) {
+        if (item.template.behaviorId() == 555 || item.template.behaviorId() == 556 || item.template.behaviorId() == 562 || item.template.behaviorId() == 563
+                || item.template.behaviorId() == 561) {
             return true;
         }
-        if (item.template.id == 559 || item.template.id == 560 || item.template.id == 566 || item.template.id == 567
-                || item.template.id == 561) {
+        if (item.template.behaviorId() == 559 || item.template.behaviorId() == 560 || item.template.behaviorId() == 566 || item.template.behaviorId() == 567
+                || item.template.behaviorId() == 561) {
             return true;
         }
-        if (item.template.id == 557 || item.template.id == 558 || item.template.id == 564 || item.template.id == 565
-                || item.template.id == 561) {
+        if (item.template.behaviorId() == 557 || item.template.behaviorId() == 558 || item.template.behaviorId() == 564 || item.template.behaviorId() == 565
+                || item.template.behaviorId() == 561) {
             return true;
         }
         return false;
@@ -3509,7 +3510,7 @@ public class CombineServiceNew {
         if (item.template == null) {
             return false;
         }
-        if (item.template.id >= 650 && item.template.id <= 662) {
+        if (item.template.behaviorId() >= 650 && item.template.behaviorId() <= 662) {
             return true;
         }
         return false;
@@ -3567,8 +3568,8 @@ public class CombineServiceNew {
 
     private boolean isDoLuongLong(Item item) {
         if (item != null && item.isNotNullItem()) {
-            if (item.template.id == 241 || item.template.id == 253 || item.template.id == 265 || item.template.id == 277
-                    || item.template.id == 281) {
+            if (item.template.behaviorId() == 241 || item.template.behaviorId() == 253 || item.template.behaviorId() == 265 || item.template.behaviorId() == 277
+                    || item.template.behaviorId() == 281) {
                 return true;
             } else {
                 return false;
@@ -3580,8 +3581,8 @@ public class CombineServiceNew {
 
     private boolean isDoZelot(Item item) {
         if (item != null && item.isNotNullItem()) {
-            if (item.template.id == 241 - 4 || item.template.id == 253 - 4 || item.template.id == 265 - 4
-                    || item.template.id == 277 - 4 || item.template.id == 281) {
+            if (item.template.behaviorId() == 241 - 4 || item.template.behaviorId() == 253 - 4 || item.template.behaviorId() == 265 - 4
+                    || item.template.behaviorId() == 277 - 4 || item.template.behaviorId() == 281) {
                 return true;
             } else {
                 return false;
@@ -3593,8 +3594,8 @@ public class CombineServiceNew {
 
     private boolean isDoJean(Item item) {
         if (item != null && item.isNotNullItem()) {
-            if (item.template.id == 241 - 8 || item.template.id == 253 - 8 || item.template.id == 265 - 8
-                    || item.template.id == 277 - 8 || item.template.id == 281) {
+            if (item.template.behaviorId() == 241 - 8 || item.template.behaviorId() == 253 - 8 || item.template.behaviorId() == 265 - 8
+                    || item.template.behaviorId() == 277 - 8 || item.template.behaviorId() == 281) {
                 return true;
             } else {
                 return false;
@@ -3606,8 +3607,8 @@ public class CombineServiceNew {
 
     private boolean isDoThanXD(Item item) {
         if (item != null && item.isNotNullItem()) {
-            if (item.template.id == 559 || item.template.id == 560 || item.template.id == 566 || item.template.id == 567
-                    || item.template.id == 561) {
+            if (item.template.behaviorId() == 559 || item.template.behaviorId() == 560 || item.template.behaviorId() == 566 || item.template.behaviorId() == 567
+                    || item.template.behaviorId() == 561) {
                 return true;
             } else {
                 return false;
@@ -3619,8 +3620,8 @@ public class CombineServiceNew {
 
     private boolean isDoThanTD(Item item) {
         if (item != null && item.isNotNullItem()) {
-            if (item.template.id == 559 - 4 || item.template.id == 560 - 4 || item.template.id == 566 - 4
-                    || item.template.id == 567 - 4 || item.template.id == 561) {
+            if (item.template.behaviorId() == 559 - 4 || item.template.behaviorId() == 560 - 4 || item.template.behaviorId() == 566 - 4
+                    || item.template.behaviorId() == 567 - 4 || item.template.behaviorId() == 561) {
                 return true;
             } else {
                 return false;
@@ -3632,8 +3633,8 @@ public class CombineServiceNew {
 
     private boolean isDoThanNM(Item item) {
         if (item != null && item.isNotNullItem()) {
-            if (item.template.id == 559 - 2 || item.template.id == 560 - 2 || item.template.id == 566 - 2
-                    || item.template.id == 567 - 2 || item.template.id == 561) {
+            if (item.template.behaviorId() == 559 - 2 || item.template.behaviorId() == 560 - 2 || item.template.behaviorId() == 566 - 2
+                    || item.template.behaviorId() == 567 - 2 || item.template.behaviorId() == 561) {
                 return true;
             } else {
                 return false;
@@ -3671,7 +3672,7 @@ public class CombineServiceNew {
         if (daPhaLe.template.type == 30) {
             return daPhaLe.itemOptions.get(0).param;
         }
-        switch (daPhaLe.template.id) {
+        switch (daPhaLe.template.behaviorId()) {
             case 20:
                 return 5; // +5%hp
             case 19:
@@ -3695,7 +3696,7 @@ public class CombineServiceNew {
         if (daPhaLe.template.type == 30) {
             return daPhaLe.itemOptions.get(0).optionTemplate.id;
         }
-        switch (daPhaLe.template.id) {
+        switch (daPhaLe.template.behaviorId()) {
             case 20:
                 return 77;
             case 19:

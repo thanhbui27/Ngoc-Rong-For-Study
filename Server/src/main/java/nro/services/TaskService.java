@@ -363,7 +363,7 @@ public class TaskService {
     // kiểm tra hoàn thành nhiệm vụ khi nhặt item
     public void checkDoneTaskPickItem(Player player, ItemMap item) {
         if (!player.isBoss && !player.isPet && item != null) {
-            switch (item.itemTemplate.id) {
+            switch (item.itemTemplate.behaviorId()) {
                 case 73: // đùi gà
                     doneTask(player, ConstTask.TASK_2_0);
                     break;
@@ -898,7 +898,7 @@ public class TaskService {
                 case ConstTask.TASK_10_2:
                     npcSay(player, ConstNpc.BO_MONG,
                             "Cám ơn đã giúp chúng tôi. Xin hãy nhận viên ngọc rồng 6 sao này như món quà cám ơn");
-                    Item ngocrong6sao = ItemService.gI().createNewItem((short) 19);
+                    Item ngocrong6sao = ItemService.gI().createLegacyItem((short) 19);
                     InventoryService.gI().addItemBag(player, ngocrong6sao, 9999);
                     Service.getInstance().sendThongBao(player, "Bạn vừa nhận được Ngọc Rồng 6 sao");
                     if (player.gender == 0) {
@@ -3075,15 +3075,15 @@ public class TaskService {
                         break;
                 }
                 if (Manager.EVENT_SEVER == 4) {
-                    Item it = ItemService.gI().createNewItem((short) ConstItem.DO_XANH);
+                    Item it = ItemService.gI().createLegacyItem((short) ConstItem.DO_XANH);
                     it.itemOptions.add(new ItemOption(74, 0));
                     InventoryService.gI().addItemBag(player, it, 0);
                     InventoryService.gI().sendItemBags(player);
                 }
-                Item it = ItemService.gI().createNewItem((short) 931);
-                Item it1 = ItemService.gI().createNewItem((short) 930);
-                Item it2 = ItemService.gI().createNewItem((short) 929);
-                Item it3 = ItemService.gI().createNewItem((short) 928);
+                Item it = ItemService.gI().createLegacyItem((short) 931);
+                Item it1 = ItemService.gI().createLegacyItem((short) 930);
+                Item it2 = ItemService.gI().createLegacyItem((short) 929);
+                Item it3 = ItemService.gI().createLegacyItem((short) 928);
 
                 // Tạo mảng các item
                 Item[] items = { it, it1, it2, it3 };

@@ -33,12 +33,20 @@ public class ItemMap {
     public boolean isDoanhTraiBall;
 
     public ItemMap(Zone zone, int tempId, int quantity, int x, int y, long playerId) {
+        this(zone, tempId, quantity, x, y, playerId, true);
+    }
+
+    public static ItemMap fromCurrent(Zone zone, int tempId, int quantity, int x, int y, long playerId) {
+        return new ItemMap(zone, tempId, quantity, x, y, playerId, false);
+    }
+
+    private ItemMap(Zone zone, int tempId, int quantity, int x, int y, long playerId, boolean legacy) {
         this.zone = zone;
         this.itemMapId = zone.countItemAppeaerd++;
         if (zone.countItemAppeaerd >= 2000000000) {
             zone.countItemAppeaerd = 0;
         }
-        this.itemTemplate = ItemService.gI().getTemplate((short) tempId);
+        this.itemTemplate = legacy ? ItemService.gI().getLegacyTemplate(tempId) : ItemService.gI().getTemplate(tempId);
         this.quantity = quantity;
         this.x = x;
         this.y = y;
@@ -91,7 +99,7 @@ public class ItemMap {
                 ItemMapService.gI().removeItemMapAndSendClient(this);
             } else {
                 if (this.zone.map.mapId != 21 && this.zone.map.mapId != 22
-                        && this.zone.map.mapId != 23 && this.itemTemplate.id != 78) {
+                        && this.zone.map.mapId != 23 && this.itemTemplate.behaviorId() != 78) {
                     ItemMapService.gI().removeItemMapAndSendClient(this);
                 }
             }
@@ -100,11 +108,11 @@ public class ItemMap {
             ItemMapService.gI().removeItemMapAndSendClient(this);
         } else if (Util.canDoWithTime(createTime, 30000)) {
             if (this.zone.map.mapId != 21 && this.zone.map.mapId != 22
-                    && this.zone.map.mapId != 23 && this.itemTemplate.id != 78) {
+                    && this.zone.map.mapId != 23 && this.itemTemplate.behaviorId() != 78) {
                 ItemMapService.gI().removeItemMapAndSendClient(this);
             }
         }
-        boolean personalBabyQuestItem = this.itemTemplate.id == 78
+        boolean personalBabyQuestItem = this.itemTemplate.behaviorId() == 78
                 && this.zone.map.mapId >= 42 && this.zone.map.mapId <= 44;
         if (!personalBabyQuestItem && Util.canDoWithTime(createTime, 15000)) {
             this.playerId = -1;

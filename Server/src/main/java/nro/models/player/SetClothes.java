@@ -51,7 +51,7 @@ public class SetClothes {
         for (int i = 0; i < 5; i++) {
             Item item = this.player.inventory.itemsBody.get(i);
             if (item.isNotNullItem()) {
-                if (item.template.id > 567 || item.template.id < 555) {
+                if (item.template.behaviorId() > 567 || item.template.behaviorId() < 555) {
                     this.godClothes = false;
                     break;
                 }

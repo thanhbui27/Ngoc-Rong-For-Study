@@ -164,7 +164,7 @@ public class KiGuiShop {
     }
 
     private void consign(Player player, short itemID, byte monneyType, int money, int quantity) {
-        Item thoivang = ItemService.gI().createNewItem((short) 457);
+        Item thoivang = ItemService.gI().createLegacyItem((short) 457);
         if (thoivang == null && thoivang.quantity < 1) {
             Service.getInstance().sendThongBao(player, "Phí kí gửi là 1 thỏi vàng");
             return;
@@ -177,7 +177,7 @@ public class KiGuiShop {
             Service.getInstance().sendThongBao(player, "Chỉ có thể ký gửi từ 1 - 200k thỏi vàng");
             return;
         }
-        Item item = InventoryService.gI().findItem(player, itemID, quantity);
+        Item item = InventoryService.gI().findCurrentItem(player, itemID, quantity);
         if (item == null) {
             Service.getInstance().sendThongBao(player, "Không tìm thấy vật phẩm");
             return;
@@ -389,7 +389,7 @@ public class KiGuiShop {
     public void getMoney(Player player, short itemID) {
         for (KiGuiItem item : list) {
             if (item.template.id == itemID && item.getConsignorID() == player.id && item.getSold() == 1) {
-                Item thoivang = ItemService.gI().createNewItem((short) 457);
+                Item thoivang = ItemService.gI().createLegacyItem((short) 457);
                 if (item.getPriceGold() > 1) {
                     thoivang.quantity = item.getPriceGold() - 1; // số thỏi vàng = số thỏi vàng - 1 thỏi vàng phí
                     InventoryService.gI().addItemBag(player, thoivang, 999);

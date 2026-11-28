@@ -33,12 +33,17 @@ public final class MigrationRunner {
 
     public static void main(String[] args) throws Exception {
         boolean apply = Arrays.asList(args).contains("--apply");
+        boolean offlineItems = Arrays.asList(args).contains("--offline-items");
+        Path backup = null;
         if (apply && Arrays.asList(args).contains("--dry-run")) {
             throw new IllegalArgumentException("Choose either --dry-run or --apply, not both.");
         }
-        for (String arg : args) {
-            if (!"--apply".equals(arg) && !"--dry-run".equals(arg)) {
-                throw new IllegalArgumentException("Usage: MigrationRunner [--dry-run|--apply]");
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            if ("--backup".equals(arg) && i + 1 < args.length) {
+                backup = Path.of(args[++i]);
+            } else if (!"--apply".equals(arg) && !"--dry-run".equals(arg) && !"--offline-items".equals(arg)) {
+                throw new IllegalArgumentException("Usage: MigrationRunner [--dry-run|--apply] [--offline-items --backup FILE]");
             }
         }
 
@@ -59,10 +64,6 @@ public final class MigrationRunner {
         List<Migration> migrations = loadMigrations(migrationsPath);
         try (Connection connection = DriverManager.getConnection(url, user, password)) {
             boolean historyExists = historyTableExists(connection);
-            if (apply && !historyExists) {
-                ensureHistoryTable(connection);
-                historyExists = true;
-            }
             Map<String, String> applied = historyExists ? loadApplied(connection) : Map.of();
             List<Migration> pending = new ArrayList<>();
 
@@ -90,10 +91,38 @@ public final class MigrationRunner {
                 return;
             }
 
+            // Check before V39 DDL or any other pending migration can commit.
+            // Ordinary deploy.sh intentionally cannot renumber a running game.
+            if (pending.stream().anyMatch(m -> m.path.getFileName().toString().equals(ItemCatalogIdMigration.FILE))) {
+                requireOfflineItems(offlineItems, backup, host);
+            }
+            if (!historyExists) ensureHistoryTable(connection);
+
             for (Migration migration : pending) {
                 applyMigration(connection, migration);
             }
             System.out.println("Database migrations complete.");
+        }
+    }
+
+    static void requireOfflineItems(boolean enabled, Path backup, String host) throws Exception {
+        if (!enabled || backup == null || !Files.isRegularFile(backup) || Files.size(backup) == 0) {
+            throw new IllegalStateException("V40 item ID sync requires saved/offline game and login services and a fresh full DB backup. "
+                    + "Run --apply --offline-items --backup FILE after maintenance; ordinary deploys do not apply it.");
+        }
+        if (!List.of("127.0.0.1", "localhost", "::1").contains(host)) {
+            throw new IllegalStateException("Run item ID sync on the DB host, with a loopback DB connection");
+        }
+        for (String service : List.of("nro-login", "nro-server")) {
+            Process process = new ProcessBuilder("systemctl", "is-active", service).redirectErrorStream(true).start();
+            if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                throw new IllegalStateException("Could not verify stopped " + service);
+            }
+            String state = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+            if (!List.of("inactive", "failed").contains(state)) {
+                throw new IllegalStateException("Save and stop " + service + " before syncing item IDs");
+            }
         }
     }
 
@@ -177,6 +206,17 @@ public final class MigrationRunner {
         boolean oldAutoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
         try {
+            if (migration.path.getFileName().toString().equals(ItemCatalogIdMigration.FILE)) {
+                Path root = migration.path.toAbsolutePath().normalize().getParent().getParent().getParent();
+                Path reference = root.resolve("Server/resources/reference/server14/item-templates.json");
+                if (!ItemCatalogIdMigration.REFERENCE_SHA256.equals(ItemCatalogIdMigration.referenceHash(Files.readAllBytes(reference)))) {
+                    throw new IllegalStateException("V40 reference JSON changed; add a reviewed forward migration instead");
+                }
+                ItemCatalogIdMigration.Plan plan = ItemCatalogIdMigration.apply(connection,
+                        reference);
+                if (plan != null) System.out.printf("Synced %d reference IDs; moved %d existing templates; copied %d variants.%n",
+                        plan.sourceTargets().size(), plan.moves().size(), plan.clones().size());
+            }
             try (Statement statement = connection.createStatement()) {
                 for (String sql : splitStatements(migration.sql)) {
                     statement.execute(sql);

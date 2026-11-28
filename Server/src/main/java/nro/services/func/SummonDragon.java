@@ -576,7 +576,7 @@ public class SummonDragon {
                 switch (this.select) {
                     case 0: // đẹp trai nhất vũ trụ
                         if (InventoryService.gI().getCountEmptyBag(playerSummonShenron) > 0) {
-                            Item avtVip = ItemService.gI().createNewItem((short) 2142, 1);
+                            Item avtVip = ItemService.gI().createLegacyItem((short) 2142, 1);
                             if (Util.isTrue(1, 100)) {
                                 avtVip.itemOptions.add(new ItemOption(50, Util.nextInt(30, 35)));
                                 avtVip.itemOptions.add(new ItemOption(77, Util.nextInt(10, 15)));
@@ -702,7 +702,7 @@ public class SummonDragon {
                 switch (this.select) {
                     case 0:
                         if (InventoryService.gI().getCountEmptyBag(playerSummonShenron) > 0) {
-                            Item ctGohan = ItemService.gI().createNewItem((short) 989);
+                            Item ctGohan = ItemService.gI().createLegacyItem((short) 989);
                             ctGohan.itemOptions.add(new ItemOption(50, Util.nextInt(20, 30)));
                             ctGohan.itemOptions.add(new ItemOption(77, Util.nextInt(20, 30)));
                             ctGohan.itemOptions.add(new ItemOption(103, Util.nextInt(20, 30)));
@@ -720,7 +720,7 @@ public class SummonDragon {
                         break;
                     case 1:
                         if (InventoryService.gI().getCountEmptyBag(playerSummonShenron) > 0) {
-                            Item ctBiden = ItemService.gI().createNewItem((short) 990);
+                            Item ctBiden = ItemService.gI().createLegacyItem((short) 990);
                             ctBiden.itemOptions.add(new ItemOption(50, Util.nextInt(20, 30)));
                             ctBiden.itemOptions.add(new ItemOption(77, Util.nextInt(20, 30)));
                             ctBiden.itemOptions.add(new ItemOption(103, Util.nextInt(20, 30)));
@@ -738,7 +738,7 @@ public class SummonDragon {
                         break;
                     case 2:
                         if (InventoryService.gI().getCountEmptyBag(playerSummonShenron) > 0) {
-                            Item ctConuong = ItemService.gI().createNewItem((short) 991);
+                            Item ctConuong = ItemService.gI().createLegacyItem((short) 991);
                             ctConuong.itemOptions.add(new ItemOption(50, Util.nextInt(20, 30)));
                             ctConuong.itemOptions.add(new ItemOption(77, Util.nextInt(20, 30)));
                             ctConuong.itemOptions.add(new ItemOption(103, Util.nextInt(20, 30)));
@@ -756,7 +756,7 @@ public class SummonDragon {
                         break;
                     case 3:
                         if (InventoryService.gI().getCountEmptyBag(playerSummonShenron) > 0) {
-                            Item PetThoOm = ItemService.gI().createNewItem((short) 1039);
+                            Item PetThoOm = ItemService.gI().createLegacyItem((short) 1039);
                             PetThoOm.itemOptions.add(new ItemOption(50, Util.nextInt(5, 10)));
                             PetThoOm.itemOptions.add(new ItemOption(77, Util.nextInt(5, 10)));
                             PetThoOm.itemOptions.add(new ItemOption(103, Util.nextInt(5, 10)));
@@ -771,7 +771,7 @@ public class SummonDragon {
                         break;
                     case 4:
                         if (InventoryService.gI().getCountEmptyBag(playerSummonShenron) > 0) {
-                            Item PetThoMap = ItemService.gI().createNewItem((short) 1040);
+                            Item PetThoMap = ItemService.gI().createLegacyItem((short) 1040);
                             PetThoMap.itemOptions.add(new ItemOption(50, Util.nextInt(5, 10)));
                             PetThoMap.itemOptions.add(new ItemOption(77, Util.nextInt(5, 10)));
                             PetThoMap.itemOptions.add(new ItemOption(103, Util.nextInt(5, 10)));
@@ -790,7 +790,7 @@ public class SummonDragon {
                 switch (this.select) {
                     case 0:
                         if (InventoryService.gI().getCountEmptyBag(playerSummonShenron) > 0) {
-                            Item it = ItemService.gI().createNewItem((short) 827);
+                            Item it = ItemService.gI().createLegacyItem((short) 827);
                             it.itemOptions.add(new ItemOption(50, Util.nextInt(20, 25)));
                             it.itemOptions.add(new ItemOption(77, 12));
                             it.itemOptions.add(new ItemOption(103, 25));
@@ -806,7 +806,7 @@ public class SummonDragon {
                         break;
                     case 1:
                         if (InventoryService.gI().getCountEmptyBag(playerSummonShenron) > 0) {
-                            Item it = ItemService.gI().createNewItem((short) 827);
+                            Item it = ItemService.gI().createLegacyItem((short) 827);
                             it.itemOptions.add(new ItemOption(50, 25));
                             it.itemOptions.add(new ItemOption(77, 12));
                             it.itemOptions.add(new ItemOption(103, Util.nextInt(30, 50)));
@@ -822,7 +822,7 @@ public class SummonDragon {
                         break;
                     case 2:
                         if (InventoryService.gI().getCountEmptyBag(playerSummonShenron) > 0) {
-                            Item it = ItemService.gI().createNewItem((short) 937);
+                            Item it = ItemService.gI().createLegacyItem((short) 937);
                             it.itemOptions.add(new ItemOption(50, 25));
                             it.itemOptions.add(new ItemOption(77, Util.nextInt(1, 20)));
                             it.itemOptions.add(new ItemOption(103, 25));

@@ -481,7 +481,7 @@ public class EffectSkin {
             if (this.player.nPoint.wearingTrainArmor) {
                 Item trainArmor = this.player.inventory.trainArmor;
                 if (trainArmor != null) {
-                    int trainArmorID = trainArmor.template.id;
+                    int trainArmorID = trainArmor.template.behaviorId();
                     int maxTime = 0;
                     switch (trainArmorID) {
                         case 529:

@@ -302,7 +302,7 @@ public class NpcFactory {
                                                     return;
                                                 }
                                                 Item newItem = ItemService.gI()
-                                                        .createNewItem((short) ConstItem.QUA_HONG_DAO_CHIN, 1);
+                                                        .createLegacyItem((short) ConstItem.QUA_HONG_DAO_CHIN, 1);
                                                 InventoryService.gI().subQuantityItemsBag(player, item, 10);
                                                 InventoryService.gI().addItemBag(player, newItem, 0);
                                                 InventoryService.gI().sendItemBags(player);
@@ -323,7 +323,7 @@ public class NpcFactory {
                                                         .collect(Collectors.toList());
                                                 boolean[] flags = new boolean[4];
                                                 for (Item i : items) {
-                                                    switch ((int) i.template.id) {
+                                                    switch ((int) i.template.behaviorId()) {
                                                         case ConstItem.CHU_GIAI:
                                                             flags[0] = true;
                                                             break;
@@ -344,7 +344,7 @@ public class NpcFactory {
                                                 for (int i = 0; i < flags.length; i++) {
                                                     if (!flags[i]) {
                                                         ItemTemplate template = ItemService.gI()
-                                                                .getTemplate(itemsNeed[i]);
+                                                                .getLegacyTemplate(itemsNeed[i]);
                                                         npcChat("Thí chủ còn thiếu " + template.name);
                                                         return;
                                                     }
@@ -372,7 +372,7 @@ public class NpcFactory {
                                                         break;
                                                 }
                                                 int itemID = rc.next();
-                                                Item nItem = ItemService.gI().createNewItem((short) itemID);
+                                                Item nItem = ItemService.gI().createLegacyItem((short) itemID);
                                                 boolean all = itemID == ConstItem.CAI_TRANG_TON_NGO_KHONG_DE_TU
                                                         || itemID == ConstItem.CAI_TRANG_BAT_GIOI_DE_TU
                                                         || itemID == ConstItem.CAI_TRANG_TON_NGO_KHONG
@@ -804,7 +804,7 @@ public class NpcFactory {
                                             if (escortedBoss != null) {
                                                 escortedBoss.stopEscorting();
                                                 Item item = ItemService.gI()
-                                                        .createNewItem((short) ConstItem.CAPSULE_TET_2022);
+                                                        .createLegacyItem((short) ConstItem.CAPSULE_TET_2022);
                                                 item.quantity = 1;
                                                 InventoryService.gI().addItemBag(player, item, 0);
                                                 InventoryService.gI().sendItemBags(player);
@@ -851,7 +851,7 @@ public class NpcFactory {
                                             if (escortedBoss != null) {
                                                 escortedBoss.stopEscorting();
                                                 Item item = ItemService.gI()
-                                                        .createNewItem((short) ConstItem.CAPSULE_TET_2022);
+                                                        .createLegacyItem((short) ConstItem.CAPSULE_TET_2022);
                                                 item.quantity = 1;
                                                 InventoryService.gI().addItemBag(player, item, 0);
                                                 InventoryService.gI().sendItemBags(player);
@@ -1507,7 +1507,7 @@ public class NpcFactory {
                                                         bikiep.quantity -= 999;
                                                         carot.quantity -= 99;
                                                         banhtrungthudacbiet.quantity -= 15;
-                                                        Item canhhacam = ItemService.gI().createNewItem((short) 2135,
+                                                        Item canhhacam = ItemService.gI().createLegacyItem((short) 2135,
                                                                 1);
                                                         canhhacam.itemOptions
                                                                 .add(new ItemOption(30, Util.nextInt(0, 0)));
@@ -1532,7 +1532,7 @@ public class NpcFactory {
                                                                 "Không đủ vật phẩm để quy đổi");
                                                     } else if (carot.quantity >= 999) {
                                                         carot.quantity -= 999;
-                                                        Item longden = ItemService.gI().createNewItem((short) 467, 1);
+                                                        Item longden = ItemService.gI().createLegacyItem((short) 467, 1);
                                                         longden.itemOptions
                                                                 .add(new ItemOption(50, Util.nextInt(10, 20)));
                                                         longden.itemOptions
@@ -1560,7 +1560,7 @@ public class NpcFactory {
                                                                 "Không đủ vật phẩm để quy đổi");
                                                     } else if (carot.quantity >= 999) {
                                                         carot.quantity -= 999;
-                                                        Item longden = ItemService.gI().createNewItem((short) 468, 1);
+                                                        Item longden = ItemService.gI().createLegacyItem((short) 468, 1);
                                                         longden.itemOptions
                                                                 .add(new ItemOption(50, Util.nextInt(10, 20)));
                                                         longden.itemOptions
@@ -1589,7 +1589,7 @@ public class NpcFactory {
                                                                 "Không đủ vật phẩm để quy đổi");
                                                     } else if (carot.quantity >= 999) {
                                                         carot.quantity -= 999;
-                                                        Item longden = ItemService.gI().createNewItem((short) 469, 1);
+                                                        Item longden = ItemService.gI().createLegacyItem((short) 469, 1);
                                                         longden.itemOptions
                                                                 .add(new ItemOption(50, Util.nextInt(10, 20)));
                                                         longden.itemOptions
@@ -1618,7 +1618,7 @@ public class NpcFactory {
                                                                 "Không đủ vật phẩm để quy đổi");
                                                     } else if (carot.quantity >= 999) {
                                                         carot.quantity -= 999;
-                                                        Item longden = ItemService.gI().createNewItem((short) 470, 1);
+                                                        Item longden = ItemService.gI().createLegacyItem((short) 470, 1);
                                                         longden.itemOptions
                                                                 .add(new ItemOption(50, Util.nextInt(10, 20)));
                                                         longden.itemOptions
@@ -1647,7 +1647,7 @@ public class NpcFactory {
                                                                 "Không đủ vật phẩm để quy đổi");
                                                     } else if (carot.quantity >= 999) {
                                                         carot.quantity -= 999;
-                                                        Item longden = ItemService.gI().createNewItem((short) 471, 1);
+                                                        Item longden = ItemService.gI().createLegacyItem((short) 471, 1);
                                                         longden.itemOptions
                                                                 .add(new ItemOption(50, Util.nextInt(10, 20)));
                                                         longden.itemOptions
@@ -1685,7 +1685,7 @@ public class NpcFactory {
                                                         bikiep.quantity -= 999;
                                                         vuthach.quantity -= 10;
 
-                                                        Item canhhacam = ItemService.gI().createNewItem((short) 2133,
+                                                        Item canhhacam = ItemService.gI().createLegacyItem((short) 2133,
                                                                 1);
                                                         double tile = Math.random();
                                                         if (tile < 0.1) {
@@ -1730,7 +1730,7 @@ public class NpcFactory {
                                                         bikiep.quantity -= 999;
                                                         vuthach.quantity -= 10;
 
-                                                        Item canhmattroi = ItemService.gI().createNewItem((short) 2132,
+                                                        Item canhmattroi = ItemService.gI().createLegacyItem((short) 2132,
                                                                 1);
                                                         double tile = Math.random();
                                                         if (tile < 0.1) {
@@ -1774,7 +1774,7 @@ public class NpcFactory {
                                                         bikiep.quantity -= 999;
                                                         vuthach.quantity -= 10;
 
-                                                        Item canhvinhquang = ItemService.gI().createNewItem(
+                                                        Item canhvinhquang = ItemService.gI().createLegacyItem(
                                                                 (short) 2131,
                                                                 1);
                                                         double tile = Math.random();
@@ -1813,7 +1813,7 @@ public class NpcFactory {
                                                             (short) 457);
                                                     if (thoivang.quantity > 554) {
                                                         thoivang.quantity -= 555;
-                                                        Item hit = ItemService.gI().createNewItem((short) 884, 1);
+                                                        Item hit = ItemService.gI().createLegacyItem((short) 884, 1);
                                                         double tile = Math.random();
                                                         if (tile < 0.2) {
                                                             hit.itemOptions
@@ -1843,7 +1843,7 @@ public class NpcFactory {
                                                             (short) 457);
                                                     if (thoivang.quantity > 554) {
                                                         thoivang.quantity -= 555;
-                                                        Item goten = ItemService.gI().createNewItem((short) 2128, 1);
+                                                        Item goten = ItemService.gI().createLegacyItem((short) 2128, 1);
                                                         double tile = Math.random();
                                                         if (tile < 0.2) {
                                                             goten.itemOptions
@@ -1873,7 +1873,7 @@ public class NpcFactory {
                                                             (short) 457);
                                                     if (thoivang.quantity > 554) {
                                                         thoivang.quantity -= 555;
-                                                        Item fu = ItemService.gI().createNewItem((short) 2129, 1);
+                                                        Item fu = ItemService.gI().createLegacyItem((short) 2129, 1);
                                                         double tile = Math.random();
                                                         if (tile < 0.2) {
                                                             fu.itemOptions
@@ -2171,7 +2171,7 @@ public class NpcFactory {
                                                         if (player.event.luotNhanBuaMienPhi == 1) {
                                                             int idItem = Util.nextInt(213, 219);
                                                             player.charms.addTimeCharms(idItem, 60);
-                                                            Item bua = ItemService.gI().createNewItem((short) idItem);
+                                                            Item bua = ItemService.gI().createLegacyItem((short) idItem);
                                                             Service.getInstance().sendThongBao(player,
                                                                     "Bạn vừa nhận thưởng " + bua.getName());
                                                             player.event.luotNhanBuaMienPhi = 0;
@@ -2221,7 +2221,7 @@ public class NpcFactory {
                                                         if (player.event.luotNhanBuaMienPhi == 1) {
                                                             int idItem = Util.nextInt(213, 219);
                                                             player.charms.addTimeCharms(idItem, 60);
-                                                            Item bua = ItemService.gI().createNewItem((short) idItem);
+                                                            Item bua = ItemService.gI().createLegacyItem((short) idItem);
                                                             Service.getInstance().sendThongBao(player,
                                                                     "Bạn vừa nhận thưởng " + bua.getName());
                                                             player.event.luotNhanBuaMienPhi = 0;
@@ -2271,7 +2271,7 @@ public class NpcFactory {
                                                         if (player.event.luotNhanBuaMienPhi == 1) {
                                                             int idItem = Util.nextInt(213, 219);
                                                             player.charms.addTimeCharms(idItem, 60);
-                                                            Item bua = ItemService.gI().createNewItem((short) idItem);
+                                                            Item bua = ItemService.gI().createLegacyItem((short) idItem);
                                                             Service.getInstance().sendThongBao(player,
                                                                     "Bạn vừa nhận thưởng " + bua.getName());
                                                             player.event.luotNhanBuaMienPhi = 0;
@@ -2522,7 +2522,7 @@ public class NpcFactory {
                                                         : ((player.gender == 2) ? 2 : (short) 0);
 
                                                 Item sachTuyetKy = ItemService.gI()
-                                                        .createNewItem((short) (baseValue + genderModifier));
+                                                        .createLegacyItem((short) (baseValue + genderModifier));
 
                                                 if (Util.isTrue(20, 100)) {
 
@@ -2604,7 +2604,7 @@ public class NpcFactory {
                                                 Item trangSachCu = InventoryService.gI().findItemBagByTemp(player,
                                                         1291);
                                                 Item biaSach = InventoryService.gI().findItemBagByTemp(player, 1281);
-                                                Item cuonSachCu = ItemService.gI().createNewItem((short) 1284);
+                                                Item cuonSachCu = ItemService.gI().createLegacyItem((short) 1284);
                                                 if (Util.isTrue(20, 100)) {
                                                     cuonSachCu.itemOptions.add(new ItemOption(30, 0));
 
@@ -4585,19 +4585,19 @@ public class NpcFactory {
                                                 boolean dieuKien5 = player.inventory.itemsBody.get(4).isNotNullItem();
 
                                                 boolean dieuKien1_1 = dieuKien1
-                                                        && (player.inventory.itemsBody.get(0).template.id == ao
+                                                        && (player.inventory.itemsBody.get(0).template.behaviorId() == ao
                                                                 .get(gender));
                                                 boolean dieuKien2_1 = dieuKien2
-                                                        && (player.inventory.itemsBody.get(1).template.id == quan
+                                                        && (player.inventory.itemsBody.get(1).template.behaviorId() == quan
                                                                 .get(gender));
                                                 boolean dieuKien3_1 = dieuKien3
-                                                        && (player.inventory.itemsBody.get(2).template.id == gang
+                                                        && (player.inventory.itemsBody.get(2).template.behaviorId() == gang
                                                                 .get(gender));
                                                 boolean dieuKien4_1 = dieuKien4
-                                                        && (player.inventory.itemsBody.get(3).template.id == giay
+                                                        && (player.inventory.itemsBody.get(3).template.behaviorId() == giay
                                                                 .get(gender));
                                                 boolean dieuKien5_1 = dieuKien5
-                                                        && (player.inventory.itemsBody.get(4).template.id == nhan);
+                                                        && (player.inventory.itemsBody.get(4).template.behaviorId() == nhan);
 
                                                 boolean condition1 = dieuKien1_1;
                                                 boolean condition2 = dieuKien2_1;
@@ -4685,19 +4685,19 @@ public class NpcFactory {
                                                         .isNotNullItem();
 
                                                 boolean dieuKien1_12 = dieuKien12
-                                                        && (player.pet.inventory.itemsBody.get(0).template.id == ao2
+                                                        && (player.pet.inventory.itemsBody.get(0).template.behaviorId() == ao2
                                                                 .get(gender_detu));
                                                 boolean dieuKien2_12 = dieuKien22
-                                                        && (player.pet.inventory.itemsBody.get(1).template.id == quan2
+                                                        && (player.pet.inventory.itemsBody.get(1).template.behaviorId() == quan2
                                                                 .get(gender_detu));
                                                 boolean dieuKien3_12 = dieuKien32
-                                                        && (player.pet.inventory.itemsBody.get(2).template.id == gang2
+                                                        && (player.pet.inventory.itemsBody.get(2).template.behaviorId() == gang2
                                                                 .get(gender_detu));
                                                 boolean dieuKien4_12 = dieuKien42
-                                                        && (player.pet.inventory.itemsBody.get(3).template.id == giay2
+                                                        && (player.pet.inventory.itemsBody.get(3).template.behaviorId() == giay2
                                                                 .get(gender_detu));
                                                 boolean dieuKien5_12 = dieuKien52
-                                                        && (player.pet.inventory.itemsBody.get(4).template.id == nhan2);
+                                                        && (player.pet.inventory.itemsBody.get(4).template.behaviorId() == nhan2);
 
                                                 boolean condition12 = dieuKien1_12;
                                                 boolean condition22 = dieuKien2_12;
@@ -4782,19 +4782,19 @@ public class NpcFactory {
                                                 boolean dieuKien5 = player.inventory.itemsBody.get(4).isNotNullItem();
 
                                                 boolean dieuKien1_1 = dieuKien1
-                                                        && (player.inventory.itemsBody.get(0).template.id == ao
+                                                        && (player.inventory.itemsBody.get(0).template.behaviorId() == ao
                                                                 .get(gender));
                                                 boolean dieuKien2_1 = dieuKien2
-                                                        && (player.inventory.itemsBody.get(1).template.id == quan
+                                                        && (player.inventory.itemsBody.get(1).template.behaviorId() == quan
                                                                 .get(gender));
                                                 boolean dieuKien3_1 = dieuKien3
-                                                        && (player.inventory.itemsBody.get(2).template.id == gang
+                                                        && (player.inventory.itemsBody.get(2).template.behaviorId() == gang
                                                                 .get(gender));
                                                 boolean dieuKien4_1 = dieuKien4
-                                                        && (player.inventory.itemsBody.get(3).template.id == giay
+                                                        && (player.inventory.itemsBody.get(3).template.behaviorId() == giay
                                                                 .get(gender));
                                                 boolean dieuKien5_1 = dieuKien5
-                                                        && (player.inventory.itemsBody.get(4).template.id == nhan);
+                                                        && (player.inventory.itemsBody.get(4).template.behaviorId() == nhan);
 
                                                 boolean condition1 = dieuKien1_1;
                                                 boolean condition2 = dieuKien2_1;
@@ -4818,7 +4818,7 @@ public class NpcFactory {
                                                     Service.getInstance().sendMoney(player);
 
                                                     if (condition1) { // ÁO
-                                                        Item ao2 = ItemService.gI().createNewItem((short) gender);
+                                                        Item ao2 = ItemService.gI().createLegacyItem((short) gender);
 
                                                         InventoryService.gI().removeItem(player.inventory.itemsBody, 0);
 
@@ -4861,7 +4861,7 @@ public class NpcFactory {
                                                     }
 
                                                     if (condition2) { // QUẦN
-                                                        Item ao2 = ItemService.gI().createNewItem((short) (gender + 6));
+                                                        Item ao2 = ItemService.gI().createLegacyItem((short) (gender + 6));
                                                         InventoryService.gI().removeItem(player.inventory.itemsBody, 1);
                                                         // ao2.template.id = (short) (gender + 6);
                                                         List<ItemOption> optionsToRemove = new ArrayList<>(); // Danh
@@ -4920,7 +4920,7 @@ public class NpcFactory {
                                                     if (condition3) { // GĂNG
 
                                                         Item ao2 = ItemService.gI()
-                                                                .createNewItem((short) (gender + 21));
+                                                                .createLegacyItem((short) (gender + 21));
                                                         InventoryService.gI().removeItem(player.inventory.itemsBody, 2);
 
                                                         List<ItemOption> optionsToRemove = new ArrayList<>(); // Danh
@@ -4979,7 +4979,7 @@ public class NpcFactory {
                                                     if (condition4) { // GIẦY
 
                                                         Item ao2 = ItemService.gI()
-                                                                .createNewItem((short) (gender + 27));
+                                                                .createLegacyItem((short) (gender + 27));
                                                         InventoryService.gI().removeItem(player.inventory.itemsBody, 3);
 
                                                         List<ItemOption> optionsToRemove = new ArrayList<>(); // Danh
@@ -5036,7 +5036,7 @@ public class NpcFactory {
                                                         i++;
                                                     }
                                                     if (condition5) { // RADA
-                                                        Item ao2 = ItemService.gI().createNewItem((short) 12);
+                                                        Item ao2 = ItemService.gI().createLegacyItem((short) 12);
                                                         InventoryService.gI().removeItem(player.inventory.itemsBody, 4);
 
                                                         List<ItemOption> optionsToRemove = new ArrayList<>(); // Danh
@@ -5273,7 +5273,7 @@ public class NpcFactory {
                                         soLuong = biKiep.quantity;
                                     }
                                     if (soLuong >= 10000 && InventoryService.gI().getCountEmptyBag(player) > 0) {
-                                        Item yardart = ItemService.gI().createNewItem((short) (player.gender + 592));
+                                        Item yardart = ItemService.gI().createLegacyItem((short) (player.gender + 592));
                                         yardart.itemOptions.add(new ItemOption(47, 400));
                                         yardart.itemOptions.add(new ItemOption(108, 10));
                                         InventoryService.gI().addItemBag(player, yardart, 0);
@@ -5429,7 +5429,7 @@ public class NpcFactory {
                                                 if (!player.receivedWoodChest) {
                                                     if (InventoryService.gI().getCountEmptyBag(player) > 0) {
                                                         Item it = ItemService.gI()
-                                                                .createNewItem((short) ConstItem.RUONG_GO);
+                                                                .createLegacyItem((short) ConstItem.RUONG_GO);
                                                         it.itemOptions.add(new ItemOption(72, player.levelWoodChest));
                                                         it.createTime = System.currentTimeMillis();
                                                         InventoryService.gI().addItemBag(player, it, 0);
@@ -5657,7 +5657,7 @@ public class NpcFactory {
                                                     InventoryService.gI().subQuantityItemsBag(player, doXanh, 99);
                                                     InventoryService.gI().subQuantityItemsBag(player, laChuoi, 99);
                                                     Item banhtet = ItemService.gI()
-                                                            .createNewItem((short) ConstItem.BANH_TET_2023);
+                                                            .createLegacyItem((short) ConstItem.BANH_TET_2023);
                                                     banhtet.itemOptions.add(new ItemOption(74, 0));
                                                     InventoryService.gI().addItemBag(player, banhtet, 0);
                                                     InventoryService.gI().sendItemBags(player);
@@ -5683,7 +5683,7 @@ public class NpcFactory {
                                                     InventoryService.gI().subQuantityItemsBag(player, doXanh1, 99);
                                                     InventoryService.gI().subQuantityItemsBag(player, laDong1, 99);
                                                     Item banhChung = ItemService.gI()
-                                                            .createNewItem((short) ConstItem.BANH_CHUNG_2023);
+                                                            .createLegacyItem((short) ConstItem.BANH_CHUNG_2023);
                                                     banhChung.itemOptions.add(new ItemOption(74, 0));
                                                     InventoryService.gI().addItemBag(player, banhChung, 0);
                                                     InventoryService.gI().sendItemBags(player);
@@ -5719,7 +5719,7 @@ public class NpcFactory {
                                                 } else if (player.event.isCookingTetCake()
                                                         && player.event.getTimeCookTetCake() == 0) {
                                                     Item cake = ItemService.gI()
-                                                            .createNewItem((short) ConstItem.BANH_TET_CHIN, 1);
+                                                            .createLegacyItem((short) ConstItem.BANH_TET_CHIN, 1);
                                                     cake.itemOptions.add(new ItemOption(77, 20));
                                                     cake.itemOptions.add(new ItemOption(103, 20));
                                                     cake.itemOptions.add(new ItemOption(74, 0));
@@ -5758,7 +5758,7 @@ public class NpcFactory {
                                                 } else if (player.event.isCookingChungCake()
                                                         && player.event.getTimeCookChungCake() == 0) {
                                                     Item cake = ItemService.gI()
-                                                            .createNewItem((short) ConstItem.BANH_CHUNG_CHIN, 1);
+                                                            .createLegacyItem((short) ConstItem.BANH_CHUNG_CHIN, 1);
                                                     cake.itemOptions.add(new ItemOption(50, 20));
                                                     cake.itemOptions.add(new ItemOption(5, 15));
                                                     cake.itemOptions.add(new ItemOption(74, 0));
@@ -5777,7 +5777,7 @@ public class NpcFactory {
                                                         ConstItem.BANH_CHUNG_CHIN, 5);
                                                 if (chungCake != null && tetCake != null) {
                                                     Item hopQua = ItemService.gI()
-                                                            .createNewItem((short) ConstItem.HOP_QUA_TET_2023, 1);
+                                                            .createLegacyItem((short) ConstItem.HOP_QUA_TET_2023, 1);
                                                     hopQua.itemOptions.add(new ItemOption(30, 0));
                                                     hopQua.itemOptions.add(new ItemOption(74, 0));
 
@@ -6008,9 +6008,9 @@ public class NpcFactory {
                         break;
                     case ConstNpc.HOP_QUA_THAN_LINH:
 
-                        Item aotl_td = ItemService.gI().createNewItem((short) 555);
-                        Item aotl_nm = ItemService.gI().createNewItem((short) 557);
-                        Item aotl_xd = ItemService.gI().createNewItem((short) 559);
+                        Item aotl_td = ItemService.gI().createLegacyItem((short) 555);
+                        Item aotl_nm = ItemService.gI().createLegacyItem((short) 557);
+                        Item aotl_xd = ItemService.gI().createLegacyItem((short) 559);
 
                         aotl_td.itemOptions.add(new ItemOption(47, 800 + new Random().nextInt(200)));
 
@@ -6022,9 +6022,9 @@ public class NpcFactory {
                         aotl_nm.itemOptions.add(new ItemOption(21, 18)); // ycsm 18 tỉ
                         aotl_xd.itemOptions.add(new ItemOption(21, 18)); // ycsm 18 tỉ
 
-                        Item quantl_td = ItemService.gI().createNewItem((short) 556);
-                        Item quantl_nm = ItemService.gI().createNewItem((short) 558);
-                        Item quantl_xd = ItemService.gI().createNewItem((short) 560);
+                        Item quantl_td = ItemService.gI().createLegacyItem((short) 556);
+                        Item quantl_nm = ItemService.gI().createLegacyItem((short) 558);
+                        Item quantl_xd = ItemService.gI().createLegacyItem((short) 560);
 
                         quantl_td.itemOptions.add(new ItemOption(22, 47 + new Random().nextInt(5)));
                         quantl_td.itemOptions.add(new ItemOption(27, (47 + new Random().nextInt(5)) * 1000 * 15 / 100));
@@ -6039,9 +6039,9 @@ public class NpcFactory {
                         quantl_nm.itemOptions.add(new ItemOption(21, 18)); // ycsm 18 tỉ
                         quantl_xd.itemOptions.add(new ItemOption(21, 18)); // ycsm 18 tỉ
 
-                        Item gangtl_td = ItemService.gI().createNewItem((short) 562);
-                        Item gangtl_nm = ItemService.gI().createNewItem((short) 564);
-                        Item gangtl_xd = ItemService.gI().createNewItem((short) 566);
+                        Item gangtl_td = ItemService.gI().createLegacyItem((short) 562);
+                        Item gangtl_nm = ItemService.gI().createLegacyItem((short) 564);
+                        Item gangtl_xd = ItemService.gI().createLegacyItem((short) 566);
 
                         gangtl_td.itemOptions.add(new ItemOption(0, 3500 + new Random().nextInt(1200)));
                         gangtl_nm.itemOptions.add(new ItemOption(0, 3300 + new Random().nextInt(1100)));
@@ -6051,9 +6051,9 @@ public class NpcFactory {
                         gangtl_nm.itemOptions.add(new ItemOption(21, 18)); // ycsm 18 tỉ
                         gangtl_xd.itemOptions.add(new ItemOption(21, 18)); // ycsm 18 tỉ
 
-                        Item giaytl_td = ItemService.gI().createNewItem((short) 563);
-                        Item giaytl_nm = ItemService.gI().createNewItem((short) 565);
-                        Item giaytl_xd = ItemService.gI().createNewItem((short) 567);
+                        Item giaytl_td = ItemService.gI().createLegacyItem((short) 563);
+                        Item giaytl_nm = ItemService.gI().createLegacyItem((short) 565);
+                        Item giaytl_xd = ItemService.gI().createLegacyItem((short) 567);
 
                         giaytl_td.itemOptions.add(new ItemOption(23, 42 + new Random().nextInt(5)));
                         giaytl_nm.itemOptions.add(new ItemOption(23, 47 + new Random().nextInt(5)));
@@ -6067,7 +6067,7 @@ public class NpcFactory {
                         giaytl_nm.itemOptions.add(new ItemOption(21, 18)); // ycsm 18 tỉ
                         giaytl_xd.itemOptions.add(new ItemOption(21, 18)); // ycsm 18 tỉ
 
-                        Item nhan = ItemService.gI().createNewItem((short) 561);
+                        Item nhan = ItemService.gI().createLegacyItem((short) 561);
 
                         nhan.itemOptions.add(new ItemOption(14, 14 + new Random().nextInt(4)));
                         nhan.itemOptions.add(new ItemOption(21, 18)); // ycsm 18 tỉ
@@ -6268,7 +6268,7 @@ public class NpcFactory {
                         switch (select) {
                             case 0:
                                 for (int i = 14; i <= 20; i++) {
-                                    Item item = ItemService.gI().createNewItem((short) i);
+                                    Item item = ItemService.gI().createLegacyItem((short) i);
                                     InventoryService.gI().addItemBag(player, item, 0);
                                 }
                                 InventoryService.gI().sendItemBags(player);
@@ -6416,7 +6416,7 @@ public class NpcFactory {
                 case 1000000:
                     sodabv = Util.nextInt(1, 3);
             }
-            Item dabaove = ItemService.gI().createNewItem((short) 987, sodabv);
+            Item dabaove = ItemService.gI().createLegacyItem((short) 987, sodabv);
             InventoryService.gI().addItemBag(player, dabaove, 9999);
             InventoryService.gI().sendItemBags(player);
             Service.getInstance().sendThongBao(player, "Bạn nhận được " + sodabv + " " + dabaove.getName());
@@ -6440,7 +6440,7 @@ public class NpcFactory {
                             Item bingo = InventoryService.gI().finditemnguyenlieuBingo(player);
 
                             if (keo != null && banh != null && bingo != null) {
-                                Item GioBingo = ItemService.gI().createNewItem((short) 2016, 1);
+                                Item GioBingo = ItemService.gI().createLegacyItem((short) 2016, 1);
 
                                 // - Số item sự kiện có trong rương
                                 InventoryService.gI().subQuantityItemsBag(player, keo, 10);
@@ -6465,7 +6465,7 @@ public class NpcFactory {
                             Item giokeo = InventoryService.gI().finditemnguyenlieuGiokeo(player);
 
                             if (ve != null && giokeo != null) {
-                                Item Hopmaquy = ItemService.gI().createNewItem((short) 2017, 1);
+                                Item Hopmaquy = ItemService.gI().createLegacyItem((short) 2017, 1);
                                 // - Số item sự kiện có trong rương
                                 InventoryService.gI().subQuantityItemsBag(player, ve, 3);
                                 InventoryService.gI().subQuantityItemsBag(player, giokeo, 3);
@@ -6489,7 +6489,7 @@ public class NpcFactory {
                             Item hopmaquy = InventoryService.gI().finditemnguyenlieuHopmaquy(player);
 
                             if (ve != null && giokeo != null && hopmaquy != null) {
-                                Item HopQuaHLW = ItemService.gI().createNewItem((short) 2012, 1);
+                                Item HopQuaHLW = ItemService.gI().createLegacyItem((short) 2012, 1);
                                 // - Số item sự kiện có trong rương
                                 InventoryService.gI().subQuantityItemsBag(player, ve, 3);
                                 InventoryService.gI().subQuantityItemsBag(player, giokeo, 3);
@@ -6517,7 +6517,7 @@ public class NpcFactory {
                         if (InventoryService.gI().getCountEmptyBag(player) > 0) {
                             int evPoint = player.event.getEventPoint();
                             if (evPoint >= 999) {
-                                Item HopQua = ItemService.gI().createNewItem((short) 2021, 1);
+                                Item HopQua = ItemService.gI().createLegacyItem((short) 2021, 1);
                                 player.event.setEventPoint(evPoint - 999);
 
                                 HopQua.itemOptions.add(new ItemOption(74, 0));
@@ -6631,7 +6631,7 @@ public class NpcFactory {
                     Item keogiangsinh = InventoryService.gI().finditemKeoGiangSinh(player);
 
                     if (keogiangsinh != null && keogiangsinh.quantity >= 99) {
-                        Item tatgiangsinh = ItemService.gI().createNewItem((short) 649, 1);
+                        Item tatgiangsinh = ItemService.gI().createLegacyItem((short) 649, 1);
                         // - Số item sự kiện có trong rương
                         InventoryService.gI().subQuantityItemsBag(player, keogiangsinh, 99);
 
@@ -6655,7 +6655,7 @@ public class NpcFactory {
                             Calendar cal = Calendar.getInstance();
                             int day = cal.get(Calendar.DAY_OF_MONTH);
                             if (day >= 22 && day <= 24) {
-                                Item goldBar = ItemService.gI().createNewItem((short) ConstItem.THOI_VANG,
+                                Item goldBar = ItemService.gI().createLegacyItem((short) ConstItem.THOI_VANG,
                                         Util.nextInt(1, 3));
                                 player.inventory.ruby += Util.nextInt(10, 30);
                                 goldBar.quantity = Util.nextInt(1, 3);
@@ -6685,7 +6685,7 @@ public class NpcFactory {
                         if (InventoryService.gI().getCountEmptyBag(player) > 0) {
                             int evPoint = player.event.getEventPoint();
                             if (evPoint >= 999) {
-                                Item capsule = ItemService.gI().createNewItem((short) 2052, 1);
+                                Item capsule = ItemService.gI().createLegacyItem((short) 2052, 1);
                                 player.event.setEventPoint(evPoint - 999);
 
                                 capsule.itemOptions.add(new ItemOption(74, 0));

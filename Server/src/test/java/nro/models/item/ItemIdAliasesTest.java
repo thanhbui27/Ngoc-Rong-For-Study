@@ -24,6 +24,8 @@ public class ItemIdAliasesTest {
             assertEquals(2682, ItemIdAliases.resolve(2682));
             assertTrue(ItemIdAliases.same(1921,2682));
             assertEquals(592, ItemIdAliases.behaviorId(2400));
+            assertEquals(2400, ItemIdAliases.fromLegacy(592));
+            assertTrue(ItemIdAliases.sameLegacy(2400,592));
             assertEquals(-1, ItemIdAliases.resolve(-1));
             List<ItemTemplate> previous = new ArrayList<>(Manager.ITEM_TEMPLATES);
             try {

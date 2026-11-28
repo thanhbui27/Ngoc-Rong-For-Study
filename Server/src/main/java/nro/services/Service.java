@@ -749,14 +749,14 @@ public class Service {
             }
             if (text.equals("nro")) {
                 for (int i = 14; i <= 20; i++) {
-                    Item item = ItemService.gI().createNewItem((short) i);
+                    Item item = ItemService.gI().createLegacyItem((short) i);
                     InventoryService.gI().addItemBag(player, item, 0);
                 }
                 InventoryService.gI().sendItemBags(player);
                 return;
             } else if (text.equals("nrobang")) {
                 for (int i = 925; i <= 931; i++) {
-                    Item item = ItemService.gI().createNewItem((short) i);
+                    Item item = ItemService.gI().createLegacyItem((short) i);
                     InventoryService.gI().addItemBag(player, item, 0);
                 }
                 InventoryService.gI().sendItemBags(player);

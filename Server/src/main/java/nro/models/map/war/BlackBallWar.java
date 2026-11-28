@@ -93,7 +93,7 @@ public class BlackBallWar {
 
     public void dropBlackBall(Player player) {
         if (player.isHoldBlackBall) {
-            ItemMap itemMap = new ItemMap(player.zone,
+            ItemMap itemMap = ItemMap.fromCurrent(player.zone,
                     player.tempIdBlackBallHold, 1, player.location.x,
                     player.zone.map.yPhysicInTop(player.location.x, player.location.y - 24),
                     -1);

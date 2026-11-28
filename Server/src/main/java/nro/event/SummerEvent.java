@@ -133,14 +133,14 @@ public class SummerEvent extends Event {
                         }
 
                         int rwID = rd.next();
-                        Item rw = ItemService.gI().createNewItem((short) rwID);
+                        Item rw = ItemService.gI().createLegacyItem((short) rwID);
                         if (rw.template.type == 11) {// đồ đeo lưng
                             //option
                             rw.itemOptions.add(new ItemOption(50, Util.nextInt(5, 15)));
                             rw.itemOptions.add(new ItemOption(77, Util.nextInt(5, 15)));
                             rw.itemOptions.add(new ItemOption(103, Util.nextInt(5, 15)));
 
-                            if (rw.template.id != ConstItem.MANH_AO || rw.template.id != ConstItem.MANH_QUAN || rw.template.id != ConstItem.MANH_GIAY) {
+                            if (rw.template.behaviorId() != ConstItem.MANH_AO || rw.template.behaviorId() != ConstItem.MANH_QUAN || rw.template.behaviorId() != ConstItem.MANH_GIAY) {
                                 rw.itemOptions.add(new ItemOption(93, Util.nextInt(1, 30)));
                             }
 
@@ -202,7 +202,7 @@ public class SummerEvent extends Event {
                                 InventoryService.gI().subQuantityItemsBag(player, queDot, 2);
 
                                 int rwID = (select == 0 ? ConstItem.BON_TAM_GO : ConstItem.BON_TAM_VANG);
-                                Item rw = ItemService.gI().createNewItem((short) rwID);
+                                Item rw = ItemService.gI().createLegacyItem((short) rwID);
                                 InventoryService.gI().addItemBag(player, rw, 99);
                                 InventoryService.gI().sendItemBags(player);
                                 Service.getInstance().sendThongBao(player, "Bạn Nhận được " + rw.template.name);
@@ -230,7 +230,7 @@ public class SummerEvent extends Event {
                                 rd.add(1, ConstItem.CON_DIEU);
 
                                 int rwID = rd.next();
-                                Item rw = ItemService.gI().createNewItem((short) rwID);
+                                Item rw = ItemService.gI().createLegacyItem((short) rwID);
 
                                 if (rw.template.type == 11) {// đồ đeo lưng
                                     //option
@@ -281,7 +281,7 @@ public class SummerEvent extends Event {
                                 // quà
 
                                 int rwID = rd.next();
-                                Item rw = ItemService.gI().createNewItem((short) rwID);
+                                Item rw = ItemService.gI().createLegacyItem((short) rwID);
 
                                 if (rw.template.type == 11) {// đồ đeo lưng
                                     //option
@@ -355,7 +355,7 @@ public class SummerEvent extends Event {
 
     @Override
     public boolean useItem(Player player, Item item) {
-        int itemID = item.template.id;
+        int itemID = item.template.behaviorId();
         switch (itemID) {
             case ConstItem.BON_TAM_GO:
             case ConstItem.BON_TAM_VANG:
@@ -380,7 +380,7 @@ public class SummerEvent extends Event {
             Service.getInstance().sendThongBaoOK(player, "Không thể sử dụng khi đang tắm");
             return;
         }
-        int itemID = item.template.id;
+        int itemID = item.template.behaviorId();
         RandomCollection<Integer> rd = new RandomCollection<>();
         rd.add(1, ConstItem.QUAT_BA_TIEU);
         rd.add(1, ConstItem.CAY_KEM);
@@ -398,7 +398,7 @@ public class SummerEvent extends Event {
         }
 
         int rwID = rd.next();
-        Item rw = ItemService.gI().createNewItem((short) rwID);
+        Item rw = ItemService.gI().createLegacyItem((short) rwID);
         if (rw.template.type == 11) {// đồ đeo lưng
             //option
             rw.itemOptions.add(new ItemOption(50, Util.nextInt(5, 15)));

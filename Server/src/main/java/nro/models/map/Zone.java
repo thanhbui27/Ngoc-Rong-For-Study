@@ -295,7 +295,7 @@ public class Zone {
     public ItemMap getItemMapByTempId(int tempId) {
         synchronized (items) {
             for (ItemMap item : this.items) {
-                if (item.itemTemplate.id == tempId) {
+                if (item.itemTemplate.behaviorId() == tempId) {
                     return item;
                 }
             }
@@ -310,7 +310,7 @@ public class Zone {
         synchronized (items) {
             if (needsBabyQuestItem) {
                 boolean hasPersonalBaby = items.stream().anyMatch(item -> item != null
-                        && item.itemTemplate != null && item.itemTemplate.id == 78
+                        && item.itemTemplate != null && item.itemTemplate.behaviorId() == 78
                         && item.playerId == player.id);
                 if (!hasPersonalBaby) {
                     int x = 70;
@@ -325,12 +325,12 @@ public class Zone {
                     }
                 }
                 if (item != null && item.itemTemplate != null) {
-                    if (item.itemTemplate.id == 78) {
+                    if (item.itemTemplate.behaviorId() == 78) {
                         if (!needsBabyQuestItem || item.playerId != player.id) {
                             continue;
                         }
                     }
-                    if (item.itemTemplate.id == 74) {
+                    if (item.itemTemplate.behaviorId() == 74) {
                         if (TaskService.gI().getIdTask(player) < ConstTask.TASK_3_0) {
                             continue;
                         }
@@ -382,7 +382,7 @@ public class Zone {
             return;
 
         synchronized (itemMap) {
-            boolean personalQuestItem = itemMap.itemTemplate.id == 78
+            boolean personalQuestItem = itemMap.itemTemplate.behaviorId() == 78
                     && this.map.mapId >= 42 && this.map.mapId <= 44;
             if (personalQuestItem && (!TaskService.gI().isCurrentTask(player, ConstTask.TASK_3_1)
                     || itemMap.playerId != player.id)) {
@@ -401,7 +401,7 @@ public class Zone {
             }
 
             // Đối với item đặc biệt cần điều kiện
-            if (itemMap.itemTemplate.id == 2149) {
+            if (itemMap.itemTemplate.behaviorId() == 2149) {
                 Item requiredItem = InventoryService.gI().findItemBagByTemp(player, 649);
                 if (requiredItem == null) {
                     Service.gI().sendThongBao(player, "Cần thêm Tất, vớ giáng sinh");
@@ -429,7 +429,7 @@ public class Zone {
             }
 
             // Nếu nhặt thành công
-            if (itemMap.itemTemplate.id != 74) {
+            if (itemMap.itemTemplate.behaviorId() != 74) {
                 if (!personalQuestItem) {
                     itemMap.isPickedUp = true;
                 }
@@ -439,7 +439,7 @@ public class Zone {
 
             // Xoá item khỏi bản đồ nếu không nằm trong vùng đặc biệt
             int mapID = this.map.mapId;
-            boolean isSpecialItem = mapID >= 21 && mapID <= 23 && itemMap.itemTemplate.id == 74;
+            boolean isSpecialItem = mapID >= 21 && mapID <= 23 && itemMap.itemTemplate.behaviorId() == 74;
 
             if (!isSpecialItem) {
                 removeItemMap(itemMap);
@@ -457,7 +457,7 @@ public class Zone {
             msg.writer().writeShort(itemMapId);
 
             String notify = null;
-            int itemId = item.template.id;
+            int itemId = item.template.behaviorId();
 
             switch (item.template.type) {
                 case 9:

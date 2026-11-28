@@ -18,7 +18,7 @@ public class DoiVND {
             Service.gI().sendThongBao(player, "Cần ít nhất 1 ô trống trong hành trang");
             return;
         }
-        Item phanQua = ItemService.gI().createNewItem((short) iD);
+        Item phanQua = ItemService.gI().createLegacyItem((short) iD);
         InventoryService.gI().addItemBag(player, phanQua, 999);
         PlayerDAO.subVndBar(player, vND);
         player.soDuVND -= vND;

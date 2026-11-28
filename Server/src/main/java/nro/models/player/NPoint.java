@@ -463,7 +463,7 @@ public class NPoint {
         if ((!this.player.isPet && !this.player.isMiniPet && !this.player.isBoss)
                 && this.player.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
             for (Item item : this.player.inventory.itemsBag) {
-                if (item.isNotNullItem() && item.template.id == 921) {
+                if (item.isNotNullItem() && item.template.behaviorId() == 921) {
                     for (ItemOption io : item.itemOptions) {
                         switch (io.optionTemplate.id) {
                             case 14: // Chí mạng+#%

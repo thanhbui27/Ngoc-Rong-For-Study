@@ -62,7 +62,7 @@ public class Item {
         if (!isManhTS()) {
             return -1;
         }
-        switch (this.template.id) {
+        switch (this.template.behaviorId()) {
             case 1066:
                 return 0;
             case 1067:
@@ -78,7 +78,7 @@ public class Item {
         }
     }
 public boolean isDTL() {
-        if (this.template.id >= 555 && this.template.id <= 567) {
+        if (this.template.behaviorId() >= 555 && this.template.behaviorId() <= 567) {
             return true;
         }
         return false;
@@ -103,15 +103,15 @@ public boolean isDTL() {
         return "Yêu cầu sức mạnh " + this.template.strRequire + " trở lên";
     }
     public boolean isManhTS() {
-        if (this.template.id >= 1066 && this.template.id <= 1070) {
+        if (this.template.behaviorId() >= 1066 && this.template.behaviorId() <= 1070) {
             return true;
-        } else if (this.template.id == -1) {
+        } else if (this.template.behaviorId() == -1) {
         }
         return false;
     }
 
     public boolean isCongThuc() {
-        if (this.template.id >= 1071 && this.template.id <= 1073) {
+        if (this.template.behaviorId() >= 1071 && this.template.behaviorId() <= 1073) {
             return true;
         }
         return false;
@@ -121,7 +121,7 @@ public boolean isDTL() {
         byte type = template.type;
         for (ItemOption o : itemOptions) {
             int optionId = o.optionTemplate.id;
-            if (template.id != ConstItem.THOI_VANG && type != 5 && type == 12 || type == 33 || type == 29 || type == 27 ||  ((optionId == 86 || optionId == 87))) {
+            if (template.behaviorId() != ConstItem.THOI_VANG && type != 5 && type == 12 || type == 33 || type == 29 || type == 27 ||  ((optionId == 86 || optionId == 87))) {
                 return true;
             }
         }

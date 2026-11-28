@@ -464,7 +464,7 @@ public class PlayerDAO {
                         JSONObject dataItem = new JSONObject();
                         if (item.isNotNullItem()) {
                             JSONArray options = new JSONArray();
-                            switch (item.template.id) {
+                            switch (item.template.behaviorId()) {
                                 case 14:
                                     n1s += item.quantity;
                                     break;
@@ -506,7 +506,7 @@ public class PlayerDAO {
                         JSONObject dataItem = new JSONObject();
                         if (item.isNotNullItem()) {
                             JSONArray options = new JSONArray();
-                            switch (item.template.id) {
+                            switch (item.template.behaviorId()) {
                                 case 14:
                                     n1s += item.quantity;
                                     break;

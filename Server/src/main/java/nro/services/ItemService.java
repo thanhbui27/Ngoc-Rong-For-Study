@@ -147,6 +147,15 @@ public class ItemService {
         return item;
     }
 
+    /** Source constants/reward tables are in the pre-sync namespace. */
+    public Item createLegacyItem(short legacyId) {
+        return createLegacyItem(legacyId, 1);
+    }
+
+    public Item createLegacyItem(short legacyId, int quantity) {
+        return createNewItem((short) nro.models.item.ItemIdAliases.fromLegacy(legacyId), quantity);
+    }
+
     public KiGuiItem createNewConsignmentItem(short tempId, int quantity) {
         KiGuiItem item = new KiGuiItem();
         item.template = getTemplate(tempId);
@@ -171,13 +180,17 @@ public class ItemService {
         return Manager.ITEM_TEMPLATES.get(nro.models.item.ItemIdAliases.resolve(id));
     }
 
+    public ItemTemplate getLegacyTemplate(int id) {
+        return getTemplate(nro.models.item.ItemIdAliases.fromLegacy(id));
+    }
+
     public boolean isItemActivation(Item item) {
         return false;
     }
 
     public Item createItemSetKichHoat(int tempId, int quantity) {
         Item item = new Item();
-        item.template = getTemplate(tempId);
+        item.template = getLegacyTemplate(tempId);
         item.quantity = quantity;
         item.itemOptions = createItemNull().itemOptions;
         item.createTime = System.currentTimeMillis();
@@ -333,6 +346,7 @@ public class ItemService {
     }
 
     public boolean isItemNoLimitQuantity(int id) {// item k giới hạn số lượng
+        id = nro.models.item.ItemIdAliases.behaviorId(id);
         if (id >= 1066 && id <= 1070) {// mảnh trang bị thiên sứ
             return true;
         }

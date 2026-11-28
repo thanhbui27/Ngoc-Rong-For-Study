@@ -700,7 +700,7 @@ public class Player {
         // }
         // }
         if (inventory != null && inventory.itemsBody.size() > 5 && inventory.itemsBody.get(5).isNotNullItem()) {
-            Short equippedItemId = inventory.itemsBody.get(5).template.id;
+            int equippedItemId = inventory.itemsBody.get(5).template.behaviorId();
             if (equippedItemId == 1315 || equippedItemId == 1317) {
                 return readyAura(13);
             }
@@ -763,7 +763,7 @@ public class Player {
 
     public boolean checkSkinFusion() {
         if (inventory != null && inventory.itemsBody.get(5).isNotNullItem()) {
-            Short idct = inventory.itemsBody.get(5).template.id;
+            int idct = inventory.itemsBody.get(5).template.behaviorId();
             if (idct >= 601 && idct <= 603 || idct >= 639 && idct <= 641) {
                 return true;
             }
@@ -774,8 +774,8 @@ public class Player {
     public boolean checkSkinFusionNew() {
         if (inventory != null && inventory.itemsBody.get(5).isNotNullItem() && pet != null && pet.inventory != null
                 && pet.inventory.itemsBody.get(5).isNotNullItem()) {
-            Short idCaiTrangSP = inventory.itemsBody.get(5).template.id;
-            Short idCaitrangDT = pet.inventory.itemsBody.get(5).template.id;
+            int idCaiTrangSP = inventory.itemsBody.get(5).template.behaviorId();
+            int idCaitrangDT = pet.inventory.itemsBody.get(5).template.behaviorId();
             if (idCaiTrangSP == 1315 && idCaitrangDT == 1317 || idCaiTrangSP == 1317 && idCaitrangDT == 1315) {
                 return true;
             }

@@ -1,0 +1,657 @@
+old_runtime_id,json_or_new_id,name,action
+908,3005,Ma phong ba,preserve colliding local item
+909,3006,Thần chết cute,preserve colliding local item
+910,3007,Bí ngô nhí nhảnh,preserve colliding local item
+1008,3008,Cua đỏ,preserve colliding local item
+1318,3009,Hộp quà thời không,preserve colliding local item
+1347,3010,,preserve colliding local item
+1414,3011,,preserve colliding local item
+1435,3012,,preserve colliding local item
+1452,3013,,preserve colliding local item
+1458,3014,,preserve colliding local item
+1482,3015,,preserve colliding local item
+1497,3016,,preserve colliding local item
+1550,3017,,preserve colliding local item
+1551,3018,,preserve colliding local item
+1564,3019,,preserve colliding local item
+1568,3020,,preserve colliding local item
+1573,3021,,preserve colliding local item
+1596,3022,,preserve colliding local item
+1597,3023,,preserve colliding local item
+1611,3024,,preserve colliding local item
+1620,3025,,preserve colliding local item
+1621,3026,,preserve colliding local item
+1622,3027,,preserve colliding local item
+1629,3028,,preserve colliding local item
+1630,3029,,preserve colliding local item
+1631,3030,,preserve colliding local item
+1633,3031,,preserve colliding local item
+1654,3032,,preserve colliding local item
+1668,3033,,preserve colliding local item
+1682,3034,,preserve colliding local item
+1683,3035,,preserve colliding local item
+1686,3036,,preserve colliding local item
+1712,3037,,preserve colliding local item
+1714,3038,,preserve colliding local item
+1727,3039,,preserve colliding local item
+1729,3040,,preserve colliding local item
+1748,3041,,preserve colliding local item
+1750,3042,,preserve colliding local item
+1774,3043,,preserve colliding local item
+1786,3044,,preserve colliding local item
+1791,3045,,preserve colliding local item
+1792,3046,,preserve colliding local item
+1793,3047,,preserve colliding local item
+1794,3048,,preserve colliding local item
+1801,3049,,preserve colliding local item
+1802,3050,,preserve colliding local item
+1813,3051,,preserve colliding local item
+1814,3052,,preserve colliding local item
+1815,3053,,preserve colliding local item
+1816,3054,,preserve colliding local item
+1817,3055,,preserve colliding local item
+1818,3056,,preserve colliding local item
+1819,3057,,preserve colliding local item
+1830,3058,,preserve colliding local item
+1845,3059,,preserve colliding local item
+1846,3060,,preserve colliding local item
+1870,3061,,preserve colliding local item
+1871,3062,,preserve colliding local item
+1872,3063,,preserve colliding local item
+1873,3064,,preserve colliding local item
+1874,3065,,preserve colliding local item
+1881,3066,,preserve colliding local item
+1914,3067,,preserve colliding local item
+1929,3068,,preserve colliding local item
+1935,3069,,preserve colliding local item
+1945,3070,,preserve colliding local item
+1953,3071,,preserve colliding local item
+1956,3072,,preserve colliding local item
+1962,3073,,preserve colliding local item
+1964,3074,,preserve colliding local item
+1973,3075,,preserve colliding local item
+1974,3076,,preserve colliding local item
+1975,3077,,preserve colliding local item
+1980,3078,,preserve colliding local item
+2014,3079,Bánh Quy Halloween,preserve colliding local item
+2015,3080,Bí Ngô Halloween,preserve colliding local item
+2016,3081,Giỏ Kẹo Bí Ngô,preserve colliding local item
+2019,3082,Túi Bảo Vệ,preserve colliding local item
+2025,3083,Bùa Đệ Tử Mabư Thông MInh,preserve colliding local item
+2036,3084,Bánh Chưng (đã chín),preserve colliding local item
+2037,3085,Gạo nếp,preserve colliding local item
+2038,3086,Đỗ xanh,preserve colliding local item
+2059,3087,Tử Điểu,preserve colliding local item
+2072,3088,Angel Rose,preserve colliding local item
+2077,3089,Nâng kỹ năng 5 đệ tử,preserve colliding local item
+2094,3090,Hộp Zamasu Tối Thượng,preserve colliding local item
+2154,196,Avatar,restore JSON identity
+2155,197,Avatar,restore JSON identity
+2156,198,Avatar,restore JSON identity
+2157,199,Avatar,restore JSON identity
+2158,200,Avatar,restore JSON identity
+2159,201,Avatar,restore JSON identity
+2160,202,Avatar,restore JSON identity
+2161,203,Avatar,restore JSON identity
+2162,204,Avatar,restore JSON identity
+2163,205,Avatar,restore JSON identity
+2164,206,Avatar,restore JSON identity
+2165,207,Avatar,restore JSON identity
+2166,208,Avatar,restore JSON identity
+2167,209,Avatar,restore JSON identity
+2168,210,Avatar,restore JSON identity
+2169,227,Avatar VIP,restore JSON identity
+2170,228,Avatar VIP,restore JSON identity
+2171,229,Avatar VIP,restore JSON identity
+2172,282,Cải trang,restore JSON identity
+2173,283,Cải trang,restore JSON identity
+2174,284,Cải trang,restore JSON identity
+2175,285,Cải trang,restore JSON identity
+2176,286,Cải trang,restore JSON identity
+2177,287,Cải trang,restore JSON identity
+2178,288,Cải trang,restore JSON identity
+2179,289,Cải trang,restore JSON identity
+2181,291,Cải trang,restore JSON identity
+2183,386,Nón Noel Xám,restore JSON identity
+2184,387,Nón Noel Đỏ,restore JSON identity
+2185,388,Nón Noel Xanh,restore JSON identity
+2186,389,Nón Noel Xám,restore JSON identity
+2187,390,Nón Noel Đỏ,restore JSON identity
+2188,391,Nón Noel Xanh,restore JSON identity
+2189,392,Nón Noel Xám,restore JSON identity
+2190,393,Nón Noel Đỏ,restore JSON identity
+2191,394,Nón Noel Xanh,restore JSON identity
+2192,405,Cải trang,restore JSON identity
+2193,406,Cải trang,restore JSON identity
+2194,407,Cải trang,restore JSON identity
+2195,408,Cải trang,restore JSON identity
+2196,409,Cải trang,restore JSON identity
+2197,410,Cải trang,restore JSON identity
+2198,411,Cải trang,restore JSON identity
+2199,412,Avatar,restore JSON identity
+2200,413,Avatar,restore JSON identity
+2201,414,Avatar,restore JSON identity
+2202,415,Avatar,restore JSON identity
+2203,416,Avatar,restore JSON identity
+2204,417,Avatar,restore JSON identity
+2205,418,Avatar,restore JSON identity
+2206,419,Avatar,restore JSON identity
+2207,420,Avatar,restore JSON identity
+2208,421,Cải trang,restore JSON identity
+2209,422,Cải trang,restore JSON identity
+2210,423,Cải trang,restore JSON identity
+2211,424,Cải trang,restore JSON identity
+2212,425,Cải trang,restore JSON identity
+2213,426,Cải trang,restore JSON identity
+2214,427,Cải trang,restore JSON identity
+2215,428,Cải trang,restore JSON identity
+2217,292,Cải trang,restore JSON identity
+2218,290,Cải trang,restore JSON identity
+2221,448,Cải trang,restore JSON identity
+2222,449,Cải trang,restore JSON identity
+2223,450,Cải trang,restore JSON identity
+2224,451,Cải trang,restore JSON identity
+2225,452,Cải trang,restore JSON identity
+2226,455,Cải trang,restore JSON identity
+2227,458,Cải trang,restore JSON identity
+2228,461,Cải trang,restore JSON identity
+2229,463,Cải trang,restore JSON identity
+2231,524,Cải trang,restore JSON identity
+2232,525,Cải trang,restore JSON identity
+2233,526,Cải trang,restore JSON identity
+2234,527,Cải trang,restore JSON identity
+2235,528,Cải trang,restore JSON identity
+2236,544,Cải trang,restore JSON identity
+2237,545,Cải trang,restore JSON identity
+2238,546,Cải trang,restore JSON identity
+2239,547,Cải trang,restore JSON identity
+2240,548,Cải trang,restore JSON identity
+2241,549,Cải trang,restore JSON identity
+2242,550,Cải trang,restore JSON identity
+2243,551,Cải trang,restore JSON identity
+2244,552,Cải trang,restore JSON identity
+2245,575,Cải trang,restore JSON identity
+2246,576,Cải trang,restore JSON identity
+2247,577,Cải trang,restore JSON identity
+2248,578,Cải trang,restore JSON identity
+2249,580,Cải trang,restore JSON identity
+2250,581,Cải trang,restore JSON identity
+2251,582,Cải trang,restore JSON identity
+2252,583,Cải trang Póc,restore JSON identity
+2253,464,Cải trang,restore JSON identity
+2254,586,Cải trang,restore JSON identity
+2255,587,Cải trang,restore JSON identity
+2256,588,Cải trang,restore JSON identity
+2257,591,Cải trang Siêu Thần,restore JSON identity
+2258,592,Cải trang Yardrat,restore JSON identity
+2259,593,Cải trang Yardrat,restore JSON identity
+2260,594,Cải trang Yardrat,restore JSON identity
+2261,598,Avatar,restore JSON identity
+2262,599,Avatar,restore JSON identity
+2263,600,Avatar,restore JSON identity
+2264,601,Cải trang Hợp Thể,restore JSON identity
+2265,602,Cải trang Hợp Thể,restore JSON identity
+2266,603,Cải trang Hợp Thể,restore JSON identity
+2267,604,Cải trang VIP,restore JSON identity
+2268,605,Cải trang VIP,restore JSON identity
+2269,606,Cải trang VIP,restore JSON identity
+2270,607,Cải trang Chan Xư,restore JSON identity
+2271,608,Cải trang Lão Cận,restore JSON identity
+2272,609,Cải trang Xayda,restore JSON identity
+2273,612,Cải trang Arale,restore JSON identity
+2274,613,Cải trang Gatchan,restore JSON identity
+2275,614,Cải trang Obotchaman,restore JSON identity
+2276,432,Cải trang,restore JSON identity
+2277,429,Cải trang,restore JSON identity
+2278,433,Cải trang,restore JSON identity
+2279,618,Cải trang Luffy,restore JSON identity
+2280,619,Cải trang Zoro,restore JSON identity
+2281,620,Cải trang Sanji,restore JSON identity
+2282,621,Cải trang Brook,restore JSON identity
+2283,622,Cải trang Chopper,restore JSON identity
+2284,623,Cải trang Nami,restore JSON identity
+2285,624,Cải trang Franky,restore JSON identity
+2286,625,Cải trang Usopp,restore JSON identity
+2287,626,Cải trang Robin,restore JSON identity
+2288,628,Cải trang Hải Tặc,restore JSON identity
+2289,629,Cải trang Fide vàng,restore JSON identity
+2290,630,Cải trang Frost 1,restore JSON identity
+2291,631,Cải trang Frost 2,restore JSON identity
+2292,632,Cải trang Frost 3,restore JSON identity
+2293,633,Cải trang Píc,restore JSON identity
+2294,634,Cải trang King kong,restore JSON identity
+2295,635,Cải trang Pi láp,restore JSON identity
+2296,636,Cải trang Mai,restore JSON identity
+2297,637,Cải trang Su,restore JSON identity
+2298,639,Cải trang Hợp Thể,restore JSON identity
+2299,640,Cải trang Hợp Thể,restore JSON identity
+2300,641,Cải trang Hợp Thể,restore JSON identity
+2301,642,Cải trang ma trơi,restore JSON identity
+2302,643,Cải trang dơi nhí,restore JSON identity
+2303,644,Cải trang bộ xương,restore JSON identity
+2304,645,Cải trang bộ xương,restore JSON identity
+2305,646,Cải trang bộ xương,restore JSON identity
+2306,647,Cải trang Saibamen,restore JSON identity
+2307,675,Cải trang,restore JSON identity
+2308,676,Cải trang,restore JSON identity
+2309,677,Cải trang,restore JSON identity
+2310,678,Cải trang,restore JSON identity
+2311,679,Cải trang,restore JSON identity
+2312,680,Cải trang,restore JSON identity
+2313,681,Cải trang,restore JSON identity
+2314,682,Avatar,restore JSON identity
+2315,683,Avatar,restore JSON identity
+2316,684,Avatar,restore JSON identity
+2317,685,Avatar,restore JSON identity
+2318,686,Avatar,restore JSON identity
+2319,687,Avatar,restore JSON identity
+2320,688,Avatar,restore JSON identity
+2321,689,Avatar,restore JSON identity
+2322,690,Avatar,restore JSON identity
+2323,710,Cải trang,restore JSON identity
+2324,711,Cải trang,restore JSON identity
+2325,719,Cải trang,restore JSON identity
+2326,724,Cải trang,restore JSON identity
+2327,729,Cải trang Hatchiyack,restore JSON identity
+2328,730,Cải trang Sói Basil,restore JSON identity
+2329,731,Cải trang Sói Lavender,restore JSON identity
+2330,732,Cải trang Sói Bergamo,restore JSON identity
+2331,738,Cải trang Dr Lychee,restore JSON identity
+2332,739,Cải trang Bill Bí Ngô,restore JSON identity
+2333,742,Cải trang Caufila Dơi,restore JSON identity
+2334,754,Nón Chuột may mắn,restore JSON identity
+2335,755,Nón Chuột may mắn,restore JSON identity
+2336,756,Nón Chuột may mắn,restore JSON identity
+2337,760,Cải trang VIP,restore JSON identity
+2338,761,Avatar đeo khẩu trang,restore JSON identity
+2339,762,Avatar đeo khẩu trang,restore JSON identity
+2340,763,Avatar đeo khẩu trang,restore JSON identity
+2341,765,Cải trang Gohan Bư,restore JSON identity
+2342,806,Cải trang Đôrêmon,restore JSON identity
+2344,824,Cải trang Noel,restore JSON identity
+2345,825,Cải trang Noel,restore JSON identity
+2346,826,Cải trang Noel,restore JSON identity
+2347,827,Cải trang Noel,restore JSON identity
+2348,843,Cải trang Trâu vàng,restore JSON identity
+2349,844,Cải trang Trâu đen,restore JSON identity
+2350,845,Cải trang Trâu trắng,restore JSON identity
+2351,846,Nón Trâu may mắn,restore JSON identity
+2352,847,Nón Trâu may mắn,restore JSON identity
+2353,848,Nón Trâu may mắn,restore JSON identity
+2354,853,Cải trang Trâu Nâu,restore JSON identity
+2355,854,Cải trang Trâu Nâu,restore JSON identity
+2356,855,Cải trang Trâu Nâu,restore JSON identity
+2357,856,Cải trang Trâu Đốm,restore JSON identity
+2358,857,Cải trang Trâu Đốm,restore JSON identity
+2359,858,Cải trang Trâu Đốm,restore JSON identity
+2360,860,Cải trang Mị Nương,restore JSON identity
+2361,862,Cải trang Nobita,restore JSON identity
+2362,863,Cải trang Xekô,restore JSON identity
+2363,864,Cải trang Chaien,restore JSON identity
+2364,866,Avatar,restore JSON identity
+2365,867,Avatar,restore JSON identity
+2366,868,Avatar,restore JSON identity
+2367,872,Avatar Gohan 1,restore JSON identity
+2368,873,Avatar Gohan 2,restore JSON identity
+2369,875,Cải trang Cadic,restore JSON identity
+2370,876,Cải trang Gohan,restore JSON identity
+2371,877,Cải trang Pocolo,restore JSON identity
+2372,878,Cải trang Cooler vàng,restore JSON identity
+2373,879,Cải trang Thống Chế Kilo,restore JSON identity
+2374,883,Cải trang Black Gohan Rose,restore JSON identity
+2375,884,Cải trang Hit,restore JSON identity
+2379,894,Avatar,restore JSON identity
+2380,895,Avatar,restore JSON identity
+2381,896,Avatar,restore JSON identity
+2382,898,Cải trang Zamasu,restore JSON identity
+2383,904,Cải trang Black Goku SSJ White,restore JSON identity
+2384,905,Cải trang Siêu Thần Trái Đất,restore JSON identity
+2385,906,Cải trang Mighty Mask,restore JSON identity
+2386,907,Cải trang Siêu thần Namếc,restore JSON identity
+2387,908,Ma phong ba,restore JSON identity
+2388,909,Thần chết cute,restore JSON identity
+2389,910,Bí ngô nhí nhảnh,restore JSON identity
+2390,911,Cải trang Siêu Thần Xayda,restore JSON identity
+2391,912,Cải trang Gohan áo xanh,restore JSON identity
+2392,913,Cải trang Póc áo đỏ,restore JSON identity
+2393,914,Cải trang Búp bê Arale,restore JSON identity
+2398,922,Cải trang Goku Noel,restore JSON identity
+2399,923,Cải trang Pico Noel,restore JSON identity
+2400,924,Cải trang Ca đíc Noel,restore JSON identity
+2402,937,Cải trang Mabư Noel,restore JSON identity
+2403,938,Cải trang Goku thời trang,restore JSON identity
+2404,939,Cải trang Pôcôlô thời trang,restore JSON identity
+2405,940,Cải trang Ca Đíc thời trang,restore JSON identity
+2406,941,Nón Hổ vàng,restore JSON identity
+2410,945,Cải trang Goku Tarzan,restore JSON identity
+2411,946,Nón Hổ trắng,restore JSON identity
+2412,947,Nón Hổ xanh,restore JSON identity
+2413,948,Cải trang Hổ vàng,restore JSON identity
+2414,951,Cải trang Siêu Goku Tarzan,restore JSON identity
+2415,952,Cải trang Hổ trắng,restore JSON identity
+2416,953,Cải trang Hổ xanh,restore JSON identity
+2417,957,Cải trang Goku võ sĩ,restore JSON identity
+2418,958,Cải trang Pôcôlô võ sĩ,restore JSON identity
+2419,959,Cải trang Cađíc võ sĩ,restore JSON identity
+2421,968,Số 7 Goku,restore JSON identity
+2422,969,Số 11 Gohan,restore JSON identity
+2423,970,Số 6 Cađíc,restore JSON identity
+2424,971,Số 2 Krilin,restore JSON identity
+2425,972,Số 4 Thên Xin Hăng,restore JSON identity
+2426,973,Số 10 Pôcôlô,restore JSON identity
+2427,974,Số 1 Mabư,restore JSON identity
+2428,975,Số 8 Biden,restore JSON identity
+2429,976,Số 9 Quy lão Kamê,restore JSON identity
+2430,977,Số 3 Poc,restore JSON identity
+2431,978,Số 5 Pic,restore JSON identity
+2432,985,Cải trang Chill,restore JSON identity
+2433,986,Cải trang Chill cấp 2,restore JSON identity
+2434,989,Cải trang Gohan Siêu Nhân,restore JSON identity
+2435,990,Cải trang Biđen Siêu Nhân,restore JSON identity
+2436,991,Cải trang Bản Cô Nương Siêu Nhân,restore JSON identity
+2437,1008,Cua đỏ,restore JSON identity
+2438,1010,Cải trang Áo vịt cam,restore JSON identity
+2439,1011,Cải trang Áo trắng hoa,restore JSON identity
+2440,1012,Cải trang Nón rơm mùa hè,restore JSON identity
+2441,1018,Cải trang Broly,restore JSON identity
+2442,1019,Cải trang Broly,restore JSON identity
+2443,1020,Cải trang Broly,restore JSON identity
+2446,1041,Thỏ hồng Bun ma,restore JSON identity
+2447,1042,Thỏ đỏ Chi Chi,restore JSON identity
+2448,1043,Thỏ đen Android 18,restore JSON identity
+2450,1063,Avatar Thiên Sứ,restore JSON identity
+2451,1064,Avatar Thiên Sứ,restore JSON identity
+2452,1065,Avatar Thiên Sứ,restore JSON identity
+2453,1087,Tanjiro,restore JSON identity
+2454,1088,Inosuke Hashibira,restore JSON identity
+2455,1089,Inosuke,restore JSON identity
+2456,1090,Zenitsu,restore JSON identity
+2457,1091,Nezuko,restore JSON identity
+2460,1145,Cải trang Black goku ssj 3 White,restore JSON identity
+2461,1146,Avatar Gohan White,restore JSON identity
+2462,1147,Avatar Gohan White,restore JSON identity
+2463,1148,Avatar Gohan White,restore JSON identity
+2464,1155,Noel Goku,restore JSON identity
+2465,1156,Noel Cađíc,restore JSON identity
+2466,1157,Noel Pôcôlô,restore JSON identity
+2467,1174,Kimono,restore JSON identity
+2468,1175,Kimono,restore JSON identity
+2469,1176,Kimono,restore JSON identity
+2471,1198,Nón mèo,restore JSON identity
+2472,1199,Nón mèo,restore JSON identity
+2473,1200,Nón mèo,restore JSON identity
+2474,1201,Karin Kid Lân,restore JSON identity
+2477,1205,Drabura Frost,restore JSON identity
+2479,1208,Bunma tóc xanh neon,restore JSON identity
+2480,1209,Bunma tóc nâu băng đô,restore JSON identity
+2481,1210,Bunma tóc tím thắt bím,restore JSON identity
+2485,1234,Cải trang Pic Thợ Lặn,restore JSON identity
+2486,1235,Cải trang Poc Bikini,restore JSON identity
+2487,1236,Cải trang King Kong Sành Điệu,restore JSON identity
+2490,1255,Cải trang Mabư Còm,restore JSON identity
+2491,1256,Pet heo bướm,restore JSON identity
+2492,1257,Xe triều đình,restore JSON identity
+2493,1265,Yajirobe Zoro,restore JSON identity
+2494,1266,Avatar Gohan sẹo,restore JSON identity
+2495,1267,Avatar Gohan sẹo,restore JSON identity
+2496,1268,Avatar Gohan sẹo,restore JSON identity
+2497,1269,Avatar Gohan Blue sẹo,restore JSON identity
+2498,1270,Avatar Gohan Blue sẹo,restore JSON identity
+2499,1271,Avatar Gohan Blue sẹo,restore JSON identity
+2500,1274,Cải trang Cumber,restore JSON identity
+2501,1275,Cải trang Cumber SSJ,restore JSON identity
+2502,1276,Cải trang Nguyệt thần,restore JSON identity
+2503,1277,Cải trang Nhật thần,restore JSON identity
+2504,1302,Cải trang,restore JSON identity
+2505,1309,Bunma Ả rập Xê út,restore JSON identity
+2506,1318,Pet Mông Quỷ,restore JSON identity
+2507,1347,Pet Mèo Phù Thủy,restore JSON identity
+2508,1362,Cải trang Thầy giáo Ca Lích,restore JSON identity
+2509,1371,Cải trang đệ tử Tí,restore JSON identity
+2510,1378,Cải trang Thầy giáo Cađíc,restore JSON identity
+2511,1379,Cải trang Thầy giáo Pô cô lô,restore JSON identity
+2512,1380,Cải trang đệ tử Sửu,restore JSON identity
+2513,1381,Cải trang đệ tử Dần,restore JSON identity
+2514,1383,Cải trang Thầy giáo Raddit,restore JSON identity
+2515,1384,Cải trang Thầy giáo Goku,restore JSON identity
+2516,1385,Cải trang Thầy giáo Quy Lão,restore JSON identity
+2517,1389,Avatar Cử nhân,restore JSON identity
+2518,1390,Avatar Cử nhân,restore JSON identity
+2519,1391,Avatar Cử nhân,restore JSON identity
+2520,1396,Cải trang Super Píc,restore JSON identity
+2521,1414,Pet Shiba,restore JSON identity
+2522,1415,Cải trang Dr Myuu,restore JSON identity
+2523,1424,Cải trang Goku Santa,restore JSON identity
+2524,1435,Pet chim cánh cụt,restore JSON identity
+2525,1436,Cải trang Chi Chi tuần lộc,restore JSON identity
+2526,1437,Cải trang Bông Băng Vàng,restore JSON identity
+2527,1442,Cải trang Super Xayda God,restore JSON identity
+2528,1450,Cải trang S,restore JSON identity
+2529,1452,Pet Ông già Noel,restore JSON identity
+2530,1454,Cải trang Super Black Goku Rose,restore JSON identity
+2531,1458,Pet Shiba đeo nơ,restore JSON identity
+2532,1469,Avatar mũ rồng,restore JSON identity
+2533,1470,Avatar mũ rồng,restore JSON identity
+2534,1471,Avatar mũ rồng,restore JSON identity
+2535,1476,Cải trang Bunma rực rỡ,restore JSON identity
+2536,1482,Pet rồng Pikachu thanh long,restore JSON identity
+2537,1483,Cải trang Bunma thanh lịch,restore JSON identity
+2538,1484,Cải trang Thần tài,restore JSON identity
+2539,1485,Cải trang Thần tài,restore JSON identity
+2540,1486,Cải trang Thần tài,restore JSON identity
+2541,1497,Pet rồng con thần tài,restore JSON identity
+2542,1498,Cải trang Goku Dragon,restore JSON identity
+2543,1499,Cải trang Pôcôlô Dragon,restore JSON identity
+2544,1500,Cải trang Cađíc Dragon,restore JSON identity
+2545,1503,CT Lý Tiểu Nương hầu gái xanh,restore JSON identity
+2546,1504,CT Lý Tiểu Nương hầu gái hồng,restore JSON identity
+2547,1512,CT Lý Tiểu Nương Bikini,restore JSON identity
+2549,1551,Pet Kong,restore JSON identity
+2550,1553,CT Goku SSJ4,restore JSON identity
+2551,1557,CT Hắc Mị Nương,restore JSON identity
+2552,1564,Pet Po,restore JSON identity
+2553,885,CT Lích Tên béo,restore JSON identity
+2554,1567,CT Frieren,restore JSON identity
+2555,1568,Pet Shimo,restore JSON identity
+2556,1573,Xe tăng Santa,restore JSON identity
+2557,1587,CT Goku SSJ3,restore JSON identity
+2558,1588,CT Goku,restore JSON identity
+2559,1589,CT Goku SSJ,restore JSON identity
+2560,1590,CT Goku SSJ Blue,restore JSON identity
+2561,1593,CT Goku SSJ God,restore JSON identity
+2562,1595,CT Goku SSJ2,restore JSON identity
+2563,1596,Pet Albart,restore JSON identity
+2564,1597,Pet Albart Cup,restore JSON identity
+2565,1599,CT Fide nhí,restore JSON identity
+2566,1600,CT Xên nhí,restore JSON identity
+2567,1601,CT Mabư nhí,restore JSON identity
+2568,1602,CT Android 21 kid,restore JSON identity
+2569,1604,CT Sư,restore JSON identity
+2570,1611,Pet Minion Otto,restore JSON identity
+2571,1620,Pet Baby Shark,restore JSON identity
+2574,1629,Pet Capybara đeo ba lô,restore JSON identity
+2575,1630,Pet Capybara xì mũi,restore JSON identity
+2576,1631,Pet Zịt vàng bối rối,restore JSON identity
+2577,1632,CT Himmel,restore JSON identity
+2578,1633,Pet Mini Desutoron Gas,restore JSON identity
+2579,1654,Pet Cerberus,restore JSON identity
+2580,1657,CT Gohan đi biển,restore JSON identity
+2581,1658,Đầu trâu,restore JSON identity
+2582,1659,Đầu trâu,restore JSON identity
+2583,1660,Đầu trâu,restore JSON identity
+2584,1661,Mặt ngựa,restore JSON identity
+2585,1662,Mặt ngựa,restore JSON identity
+2586,1663,Mặt ngựa,restore JSON identity
+2587,1667,CT Gohan kính mát,restore JSON identity
+2588,1668,Pet Capybara hồng,restore JSON identity
+2589,1674,CT Pikkon,restore JSON identity
+2590,1682,Pet Hải Ly,restore JSON identity
+2591,1683,Pet Hải Ly Ong Vàng,restore JSON identity
+2592,1684,CT Kirin múa lân,restore JSON identity
+2593,1685,CT Omega,restore JSON identity
+2594,1686,Pet Thỏ Ú,restore JSON identity
+2595,1693,CT Cađíc SSJ4,restore JSON identity
+2596,1697,CT Gogeta,restore JSON identity
+2597,1698,CT Urôn Trư Bát Giới,restore JSON identity
+2598,1700,CT Hằng Nga,restore JSON identity
+2599,1705,Cải Trang Chi Chi Võ Đài,restore JSON identity
+2600,1708,CT Android 21 Thân Thiện,restore JSON identity
+2601,1709,CT Android 21 Evil,restore JSON identity
+2602,1710,CT Android 21 Tiến Sĩ,restore JSON identity
+2603,1712,Pet Rồng xương,restore JSON identity
+2604,1714,Pet Giru,restore JSON identity
+2605,1723,Cải trang Chan Xư,restore JSON identity
+2606,1727,Pet Ma cầu mưa,restore JSON identity
+2607,1729,Pet Rồng Xanh,restore JSON identity
+2608,1731,CT Black Goku Rose,restore JSON identity
+2609,1732,CT Black Goku,restore JSON identity
+2610,1741,CT Cađíc,restore JSON identity
+2611,1742,CT Cađíc SSJ,restore JSON identity
+2612,1743,CT Cađíc SSJ2,restore JSON identity
+2613,1744,CT Cađíc SSJ2 M,restore JSON identity
+2614,1745,CT Cađíc SSJ3,restore JSON identity
+2615,1746,CT Cađíc SSJ Blue,restore JSON identity
+2617,1750,Pet Khủng Long ngok,restore JSON identity
+2618,1762,CT Baby,restore JSON identity
+2619,1763,CT Baby,restore JSON identity
+2620,1764,CT Baby,restore JSON identity
+2621,1774,Pet rắn cute,restore JSON identity
+2622,1775,CT Broly SSJ4,restore JSON identity
+2623,1777,CT Broly SSJ God,restore JSON identity
+2624,1778,CT Lý Tiểu Nương Rực Rỡ,restore JSON identity
+2625,1785,Karin Kid Lân 2025,restore JSON identity
+2626,1786,Pet cá mặp Koi bốn chân,restore JSON identity
+2627,1790,CT Đặng Văn Chiến,restore JSON identity
+2628,1791,Pet Secret,restore JSON identity
+2629,1792,Pet Rabbit,restore JSON identity
+2630,1793,Pet Dino,restore JSON identity
+2631,1794,Pet Panda,restore JSON identity
+2632,1795,CT Chi Chi Hoa Hồng Xanh,restore JSON identity
+2633,1797,CT Bunma Rider,restore JSON identity
+2634,1800,Cải trang Chan Xư S+,restore JSON identity
+2635,1801,Pet Mắt Long Lanh,restore JSON identity
+2636,1802,Pet Mắt Rưng,restore JSON identity
+2637,1803,CT Goku SSJ 4 Red,restore JSON identity
+2638,1805,CT Goku SSJ 4 nhí,restore JSON identity
+2639,1810,Mị Hoàng Kim,restore JSON identity
+2640,1811,Vua Vegeta,restore JSON identity
+2641,1813,Rồng nhí 1 sao,restore JSON identity
+2642,1814,Rồng nhí 2 sao,restore JSON identity
+2643,1815,Rồng nhí 3 sao,restore JSON identity
+2644,1816,Rồng nhí 4 sao,restore JSON identity
+2645,1817,Rồng nhí 5 sao,restore JSON identity
+2646,1818,Rồng nhí 6 sao,restore JSON identity
+2647,1819,Rồng nhí 7 sao,restore JSON identity
+2648,1826,Cải trang Sơn Tinh,restore JSON identity
+2649,1827,Cải trang Thủy Tinh,restore JSON identity
+2650,1829,Cải trang Pôcôlô,restore JSON identity
+2651,1830,Pet Thỏ Vui Vẻ,restore JSON identity
+2652,1832,Cải trang Gohan Beast,restore JSON identity
+2653,1839,Cải trang Fide chai,restore JSON identity
+2654,1845,Pet cá Dory,restore JSON identity
+2655,1846,Pet cá Nemo,restore JSON identity
+2656,1849,Cải trang Test,restore JSON identity
+2657,1853,Cải trang Cađíc đi biển,restore JSON identity
+2658,1854,Cải trang Bun ma đi biển,restore JSON identity
+2659,1865,Cải trang Gogeta SSJ Blue,restore JSON identity
+2660,1866,Cải trang Vegito SSJ Blue,restore JSON identity
+2661,1867,Cải trang Super Pôcôlô,restore JSON identity
+2662,1869,Cải trang Đích Ku SSJ Blue,restore JSON identity
+2663,1870,Pet Pikachu,restore JSON identity
+2664,1871,Pet Charmander,restore JSON identity
+2665,1872,Pet Squirtle,restore JSON identity
+2666,1873,Pet Bullbasaur,restore JSON identity
+2667,1874,Pet MewTwo,restore JSON identity
+2668,1879,Cải trang Kochiro,restore JSON identity
+2669,1880,Cải trang Musashi,restore JSON identity
+2670,1881,Pet Meowth,restore JSON identity
+2671,1886,Cải trang Póc Thỏ Đen,restore JSON identity
+2672,1889,Cải trang Kirin chú cuội,restore JSON identity
+2673,1905,Cải trang Sida,restore JSON identity
+2674,1906,Cải trang Bill,restore JSON identity
+2675,1907,Cải trang Champa,restore JSON identity
+2676,1908,Cải trang Heles,restore JSON identity
+2677,1911,Cải trang Rumsshi,restore JSON identity
+2678,1912,Cải trang Mosco,restore JSON identity
+2679,1913,Cải trang Black Fide,restore JSON identity
+2680,1914,Pet Gấu Dâu,restore JSON identity
+2681,1919,Cải trang Chi Chi Áo Cưới Mới,restore JSON identity
+2682,1921,Cải trang Pan VIP,restore JSON identity
+2683,1926,Cải trang Ác Ma Pico,restore JSON identity
+2684,1929,Pet Ma tốc độ,restore JSON identity
+2685,1931,Cải trang Janemba,restore JSON identity
+2686,1933,Cải trang Gohan học đường,restore JSON identity
+2687,1934,Cải trang Videl học đường,restore JSON identity
+2688,1935,Pet cậu vàng,restore JSON identity
+2689,1937,Cải trang Giáo sư Bunma,restore JSON identity
+2690,1945,Pet ngựa KPI,restore JSON identity
+2691,1946,Cải trang Thiên sư phụ,restore JSON identity
+2692,1949,Cải trang Kirin tuần lộc,restore JSON identity
+2693,1952,Cải trang Póc Noel,restore JSON identity
+2694,1953,Pet Bư Noel,restore JSON identity
+2695,1955,Cải trang Goku GT Kid,restore JSON identity
+2696,1956,Pet tuần lộc ngố,restore JSON identity
+2697,1957,Cải trang Goku GT,restore JSON identity
+2698,1962,Pet ngựa chiến,restore JSON identity
+2699,1964,Pet Ngựa Thần Tài,restore JSON identity
+2700,1968,Cải trang Goku Tết,restore JSON identity
+2701,1972,Cải trang Chi Chi Tết,restore JSON identity
+2702,1973,Pet Ngựa Đỏ,restore JSON identity
+2703,1974,Pet Ngựa Be,restore JSON identity
+2704,1975,Pet Ngựa Trắng,restore JSON identity
+2705,1980,Pet Kirby,restore JSON identity
+2706,1982,Cải trang Arale,restore JSON identity
+2707,1991,Thủy Thủ Mặt Trăng,restore JSON identity
+2708,819,Cải trang Xuka,restore JSON identity
+2709,1996,Cải trang Goku giỗ tổ,restore JSON identity
+2710,1997,Cải trang Chi Chi giỗ tổ,restore JSON identity
+2711,1999,Cải trang Gohan chiến binh,restore JSON identity
+2712,2005,Cải trang Videl chiến binh,restore JSON identity
+2713,2014,Pet hươu,restore JSON identity
+2714,2015,Pet hổ,restore JSON identity
+2715,2016,Pet đại bàng,restore JSON identity
+2716,2019,Pet Cửu Vĩ Hồ,restore JSON identity
+2717,2020,Cải trang Goku cận vô cực,restore JSON identity
+2718,2025,Pet Mèo thần tài,restore JSON identity
+2719,2026,Cải trang Tuyền Qua Minh Nhân,restore JSON identity
+2720,2027,Cải trang Vũ Trí Ba Tá Trợ,restore JSON identity
+2721,2033,Cải trang chú hề Picolo,restore JSON identity
+2722,2036,Pet Xên bọ hung hoàn thiện,restore JSON identity
+2723,2037,Pet Xên bọ hung con,restore JSON identity
+2724,2038,Pet Xên bọ hung MAX,restore JSON identity
+2725,2039,Cải trang Akatsuki,restore JSON identity
+2726,2043,Cải trang Pan Trung Thu,restore JSON identity
+2727,2048,Cải trang N,restore JSON identity
+2728,2049,Cải trang N,restore JSON identity
+2729,2050,Cải trang N,restore JSON identity
+2730,2051,Cải trang N,restore JSON identity
+2731,2052,Cải trang N,restore JSON identity
+2732,2053,Cải trang Thượng Huyền Tam,restore JSON identity
+2734,2062,Cải trang Champa,restore JSON identity
+2735,2063,Cải trang Belmod,restore JSON identity
+2736,2072,Pet Ngựa Troy,restore JSON identity
+2737,2075,Cải Trang Nappa Aura,restore JSON identity
+2738,2077,Pet Cừu không mập,restore JSON identity
+2739,2082,Cải trang Berus,restore JSON identity
+2740,2085,Cải Trang Bunma bụi,restore JSON identity
+2741,2086,Cải Trang Póc đường phố,restore JSON identity
+2742,2091,Cải Trang Lý Tiểu Nương đường phố,restore JSON identity
+2743,2093,Cải Trang Goku Ninja,restore JSON identity
+2744,2094,Pet ma dơi,restore JSON identity
+2745,2099,Cải Trang công chúa quỷ,restore JSON identity
+2746,2104,Cải trang tiểu thư Malfoy,restore JSON identity
+2747,2108,Cải trang Gohan SSJ,restore JSON identity
+2217,430,Cải trang,copy separate JSON definition
+2218,431,Cải trang,copy separate JSON definition
+2253,584,Cải trang,copy separate JSON definition
+2276,615,Cải trang,copy separate JSON definition
+2277,616,Cải trang,copy separate JSON definition
+2278,617,Cải trang,copy separate JSON definition
+1203,1202,Pet mèo trắng đuôi vàng,copy separate JSON definition
+1047,1550,Pet Godzilla,copy separate JSON definition
+2553,1566,CT Lích Tên béo,copy separate JSON definition
+2571,1621,Pet Baby Shark,copy separate JSON definition
+2571,1622,Pet Baby Shark,copy separate JSON definition
+2152,1748,Pet Tuần Lộc Cute,copy separate JSON definition
+2708,1992,Cải trang Xuka,copy separate JSON definition
+1207,2059,Pet Minion,copy separate JSON definition

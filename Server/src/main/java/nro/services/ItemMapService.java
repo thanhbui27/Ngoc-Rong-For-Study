@@ -54,10 +54,12 @@ public class ItemMapService {
     }
 
     public boolean isBlackBall(int tempId) {
+        tempId = nro.models.item.ItemIdAliases.behaviorId(tempId);
         return tempId >= 372 && tempId <= 378;
     }
 
     public boolean isNamecBall(int tempId) {
+        tempId = nro.models.item.ItemIdAliases.behaviorId(tempId);
         return tempId >= 353 && tempId <= 360;
     }
 }

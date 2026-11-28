@@ -72,7 +72,7 @@ public class RewardBlackBall {
                     break;
                 case 7:
 
-                    Item thoivang = ItemService.gI().createNewItem((short) 457, 2);
+                    Item thoivang = ItemService.gI().createLegacyItem((short) 457, 2);
                     InventoryService.gI().addItemBag(player, thoivang, 2);
                     InventoryService.gI().sendItemBags(player);
 

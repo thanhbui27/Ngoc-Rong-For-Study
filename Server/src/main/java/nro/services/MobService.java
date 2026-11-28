@@ -113,7 +113,7 @@ public class MobService {
         if (!player.isPet) {
             if (player.charms.tdThuHut > System.currentTimeMillis()) {
                 for (ItemMap item : items) {
-                    if (item.itemTemplate.id != 590) {
+                    if (item.itemTemplate.behaviorId() != 590) {
                         ItemMapService.gI().pickItem(player, item.itemMapId);
                     }
                 }
@@ -121,7 +121,7 @@ public class MobService {
         } else {
             if (((Pet) player).master.charms.tdThuHut > System.currentTimeMillis()) {
                 for (ItemMap item : items) {
-                    if (item.itemTemplate.id != 590) {
+                    if (item.itemTemplate.behaviorId() != 590) {
                         ItemMapService.gI().pickItem(((Pet) player).master, item.itemMapId);
                     }
                 }
