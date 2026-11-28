@@ -113,6 +113,6 @@ stores the reference JSON SHA-256 (CRLF normalized to LF) and migration checksum
 no-op; a different reference afterward is refused. Preserve the backup and old
 JAR, deploy the matching new runtime, and verify before allowing players back.
 
-For the requested push-only handoff, commits use `[skip ci]` so this repository's
-push-to-main deployment workflow does not run. No live DB migration or deploy
-is part of that handoff.
+Push normally to `main` so the repository's deployment workflow runs. A request
+to only push changes does not disable CI. The V40 offline/backup checks still
+apply when that workflow reaches the database migration step.
