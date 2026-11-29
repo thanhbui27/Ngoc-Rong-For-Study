@@ -8,6 +8,17 @@ package nro.consts;
  */
 public class ConstNpc {
 
+        public static final String HUONG_DAN_SAO_PHA_LE =
+                        "Muốn dùng sao thứ 8: đục đủ 8 ô, cường hóa ô 8, rồi khảm viên thứ 8. Mỗi bước có tác dụng riêng."
+                        + "\nBước 1 - Pha lê hóa trang bị: tạo thêm ô trống để khảm. Đục lỗ chưa cộng chỉ số. Đục được ô 8 nhưng ô này còn khóa; 7 ô đầu vẫn khảm bình thường."
+                        + "\nBước 2 - Cường hóa lỗ sao pha lê: chọn trang bị đã đục đủ 8 ô, 1 Hematite và 1 dùi đục. Không cần khảm đủ 7 viên trước khi cường hóa."
+                        + "\nCường hóa ô 8 tốn 50 ngọc, tỉ lệ 50%. Thành công mở quyền khảm vào ô 8, chưa tăng chỉ số. Thất bại mất nguyên liệu và phí, giữ nguyên trang bị."
+                        + "\nBước 3 - Ép sao trang bị: khảm đủ 7 viên đầu, rồi chọn SPL lấp lánh hoặc Ngọc Rồng để khảm vào ô 8 đã cường hóa. Phí khảm ô 8 là 200 ngọc xanh; lúc này chỉ số viên mới cộng vào đồ."
+                        + "\nVí dụ: 7 viên Ngọc Rồng 3 sao cho món đồ +21% sức đánh. Sau khi đục và cường hóa ô 8, chỉ số vẫn là 21%. Khảm thêm viên Ngọc Rồng 3 sao thứ 8 mới thành +24% sức đánh."
+                        + "\nMuốn có SPL lấp lánh: nâng SPL thường lên cấp 2 bằng Hematite (giữ nguyên chỉ số), rồi đánh bóng 2 viên cấp 2 cùng màu và chung một ô túi với 1 đá mài. Thành công nhận 1 viên lấp lánh có chỉ số cao hơn. SPL cấp 2 mới chưa đánh bóng không khảm trực tiếp được."
+                        + "\nHematite, dùi đục và đá mài chỉ là nguyên liệu, không tự tăng chỉ số. Mua tại Santa, tab Nguyên liệu Sao pha lê; hoặc tạo 1 Hematite từ 5 SPL cấp 2 và 1 triệu vàng, thành công 100%."
+                        + "\nHãy xem nguyên liệu, chỉ số nhận được, phí và tỉ lệ trước khi xác nhận. Nâng SPL hoặc đánh bóng thất bại mất đủ nguyên liệu và phí; đá bảo vệ chỉ tăng tỉ lệ nâng SPL, không giữ lại nguyên liệu.";
+
         public static final String CALICK_KE_CHUYEN = "20 năm trước bọn Android sát thủ đã đánh bại nhóm bảo vệ trái đất của Sôngoku và Cađíc, Pôcôlô ...\n"
                         + "Riêng Sôngoku vì bệnh tim nên đã chết trước đó nên không thể tham gia trận đánh...\n"
                         + "Từ đó đến nay bọn chúng tàn phá Trái Đất không hề thương tiếc\n"

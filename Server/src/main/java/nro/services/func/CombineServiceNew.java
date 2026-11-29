@@ -263,7 +263,9 @@ public class CombineServiceNew {
 
                         } else {
                             this.baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                                    "Cần 1 trang bị có lỗ sao pha lê và 1 loại đá pha lê để ép vào", "Đóng");
+                                    "Kiểm tra ô trống và loại viên khảm.\n7 ô đầu khảm như bình thường.\n"
+                                    + "Ô 8: đục đủ 8 ô → cường hóa ô 8 → khảm SPL lấp lánh hoặc Ngọc Rồng.\n"
+                                    + "SPL cấp 2 mới cần đánh bóng trước; SPL lấp lánh chỉ dùng ở ô 8.", "Đóng");
                         }
                     } else {
                         this.baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
@@ -1510,6 +1512,8 @@ public class CombineServiceNew {
                     .append(' ').append(recipe.materials[i].template.name).append('\n');
         text.append("Phí: ").append(Util.numberToMoney(recipe.gold)).append(" vàng, ")
                 .append(recipe.gems).append(" ngọc (xanh hoặc hồng)");
+        if (recipe.gear != null) text.append("\nThành công mở quyền khảm ô 8, chưa cộng chỉ số.\n"
+                + "Sau đó vào Ép sao trang bị, khảm viên thứ 8 bằng SPL lấp lánh hoặc Ngọc Rồng.");
         if (recipe.chance < 100) text.append("\n|7|Thất bại mất đủ nguyên liệu và phí")
                 .append(recipe.gear == null ? "" : ", giữ nguyên trang bị");
         baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, text.toString(), "Thực hiện", "Từ chối");
@@ -3414,10 +3418,13 @@ public class CombineServiceNew {
     private String getTextInfoTabCombine(int type) {
         switch (type) {
             case EP_SAO_TRANG_BI:
-                return "Chọn trang bị\n(Áo, quần, găng, giày hoặc rađa) có ô đặt sao pha lê\nChọn loại sao pha lê\n"
-                        + "Sau đó chọn 'Nâng cấp'";
+                return "Chọn trang bị có ô trống và viên khảm\nKhảm viên mới cộng chỉ số vào đồ\n"
+                        + "7 ô đầu khảm như bình thường\nÔ 8 phải đục và cường hóa trước\n"
+                        + "Khảm đủ 7 viên rồi dùng SPL lấp lánh\nhoặc Ngọc Rồng cho ô 8 (200 ngọc xanh)\nSau đó chọn 'Nâng cấp'";
             case PHA_LE_HOA_TRANG_BI:
-                return "Chọn trang bị\n(Áo, quần, găng, giày hoặc rađa)\nSau đó chọn 'Nâng cấp'";
+                return "Bước 1: Chọn trang bị để đục thêm ô\nSau đó chọn 'Nâng cấp'\n"
+                        + "Đục lỗ chỉ tạo ô trống, chưa cộng chỉ số\nĐục đủ 8 ô rồi vào Cường hóa lỗ sao\n"
+                        + "Ô 8 chưa cường hóa thì chưa khảm được\n7 ô đầu khảm như bình thường";
             case PHA_LE_HOA_TRANG_BI_X10:
                 return "Chọn trang bị\n(Áo, quần, găng, giày hoặc rađa)\nSau đó chọn 'Nâng cấp'\n Khi nâng cấp thành công hoặc đủ 5 lần thì sẽ dừng lại";
             case NHAP_NGOC_RONG:
@@ -3472,20 +3479,22 @@ public class CombineServiceNew {
                 return "Vào hành trang\nChọn trang bị gốc\n(Áo,quần,găng,giày hoặc rada)\ntừ cấp[+4] trở lên\nChọn tiếp trang bị mới\nchưa nâng cấp cần nhập thể\nsau đó chọn 'Nâng cấp'";
             // START _ NEW PHA LÊ HÓA //
             case NANG_CAP_SAO_PHA_LE:
-                return "Chọn 1 Hematite và 1 sao pha lê cấp 1\nCó thể thêm 1 Đá bảo vệ: tăng tỉ lệ từ 30% lên 50%\nSau đó chọn 'Nâng cấp'";
+                return "Chọn 1 Hematite và 1 sao pha lê cấp 1\nNâng lên cấp 2 giữ nguyên chỉ số\n"
+                        + "Cấp 2 dùng để đánh bóng, chưa khảm\nCó thể thêm 1 Đá bảo vệ:\n"
+                        + "tăng tỉ lệ từ 30% lên 50%\nSau đó chọn 'Nâng cấp'";
             case DANH_BONG_SAO_PHA_LE:
-                return "Vào hành trang\nChọn loại sao pha lê cấp 2 có từ 2 viên trở\nlên\nChọn 1 loại đá mài\nSau đó chọn 'Đánh bóng'";
+                return "Chọn 2 SPL cấp 2 cùng màu, chung ô túi\nChọn thêm 1 đá mài rồi 'Đánh bóng'\n"
+                        + "Thành công nhận 1 SPL lấp lánh\nChỉ số cao hơn, dùng khảm ô thứ 8\n"
+                        + "Ô 8 phải đục và cường hóa trước\nKhảm vào đồ mới cộng chỉ số";
             case CUONG_HOA_LO_SAO_PHA_LE:
-                return "Vào hành trang\n"
-                        + "Chọn trang bị đã đục ô sao thứ 8 chưa\n"
-                        + "cường hóa\n"
-                        + "Chọn đá Hematite\n"
-                        + "Chọn dùi đục\n"
-                        + "Sau đó chọn 'Cường hóa'";
+                return "Bước 2: Chọn trang bị đã đục đủ 8 ô\nChọn 1 Hematite và 1 dùi đục\n"
+                        + "Không cần khảm đủ 7 viên trước\nCường hóa chỉ mở quyền khảm ô 8\n"
+                        + "Chưa tự tăng chỉ số trang bị\nSau đó vào Ép sao trang bị để khảm";
             case TAO_DA_HEMATILE:
                 return "Vào hành trang\n"
                         + "Chọn đủ 5 sao pha lê cấp 2 (có thể khác màu)\n"
-                        + "Chọn 'Tạo đá Hematite'";
+                        + "Chọn 'Tạo đá Hematite'\nHematite dùng nâng SPL và cường hóa ô 8\n"
+                        + "Chỉ là nguyên liệu, không tự tăng chỉ số\nMua thêm nguyên liệu tại Santa";
             // END _ NEW PHA LÊ HÓA //
             default:
                 return "";

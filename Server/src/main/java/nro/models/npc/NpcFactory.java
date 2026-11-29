@@ -1996,10 +1996,11 @@ public class NpcFactory {
                                         switch (select) {
                                             case 0:
                                                 createOtherMenu(player, ConstNpc.CHUC_NANG_SAO_PHA_LE,
-                                                        "Ta có thể giúp gì cho ngươi?", "Ép sao\ntrang bị",
+                                                        "Ô sao thứ 8: đục đủ 8 ô → cường hóa ô 8 → khảm viên thứ 8.\n"
+                                                        + "Đục và cường hóa chưa cộng chỉ số; khảm viên mới cộng.\nChọn Hướng dẫn để xem từng bước.", "Ép sao\ntrang bị",
                                                         "Pha lê\nhóa\ntrang bị", "Nâng cấp\nSao pha lê",
                                                         "Đánh bóng\nSao pha lê", "Cường hóa\nlỗ sao\npha lê",
-                                                        "Tạo đá\nHematite");
+                                                        "Tạo đá\nHematite", "Hướng dẫn\nSao pha lê");
                                                 return;
                                             case 1:
                                                 createOtherMenu(player, ConstNpc.MENU_CHUYEN_HOA_SKH,
@@ -2038,6 +2039,10 @@ public class NpcFactory {
                                             case 5:
                                                 CombineServiceNew.gI().openTabCombine(player,
                                                         CombineServiceNew.TAO_DA_HEMATILE);
+                                                break;
+                                            case 6:
+                                                NpcService.gI().createTutorial(player, this.avartar,
+                                                        ConstNpc.HUONG_DAN_SAO_PHA_LE);
                                                 break;
                                         }
                                     } else if (player.iDMark.getIndexMenu() == ConstNpc.MENU_CHUYEN_HOA_SKH) {
