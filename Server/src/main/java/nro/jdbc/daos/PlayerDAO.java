@@ -34,7 +34,6 @@ import nro.services.InventoryService;
  */
 public class PlayerDAO {
 
-    public static boolean updateTimeLogout;
 
     public static void createNewPlayer(Connection con, int userId, String name, byte gender, int hair) {
         PreparedStatement ps = null;
@@ -353,11 +352,37 @@ public class PlayerDAO {
 
     }
 
-    public static void updatePlayer(Player player, Connection connection) {
-        synchronized (player) { updatePlayerLocked(player, connection); }
+    public static boolean updatePlayer(Player player, Connection connection) {
+        return updatePlayer(player, connection, false);
     }
 
-    private static void updatePlayerLocked(Player player, Connection connection) {
+    public static boolean updatePlayer(Player player, Connection connection, boolean logout) {
+        synchronized (player) {
+            if (!player.loaded || player.isDisposed() || player.isSaving()) return false;
+            boolean ownTransaction = false;
+            java.sql.Savepoint checkpoint = null;
+            try {
+                ownTransaction = connection.getAutoCommit();
+                if (ownTransaction) connection.setAutoCommit(false);
+                else checkpoint = connection.setSavepoint();
+                updatePlayerLocked(player, connection);
+                if (logout) AccountDAO.updateAccountLogout(connection, player.getSession());
+                if (ownTransaction) connection.commit();
+                return true;
+            } catch (Exception error) {
+                try {
+                    if (ownTransaction) connection.rollback();
+                    else if (checkpoint != null) connection.rollback(checkpoint);
+                } catch (SQLException rollbackError) { error.addSuppressed(rollbackError); }
+                Log.error(PlayerDAO.class, error, "Lỗi save player " + player.name);
+                return false;
+            } finally {
+                if (ownTransaction) try { connection.setAutoCommit(true); } catch (SQLException error) { Log.error(PlayerDAO.class, error); }
+            }
+        }
+    }
+
+    private static void updatePlayerLocked(Player player, Connection connection) throws SQLException {
         if (player.isDisposed() || player.isSaving()) {
             return;
         }
@@ -380,7 +405,7 @@ public class PlayerDAO {
                     String inventory = dataInventory.toJSONString();
 
                     int mapId = -1;
-                    mapId = player.mapIdBeforeLogout;
+                    mapId = !player.beforeDispose && player.zone != null ? player.zone.map.mapId : player.mapIdBeforeLogout;
                     int x = player.location.x;
                     int y = player.location.y;
                     int hp = player.nPoint.hp;
@@ -686,21 +711,7 @@ public class PlayerDAO {
                     dataSideTask.add(player.playerTask.sideTask.maxCount);
                     String sideTask = dataSideTask.toJSONString();
 
-                    JSONArray dataAchive = new JSONArray();
-                    for (Achivement a : player.playerTask.achivements) {
-                        JSONObject jobj = new JSONObject();
-                        jobj.put("id", a.getId());
-                        jobj.put("count", a.getCount());
-                        jobj.put("finish", a.isFinish() ? 1 : 0);
-                        jobj.put("receive", a.isReceive() ? 1 : 0);
-                        if (!a.getDefeatedPlayers().isEmpty()) {
-                            JSONArray defeatedPlayers = new JSONArray();
-                            defeatedPlayers.addAll(a.getDefeatedPlayers());
-                            jobj.put("defeated_players", defeatedPlayers);
-                        }
-                        dataAchive.add(jobj);
-                    }
-                    String achive = dataAchive.toJSONString();
+                    String achive = serializeAchievements(player);
 
                     // data trứng bư
                     JSONObject dataMaBu = new JSONObject();
@@ -940,7 +951,7 @@ public class PlayerDAO {
                                 + "enemies = ?, data_intrinsic = ?, data_item_time = ?, data_task = ?, data_mabu_egg = ?,"
                                 + "pet_info = ?, pet_point = ?, pet_body = ?, pet_skill = ?, power = ?, pet_power = ?, "
                                 + "data_black_ball = ?, data_side_task = ?, data_charm = ?, skills = ?, skills_shortcut = ?,"
-                                + "thoi_vang = ?, 1sao = ?, 2sao = ?, 3sao = ?, collection_book = ?, event_point = ?, firstTimeLogin = ?,"
+                                + "thoi_vang = ?, `1sao` = ?, `2sao` = ?, `3sao` = ?, collection_book = ?, event_point = ?, firstTimeLogin = ?,"
                                 + "challenge = ?, sk_tet = ?, buy_limit = ?, moc_nap = ?, achivements = ?, reward_limit = ?, dhtime = ?, dhtime2 = ?, dhtime3 = ?, dhtime4 = ?, dhtime5 = ? ,killWhis = ?, MaBaoVe = ?, levelKillWhis = ?,timeKillWhis = ?,checkNhanQua = ?  WHERE id = ?");
 
                         ps.setShort(1, player.head);
@@ -995,12 +1006,9 @@ public class PlayerDAO {
                         ps.setLong(50, player.timeKillWhis);
                         ps.setString(51, checkNhanQua);
                         ps.setInt(52, (int) player.id);
-                        ps.executeUpdate();
-                        if (updateTimeLogout) {
-                            AccountDAO.updateAccoutLogout(player.getSession());
-                        }
+                        if (ps.executeUpdate() != 1) throw new SQLException("Missing player " + player.id);
                     } catch (SQLException e) {
-                        e.printStackTrace();
+                        throw e;
                     } finally {
                         try {
                             if (ps != null) {
@@ -1011,7 +1019,7 @@ public class PlayerDAO {
                         }
                     }
                 } catch (Exception e) {
-                    Log.error(PlayerDAO.class, e, "Lỗi save player " + player.name);
+                    throw new SQLException("Cannot serialize or save player " + player.id, e);
                 } finally {
 
                 }
@@ -1095,24 +1103,6 @@ public class PlayerDAO {
             }
         }
         return exist;
-    }
-
-    public static void subRuby(Player player, int userId, int ruby) {
-        PreparedStatement ps = null;
-        try (Connection con = DBService.gI().getConnectionForSaveData();) {
-            ps = con.prepareStatement("update account set ruby = ruby - ? where id = ?");
-            ps.setInt(1, ruby);
-            ps.setInt(2, userId);
-            ps.executeUpdate();
-        } catch (Exception e) {
-            Log.error(PlayerDAO.class, e, "Lỗi update ruby " + player.name);
-        } finally {
-            try {
-                ps.close();
-            } catch (SQLException ex) {
-                java.util.logging.Logger.getLogger(PlayerDAO.class.getName()).log(Level.SEVERE, null, ex);
-            }
-        }
     }
 
     public static void subGoldBar(Player player, int num) {
@@ -1242,8 +1232,70 @@ public class PlayerDAO {
         }
     }
 
+    static String serializeAchievements(Player player) {
+        JSONArray dataAchive = new JSONArray();
+        for (Achivement a : player.playerTask.achivements) {
+            JSONObject jobj = new JSONObject();
+            jobj.put("id", a.getId());
+            jobj.put("count", a.getCount());
+            jobj.put("finish", a.isFinish() ? 1 : 0);
+            jobj.put("receive", a.isReceive() ? 1 : 0);
+            if (!a.getDefeatedPlayers().isEmpty()) {
+                JSONArray defeatedPlayers = new JSONArray();
+                defeatedPlayers.addAll(a.getDefeatedPlayers());
+                jobj.put("defeated_players", defeatedPlayers);
+            }
+            dataAchive.add(jobj);
+        }
+        return dataAchive.toJSONString();
+    }
+
+    public static int transferLoginRuby(Connection con, Player player, nro.server.io.Session session) throws SQLException {
+        if (con.getAutoCommit()) throw new SQLException("Login credit requires a transaction");
+        java.sql.Savepoint checkpoint = con.setSavepoint();
+        int before = player.inventory.ruby;
+        nro.models.task.Achivement achievement = player.playerTask.achivements.stream()
+                .filter(a -> a.getId() == nro.consts.ConstAchive.LAN_DAU_NAP_NGOC).findFirst().orElse(null);
+        int count = achievement == null ? 0 : achievement.count;
+        boolean finished = achievement != null && achievement.isFinish();
+        try {
+            int credit;
+            try (PreparedStatement query = con.prepareStatement("SELECT ruby FROM account WHERE id = ? FOR UPDATE")) {
+                query.setInt(1, session.userId);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) throw new SQLException("Missing login credit account");
+                    credit = row.getInt(1);
+                }
+            }
+            if (credit < 0 || before < 0 || (long)before + credit > Integer.MAX_VALUE) throw new SQLException("Invalid login ruby balance");
+            if (credit == 0) { session.ruby = 0; return 0; }
+            player.inventory.ruby += credit;
+            player.playerTask.addAchievementProgress(nro.consts.ConstAchive.LAN_DAU_NAP_NGOC, credit);
+            saveInventory(con, player);
+            try (PreparedStatement update = con.prepareStatement("UPDATE player SET achivements = ? WHERE id = ?")) {
+                update.setString(1, serializeAchievements(player)); update.setLong(2, player.id);
+                if (update.executeUpdate() != 1) throw new SQLException("Missing login credit player");
+            }
+            try (PreparedStatement update = con.prepareStatement("UPDATE account SET ruby = ruby - ? WHERE id = ? AND ruby >= ?")) {
+                update.setInt(1, credit); update.setInt(2, session.userId); update.setInt(3, credit);
+                if (update.executeUpdate() != 1) throw new SQLException("Login credit changed");
+            }
+            session.ruby = 0;
+            return credit;
+        } catch (Exception error) {
+            player.inventory.ruby = before;
+            if (achievement != null) { achievement.count = count; achievement.setFinish(finished); }
+            try { con.rollback(checkpoint); } catch (SQLException rollbackError) { error.addSuppressed(rollbackError); }
+            throw new SQLException("Cannot transfer login credit", error);
+        }
+    }
+
     public static void saveBag(Connection con, Player player) throws SQLException {
-        if (player.loaded) {
+        if (player.loaded) saveInventory(con, player);
+    }
+
+    private static void saveInventory(Connection con, Player player) throws SQLException {
+        if (player.inventory != null) {
             PreparedStatement ps = null;
             try {
                 JSONArray dataBag = new JSONArray();

@@ -28,7 +28,7 @@ import static nro.server.Manager.KEY_SERVER;
 
 public class Session {
 
-    private static final Map<String, AntiLogin> ANTILOGIN = new HashMap<>();
+    private static final Map<String, AntiLogin> ANTILOGIN = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static final int TIME_WAIT_READ_MESSAGE = 180000;
 
@@ -36,13 +36,15 @@ public class Session {
 
     private static int baseId = 0;
     public int id;
-    public Player player;
+    public volatile Player player;
+    public volatile boolean closing, logoutComplete, transportReleased;
+    public long nextSaveRetry;
 
     public boolean isLock = false;
 
     public volatile int timeWait = 50;
 
-    public boolean connected;
+    public volatile boolean connected;
 
     static final byte[] KEYS = {0};
     byte curR, curW;
@@ -155,8 +157,8 @@ public class Session {
             this.receiveThread = new Thread((this.collector = new MessageCollector(this, socket)), "Receive " + ip);
 //            this.doControllerThread = new Thread((this.doController = new MessageDoController(this)), "Do controller " + ip);
 //            this.doControllerThread.start();
-            this.receiveThread.start();
             Client.gI().put(this);
+            this.receiveThread.start();
         } catch (Exception e) {
             Log.error(Session.class, e);
             throw new IllegalStateException("Cannot initialize game session", e);
@@ -176,33 +178,13 @@ public class Session {
     }
 
     public void disconnect() {
-        if (connected) {
-            connected = false;
-            curR = 0;
-            curW = 0;
-            this.player = null;
-            try {
-                if (this.sender != null) {
-                    this.sender.close();
-                }
-                if (this.collector != null) {
-                    this.collector.close();
-                }
-                if (socket != null) {
-                    socket.close();
-                }
-                this.socket = null;
-                this.sender = null;
-                this.collector = null;
-                this.sendThread = null;
-                this.receiveThread = null;
-                this.uu = null;
-                this.pp = null;
-                this.itemsReward = null;
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
+        connected = false;
+        curR = curW = 0;
+        // Close even if the session never completed its handshake. Keep pending-save state intact.
+        try { if (socket != null) socket.close(); } catch (Exception error) { Log.error(Session.class, error); }
+        try { if (sender != null) sender.close(); } catch (Exception error) { Log.error(Session.class, error); }
+        try { if (collector != null) collector.close(); } catch (Exception error) { Log.error(Session.class, error); }
+        socket = null; sender = null; collector = null; sendThread = null; receiveThread = null;
     }
 
     public void setClientType(Session session, Message msg, int typeClient, byte zoomLevel, int version) {
@@ -264,7 +246,8 @@ public class Session {
         return ServerManager.tryAcquireIpSlot(ipAddress);
     }
 
-    public void login(String username, String password) {
+    public synchronized void login(String username, String password) {
+        if (closing || !connected) return;
         if (Maintenance.isRuning || !ServerManager.gI().getLogin().isConnected()) {
             Service.getInstance().sendThongBaoOK(this, "Máy chủ đang tiến hành bảo trì, vui lòng thử lại sau!");
             return;
@@ -272,12 +255,7 @@ public class Session {
         if (!isSetClientType || logging || loginSuccess) {
             return;
         }
-        logging = true;
-        AntiLogin al = ANTILOGIN.get(this.ipAddress);
-        if (al == null) {
-            al = new AntiLogin();
-            ANTILOGIN.put(this.ipAddress, al);
-        }
+        AntiLogin al = ANTILOGIN.computeIfAbsent(this.ipAddress, ignored -> new AntiLogin());
         if (!al.canLogin()) {
             Service.getInstance().sendThongBaoOK(this, al.getNotifyCannotLogin());
             return;
@@ -295,8 +273,10 @@ public class Session {
                 long st = System.currentTimeMillis();
                 this.uu = username;
                 this.pp = password;
+                logging = true;
                 ServerManager.gI().getLogin().getService().login(Manager.SERVER, this.id, username, password);
             } catch (Exception e) {
+                logging = false;
                 e.printStackTrace();
                 if (player != null) {
                     player.dispose();
@@ -305,9 +285,11 @@ public class Session {
         }
     }
 
-    public void finishUpdate() {
-        if (loginSuccess && !joinedGame) {
-            player = GodGK.loadPlayer(this);
+    protected Player loadCharacter() { return GodGK.loadPlayer(this); }
+
+    public synchronized void finishUpdate() {
+        if (connected && !closing && loginSuccess && !joinedGame && !dataLoadFailed) {
+            if (player == null) player = loadCharacter();
             if (!dataLoadFailed) {
                 if (player != null) {
                     enter();
@@ -320,8 +302,8 @@ public class Session {
         }
     }
 
-    public void enter() {
-        if (!joinedGame) {
+    public synchronized void enter() {
+        if (connected && !closing && !joinedGame && player != null) {
             joinedGame = true;
             player.nPoint.initPowerLimit();
             if (player.pet != null) {
@@ -340,6 +322,7 @@ public class Session {
 
             player.setSession(this);
             Client.gI().put(player);
+            if (player.clan != null) player.clan.addMemberOnline(player);
             controller.sendInfo(this);
             Service.getInstance().player(player);
             Service.getInstance().Send_Caitrang(player);

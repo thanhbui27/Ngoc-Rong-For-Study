@@ -110,6 +110,7 @@ public class MessageSender implements Runnable {
     }
 
     public void sendSessionKey() {
+        if (session == null || session.closing) return;
         Message msg = new Message(-27);
         try {
             msg.writer().writeByte(KEYS.length);
@@ -122,8 +123,11 @@ public class MessageSender implements Runnable {
             msg.writer().writeBoolean(false);
             doSendMessage(msg);
             msg.cleanup();
-            session.connected = true;
-            session.sendThread.start();
+            synchronized (session) {
+                if (session.closing) return;
+                session.connected = true;
+                session.sendThread.start();
+            }
         } catch (Exception e) {
         }
     }

@@ -46,6 +46,7 @@ public class Controller {
     public void onMessage(Session _session, Message _msg) {
         long st = System.currentTimeMillis();
         try {
+            if (_session.closing || _session.player != null && _session.player.beforeDispose) return;
             Player player = _session.player;
             byte cmd = _msg.command;
             if (Manager.debug) {
@@ -761,6 +762,8 @@ public class Controller {
     }
 
     public void createChar(Session session, Message msg) {
+        synchronized (session) {
+        if (!session.connected || session.closing || !session.loginSuccess || session.userId <= 0 || session.joinedGame) return;
         if (!Maintenance.isRuning) {
             PreparedStatement ps = null;
             ResultSet rs = null;
@@ -812,6 +815,7 @@ public class Controller {
             if (created) {
                 session.finishUpdate();
             }
+        }
         }
     }
 

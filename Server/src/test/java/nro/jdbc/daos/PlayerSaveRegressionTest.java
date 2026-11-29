@@ -1,0 +1,140 @@
+package nro.jdbc.daos;
+
+import java.lang.reflect.*;
+import java.sql.*;
+import java.util.*;
+import nro.models.intrinsic.Intrinsic;
+import nro.models.item.*;
+import nro.models.npc.specialnpc.MagicTree;
+import nro.models.player.*;
+import nro.models.task.*;
+import nro.server.Manager;
+import nro.server.io.Session;
+import org.junit.*;
+import static org.junit.Assert.*;
+
+/** Full character serialization against an isolated database; never connects to the game database. */
+public class PlayerSaveRegressionTest extends nro.support.ItemTestCase {
+    private Connection database;
+    private Player player;
+    private List<ItemOptionTemplate> options;
+    @Before public void setup() throws Exception {
+        options=new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
+        Manager.ITEM_OPTION_TEMPLATES.clear();for(int id=0;id<300;id++)Manager.ITEM_OPTION_TEMPLATES.add(new ItemOptionTemplate(id,"#",0));
+        database=DriverManager.getConnection("jdbc:h2:mem:save_"+UUID.randomUUID()+";MODE=MySQL");
+        player=new Player();player.id=1;player.name="fixture";player.loaded=true;player.firstTimeLogin=new java.util.Date();player.setRewardLimit(new byte[1]);
+        player.magicTree=new MagicTree(player,(byte)1,(byte)0,0,false,0);player.playerIntrinsic.intrinsic=new Intrinsic();
+        player.setCollectionBook(new nro.card.CollectionBook(player));player.getCollectionBook().setCards(new ArrayList<>());
+        player.playerTask.taskMain=new TaskMain();player.playerTask.taskMain.subTasks.add(new SubTaskMain());
+        player.nPoint.hp=100;player.nPoint.power=10000;player.inventory.gold=12345;player.inventory.gem=123;player.inventory.ruby=456;
+        player.mapIdBeforeLogout=21;
+        Session session=allocate(Session.class);session.userId=7;player.setSession(session);
+        // Match the public player schema while leaving optional gameplay data empty.
+        String columns="head,have_tennis_space_ship,clan_id_sv"+Manager.SERVER+",data_inventory,data_location,data_point,data_magic_tree,"
+                +"items_body,items_bag,items_box,items_box_lucky_round,friends,enemies,data_intrinsic,data_item_time,data_task,data_mabu_egg,"
+                +"pet_info,pet_point,pet_body,pet_skill,power,pet_power,data_black_ball,data_side_task,data_charm,skills,skills_shortcut,"
+                +"thoi_vang,1sao,2sao,3sao,collection_book,event_point,firstTimeLogin,challenge,sk_tet,buy_limit,moc_nap,achivements,reward_limit,"
+                +"dhtime,dhtime2,dhtime3,dhtime4,dhtime5,killWhis,MaBaoVe,levelKillWhis,timeKillWhis,checkNhanQua";
+        try(var s=database.createStatement()) {
+            StringBuilder create=new StringBuilder("CREATE TABLE player(id INT PRIMARY KEY");
+            for(String column:columns.split(","))create.append(",`").append(column).append("` VARCHAR");
+            s.execute(create.append(')').toString());s.execute("INSERT INTO player(id,data_inventory) VALUES(1,'original')");
+            s.execute("CREATE TABLE account(id INT PRIMARY KEY,last_time_logout TIMESTAMP,ruby INT DEFAULT 0)");
+            s.execute("INSERT INTO account(id,last_time_logout) VALUES(7,'2000-01-01 00:00:00')");
+        }
+    }
+    @After public void cleanup() throws Exception {database.close();Manager.ITEM_OPTION_TEMPLATES.clear();Manager.ITEM_OPTION_TEMPLATES.addAll(options);}
+    @SuppressWarnings("unchecked") private static <T>T allocate(Class<T> type) throws Exception {
+        var field=sun.misc.Unsafe.class.getDeclaredField("theUnsafe");field.setAccessible(true);
+        return (T)((sun.misc.Unsafe)field.get(null)).allocateInstance(type);
+    }
+    private String value(String sql) throws Exception {try(var s=database.createStatement();var r=s.executeQuery(sql)){assertTrue(r.next());return r.getString(1);}}
+    @Test public void serializationFailureMustNotBeReportedAsSuccess() throws Exception {
+        player.magicTree=null;
+        assertFalse(PlayerDAO.updatePlayer(player,database));assertFalse(player.isSaving());
+        assertEquals("original",value("SELECT data_inventory FROM player"));
+    }
+    @Test public void sqlFailureMustNotBeReportedAsSuccess() throws Exception {
+        try(var s=database.createStatement()){s.execute("ALTER TABLE player DROP COLUMN data_task");}
+        assertFalse(PlayerDAO.updatePlayer(player,database));assertFalse(player.isSaving());
+    }
+    @Test public void missingPlayerRowMustNotCountAsASave() throws Exception {
+        try(var s=database.createStatement()){s.execute("DELETE FROM player");}
+        assertFalse(PlayerDAO.updatePlayer(player,database));
+    }
+    @Test public void successfulSavePersistsMoneyAndCanBeReadBack() throws Exception {
+        assertTrue(PlayerDAO.updatePlayer(player,database));
+        assertEquals("[12345,123,456,0]",value("SELECT data_inventory FROM player"));assertFalse(player.isSaving());
+        assertTrue(value("SELECT last_time_logout FROM account").startsWith("2000-01-01"));
+    }
+    @Test public void unloadedOrDisposedCharactersMustNotBeReportedAsSaved() throws Exception {
+        player.loaded=false;assertFalse(PlayerDAO.updatePlayer(player,database));player.loaded=true;player.dispose();assertFalse(PlayerDAO.updatePlayer(player,database));
+    }
+    @Test public void logoutAndCharacterSaveCommitTogether() throws Exception {
+        assertTrue(PlayerDAO.updatePlayer(player,database,true));assertEquals("[12345,123,456,0]",value("SELECT data_inventory FROM player"));
+        assertFalse(value("SELECT last_time_logout FROM account").startsWith("2000-01-01"));assertTrue(database.getAutoCommit());
+    }
+    @Test public void failedLogoutWriteRollsBackTheCharacterSaveAsWell() throws Exception {
+        try(var s=database.createStatement()){s.execute("DELETE FROM account");}
+        assertFalse(PlayerDAO.updatePlayer(player,database,true));assertEquals("original",value("SELECT data_inventory FROM player"));assertTrue(database.getAutoCommit());
+    }
+    @Test public void autosaveNeverUnlocksAnOnlineAccount() throws Exception {
+        assertTrue(PlayerDAO.updatePlayer(player,database,false));assertTrue(value("SELECT last_time_logout FROM account").startsWith("2000-01-01"));
+    }
+    @Test public void externalTransactionIsNotCommittedByCharacterSave() throws Exception {
+        database.setAutoCommit(false);assertTrue(PlayerDAO.updatePlayer(player,database,true));database.rollback();
+        assertEquals("original",value("SELECT data_inventory FROM player"));assertTrue(value("SELECT last_time_logout FROM account").startsWith("2000-01-01"));assertFalse(database.getAutoCommit());
+    }
+    @Test public void externalTransactionFailureRollsBackOnlyToTheSaveCheckpoint() throws Exception {
+        database.setAutoCommit(false);try(var s=database.createStatement()){s.execute("DELETE FROM account");}
+        assertFalse(PlayerDAO.updatePlayer(player,database,true));database.commit();assertEquals("original",value("SELECT data_inventory FROM player"));
+        try(var s=database.createStatement();var r=s.executeQuery("SELECT COUNT(*) FROM account")){r.next();assertEquals(0,r.getInt(1));}
+    }
+    private void pendingRuby(int amount) throws Exception {try(var s=database.createStatement()){s.execute("UPDATE account SET ruby="+amount);}database.setAutoCommit(false);}
+    @Test public void loginRubyIsDebitedAndCreditedInTheSameTransaction() throws Exception {
+        pendingRuby(100);player.loaded=false;Session session=player.getSession();session.ruby=999;
+        assertEquals(100,PlayerDAO.transferLoginRuby(database,player,session));database.commit();
+        assertEquals(556,player.inventory.ruby);assertEquals("0",value("SELECT ruby FROM account"));
+        assertEquals("[12345,123,556,0]",value("SELECT data_inventory FROM player"));assertEquals(0,session.ruby);
+        assertEquals(0,PlayerDAO.transferLoginRuby(database,player,session));assertEquals(556,player.inventory.ruby);
+    }
+    @Test public void rollbackAfterLoginCreditLeavesTheAccountCreditAvailable() throws Exception {
+        pendingRuby(100);PlayerDAO.transferLoginRuby(database,player,player.getSession());database.rollback();
+        assertEquals("100",value("SELECT ruby FROM account"));assertEquals("original",value("SELECT data_inventory FROM player"));
+    }
+    @Test public void loginCreditPlayerWriteFailureKeepsCurrencyAndAchievementUnchanged() throws Exception {
+        pendingRuby(100);var achievement=new Achivement();achievement.setId(nro.consts.ConstAchive.LAN_DAU_NAP_NGOC);achievement.setMaxCount(150);achievement.count=100;player.playerTask.achivements.add(achievement);
+        try(var s=database.createStatement()){s.execute("ALTER TABLE player DROP COLUMN achivements");}
+        assertThrows(SQLException.class,()->PlayerDAO.transferLoginRuby(database,player,player.getSession()));database.commit();
+        assertEquals(456,player.inventory.ruby);assertEquals(100,achievement.count);assertFalse(achievement.isFinish());
+        assertEquals("100",value("SELECT ruby FROM account"));assertEquals("original",value("SELECT data_inventory FROM player"));
+    }
+    @Test public void loginCreditOverflowDoesNotConsumeThePendingCredit() throws Exception {
+        pendingRuby(100);player.inventory.ruby=Integer.MAX_VALUE;
+        assertThrows(SQLException.class,()->PlayerDAO.transferLoginRuby(database,player,player.getSession()));database.commit();
+        assertEquals(Integer.MAX_VALUE,player.inventory.ruby);assertEquals("100",value("SELECT ruby FROM account"));
+    }
+    @Test public void saveServicePropagatesSqlFailureInsteadOfReportingSuccess() throws Exception {
+        String url=database.getMetaData().getURL();var service=new nro.services.PlayerService(){@Override protected Connection openSaveConnection() throws SQLException{return DriverManager.getConnection(url);}};
+        try(var s=database.createStatement()){s.execute("ALTER TABLE player DROP COLUMN data_task");}
+        assertFalse(service.savePlayer(player));assertEquals("original",value("SELECT data_inventory FROM player"));
+    }
+    @Test public void fullSaveKeepsBagBoxBindingAndItemExpiryTogether() throws Exception {
+        Item gear=new Item();gear.template=new ItemTemplate();gear.template.id=100;gear.quantity=1;gear.createTime=123456789;
+        gear.itemOptions.add(new ItemOption(30,1));gear.itemOptions.add(new ItemOption(93,7));
+        player.inventory.itemsBag.add(gear);player.inventory.itemsBox.add(nro.services.ItemService.gI().copyItem(gear));
+        assertTrue(PlayerDAO.updatePlayer(player,database));
+        for(String column:List.of("items_bag","items_box")) {
+            var saved=new org.json.JSONArray(value("SELECT "+column+" FROM player")).getJSONObject(0);
+            assertEquals(100,saved.getInt("temp_id"));assertEquals(1,saved.getInt("quantity"));assertEquals(123456789,saved.getLong("create_time"));
+            assertEquals(30,saved.getJSONArray("option").getJSONArray(0).getInt(0));assertEquals(7,saved.getJSONArray("option").getJSONArray(1).getInt(1));
+        }
+    }
+    @Test public void onlineSaveUsesTheCurrentMapAndLogoutKeepsItsLastRecordedMap() throws Exception {
+        var map=new nro.models.map.Map(0,"fixture",(byte)0,(byte)0,(byte)0,(byte)0,(byte)0,new int[60][80],new int[]{0},1,false,256,new ArrayList<>(),new ArrayList<>());
+        player.zone=map.zones.get(0);player.mapIdBeforeLogout=21;
+        assertTrue(PlayerDAO.updatePlayer(player,database));assertEquals(0,new org.json.JSONArray(value("SELECT data_location FROM player")).getInt(2));
+        player.beforeDispose=true;player.zone=null;assertTrue(PlayerDAO.updatePlayer(player,database,true));
+        assertEquals(21,new org.json.JSONArray(value("SELECT data_location FROM player")).getInt(2));
+    }
+}

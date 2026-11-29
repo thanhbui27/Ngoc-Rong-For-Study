@@ -59,9 +59,9 @@ public class LoginController {
     public void updateTimeLogout(Message ms) {
         try {
             int userID = ms.reader().readInt();
-            Player player = Client.gI().getPlayerByUser(userID);
-            if (player != null) {
-                Client.gI().kickSession(player.getSession());
+            Session accountSession = Client.gI().getSessionByUser(userID);
+            if (accountSession != null) {
+                Client.gI().kickSession(accountSession);
             } else {
                 updateTimeLogout(userID);
             }
@@ -71,16 +71,10 @@ public class LoginController {
     }
 
     public void updateTimeLogout(int id) throws SQLException {
-        PreparedStatement ps = null;
-        try (Connection con = DBService.gI().getConnectionForGame();) {
-            ps = con.prepareStatement("update account set last_time_logout = ? where id = ?");
-            ps.setTimestamp(1, new Timestamp(System.currentTimeMillis()));
-            ps.setInt(2, id);
-            ps.executeUpdate();
-        } catch (Exception e) {
-            Log.error(LoginController.class, e);
-        } finally {
-            ps.close();
+        try (Connection con = DBService.gI().getConnectionForGame();
+                PreparedStatement ps = con.prepareStatement("UPDATE account SET last_time_logout = ? WHERE id = ?")) {
+            ps.setTimestamp(1, new Timestamp(System.currentTimeMillis())); ps.setInt(2, id);
+            if (ps.executeUpdate() != 1) throw new SQLException("Missing logout account " + id);
         }
     }
 
@@ -100,9 +94,9 @@ public class LoginController {
     public void disconnect(Message ms) {
         try {
             int userID = ms.reader().readInt();
-            Player player = Client.gI().getPlayerByUser(userID);
-            if (player != null) {
-                Client.gI().kickSession(player.getSession());
+            Session accountSession = Client.gI().getSessionByUser(userID);
+            if (accountSession != null) {
+                Client.gI().kickSession(accountSession);
             }
         } catch (IOException ex) {
             ex.printStackTrace();
@@ -114,6 +108,8 @@ public class LoginController {
             int clientID = ms.reader().readInt();
             Session session = Client.gI().getSession(clientID);
             if (session != null) {
+                synchronized (session) {
+                if (session.closing || session.loginSuccess) return;
                 try {
                     byte status = ms.reader().readByte();
                     if (status == 0) {// thất bại
@@ -148,7 +144,7 @@ public class LoginController {
                         // }
                         session.actived = actived;
                         session.goldBar = goldBar;
-                        session.lastTimeLogout = lastTimeLogin;
+                        session.lastTimeLogout = lastTimeLogout;
                         session.dataReward = rewards;
                         session.ruby = ruby;
                         session.diemTichNap = diemTichNap;
@@ -171,6 +167,7 @@ public class LoginController {
                 } finally {
 
                     session.setLogging(false);
+                }
                 }
             }
         } catch (IOException ex) {

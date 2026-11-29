@@ -98,6 +98,5 @@ public class MessageCollector implements Runnable {
             this.dis.close();
         }
         this.dis = null;
-        this.session = null;
     }
 }

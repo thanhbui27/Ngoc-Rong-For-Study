@@ -261,15 +261,30 @@ public class PlayerService {
         return true;
     }
 
+    protected Connection openSaveConnection() throws SQLException {
+        return DBService.gI().getConnectionForLogout();
+    }
+
     public boolean savePlayer(Player player) {
-        try (Connection con = DBService.gI().getConnectionForLogout()) {
-            PlayerDAO.updateTimeLogout = true;
-            PlayerDAO.updatePlayer(player, con);
-            return true;
+        return savePlayer(player, false);
+    }
+
+    public boolean savePlayer(Player player, boolean logout) {
+        try (Connection con = openSaveConnection()) {
+            return PlayerDAO.updatePlayer(player, con, logout);
         } catch (SQLException ex) {
-            ex.printStackTrace();
+            Log.error(PlayerService.class, ex);
+            return false;
         }
-        return false;
+    }
+
+    public boolean saveAccountLogout(nro.server.io.Session session) {
+        try (Connection con = openSaveConnection()) {
+            AccountDAO.updateAccountLogout(con, session);
+            return true;
+        } catch (SQLException error) {
+            Log.error(PlayerService.class, error); return false;
+        }
     }
 
     public void setPos(Player player, int x, int y, int effID) {

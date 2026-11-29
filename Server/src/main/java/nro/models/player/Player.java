@@ -101,7 +101,7 @@ public class Player {
     public Date firstTimeLogin;
     private Session session;
     public byte countSaveFail;
-    public boolean beforeDispose;
+    public volatile boolean beforeDispose;
 
     public boolean titleitem;
     public int partDanhHieu;

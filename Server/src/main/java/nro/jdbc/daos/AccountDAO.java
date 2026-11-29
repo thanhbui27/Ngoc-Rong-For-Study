@@ -60,6 +60,15 @@ public class AccountDAO {
         }
     }
 
+    public static void updateAccountLogout(Connection connection, Session session) throws SQLException {
+        if (session == null || session.userId <= 0) throw new SQLException("Missing logout account");
+        try (PreparedStatement update = connection.prepareStatement("UPDATE account SET last_time_logout = ? WHERE id = ?")) {
+            update.setTimestamp(1, new Timestamp(System.currentTimeMillis()));
+            update.setInt(2, session.userId);
+            if (update.executeUpdate() != 1) throw new SQLException("Missing logout account " + session.userId);
+        }
+    }
+
     public static void banAccount(Session session) {
         try (Connection con = DBService.gI().getConnectionForGetPlayer();
                 PreparedStatement ps = con.prepareStatement("update account set ban = 1 where id = ? and username = ?")) {

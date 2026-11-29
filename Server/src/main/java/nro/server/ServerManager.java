@@ -312,9 +312,12 @@ public class ServerManager {
             Log.error(ServerManager.class, e);
         }
         try {
-            Client.gI().close();
+            while (!Client.gI().close()) {
+                Log.error("Final character saves failed; keeping the server alive and retrying before restart");
+                Thread.sleep(5000);
+            }
         } catch (Exception e) {
-            Log.error(ServerManager.class, e);
+            Log.error(ServerManager.class, e); return;
         }
         try {
             ClanService.gI().close();
@@ -343,8 +346,7 @@ public class ServerManager {
             List<Player> list = Client.gI().getPlayers();
             for (Player player : list) {
                 try {
-                    PlayerDAO.updateTimeLogout = updateTimeLogout;
-                    PlayerDAO.updatePlayer(player, conn);
+                    PlayerDAO.updatePlayer(player, conn, updateTimeLogout);
                 } catch (Exception e) {
                     e.printStackTrace();
                 }

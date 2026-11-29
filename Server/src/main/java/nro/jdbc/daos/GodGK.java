@@ -130,6 +130,7 @@ public class GodGK {
 
     public static Player loadPlayer(Session session) {
         try (Connection connection = DBService.gI().getConnectionForLogin()) {
+            connection.setAutoCommit(false);
             PreparedStatement ps = connection.prepareStatement("select * from player where account_id = ? limit 1");
             ps.setInt(1, session.userId);
             ResultSet rs = ps.executeQuery();
@@ -157,7 +158,6 @@ public class GodGK {
                         if (clan != null) {
                             for (ClanMember cm : clan.getMembers()) {
                                 if (cm.id == player.id) {
-                                    clan.addMemberOnline(player);
                                     player.clan = clan;
                                     player.clanMember = cm;
                                     break;
@@ -848,14 +848,9 @@ public class GodGK {
                         // pet.nPoint.calPoint();
                         player.pet = pet;
                     }
-                    if (session.ruby > 0) {
-                        player.inventory.ruby += session.ruby;
-                        player.playerTask.addAchievementProgress(ConstAchive.LAN_DAU_NAP_NGOC, session.ruby);
-                        PlayerDAO.subRuby(player, session.userId, session.ruby);
-                    }
+                    PlayerDAO.transferLoginRuby(connection, player, session);
                     player.nPoint.hp = plHp;
                     player.nPoint.mp = plMp;
-                    session.player = player;
                     PreparedStatement ps2 = connection
                             .prepareStatement("update account set last_time_login = ?, ip_address = ? where id = ?");
                     ps2.setTimestamp(1, new Timestamp(System.currentTimeMillis()));
@@ -877,8 +872,14 @@ public class GodGK {
                     ps4.setInt(2, session.userId);
                     ps4.executeUpdate();
                     ps4.close();
+                    connection.commit();
+                    player.setSession(session);
+                    session.player = player;
                     return player;
                 }
+            } catch (Exception error) {
+                connection.rollback();
+                throw error;
             } finally {
                 rs.close();
                 ps.close();
