@@ -113,6 +113,19 @@ public class Clan {
         if (buff == null || System.currentTimeMillis() >= buffExpiresAt) return Buff.NONE;
         return buff;
     }
+
+    public synchronized void refreshDungeonDailyLimits(long now) {
+        var timezone = java.time.ZoneId.systemDefault();
+        var today = java.time.Instant.ofEpochMilli(now).atZone(timezone).toLocalDate();
+        if (haveGoneDoanhTrai && doanhTrai == null && timeOpenDoanhTrai > 0
+                && !java.time.Instant.ofEpochMilli(timeOpenDoanhTrai).atZone(timezone).toLocalDate().equals(today)) {
+            haveGoneDoanhTrai = false;
+        }
+        if (snakeRoad != null && snakeRoad.isClosed()
+                && !java.time.Instant.ofEpochMilli(snakeRoad.getCreatedAt()).atZone(timezone).toLocalDate().equals(today)) {
+            snakeRoad = null;
+        }
+    }
     @Getter
     private Zone clanArea;
 

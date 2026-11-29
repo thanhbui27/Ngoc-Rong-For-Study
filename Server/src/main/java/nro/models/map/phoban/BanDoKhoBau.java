@@ -53,7 +53,7 @@ public class BanDoKhoBau {
     public final List<BossBanDoKhoBau> bosses;
 
     public Clan clan;
-    public boolean isOpened;
+    public volatile boolean isOpened;
     private long lastTimeOpen;
 
     public boolean doneBDKBSom = false;
@@ -74,7 +74,7 @@ public class BanDoKhoBau {
         this.bosses = new ArrayList<>();
     }
 
-    public void update() {
+    public synchronized void update() {
         if (this.isOpened) {
             if (Util.canDoWithTime(lastTimeOpen, TIME_BAN_DO_KHO_BAU)) {
                 finish();
@@ -110,23 +110,30 @@ public class BanDoKhoBau {
      * }
      * }
      */
-    public void openBanDoKhoBau(Player plOpen, Clan clan, byte level) {
+    public synchronized void openBanDoKhoBau(Player plOpen, Clan clan, byte level) {
+        if (isOpened || clan.banDoKhoBau != null) return;
         this.level = level;
         this.lastTimeOpen = System.currentTimeMillis();
-        this.isOpened = true;
         this.clan = clan;
         this.clan.timeOpenBanDoKhoBau = this.lastTimeOpen;
         this.clan.playerOpenBanDoKhoBau = plOpen;
         this.clan.banDoKhoBau = this;
         trungUyIsDie = false;
+        doneBDKBSom = false;
+        lasTimeDoneDoanhTraiSom = 0;
+        removeText = false;
+        sendTextThongBaoSapKetThuc = false;
+        timeSendThongBaoBanDo = 0;
         TIME_DELAY_DONE_BDKB_SOM = 60;
         resetBanDo();
+        this.isOpened = true;
         ChangeMapService.gI().goToDBKB(plOpen);
         sendTextBanDoKhoBau();
     }
 
     private void resetBanDo() {
         for (Zone zone : zones) {
+            zone.clearItems();
             for (TrapMap trap : zone.trapMaps) {
                 trap.dame = this.level * 10000;
             }
@@ -161,7 +168,8 @@ public class BanDoKhoBau {
     }
 
     // kết thúc bản đồ kho báu
-    private void finish() {
+    private synchronized void finish() {
+        if (!isOpened) return;
         List<Player> plOutDT = new ArrayList();
         for (Zone zone : zones) {
             List<Player> players = zone.getPlayers();
@@ -175,7 +183,10 @@ public class BanDoKhoBau {
             ChangeMapService.gI().changeMap(pl, 5, -1, 1120, -1);
             ItemTimeService.gI().removeTextBanDo(pl);
         }
-        this.clan.banDoKhoBau = null;
+        for (BossBanDoKhoBau boss : new ArrayList<>(bosses)) boss.leaveMap();
+        bosses.clear();
+        for (Zone zone : zones) zone.clearItems();
+        if (clan != null) clan.banDoKhoBau = null;
         this.clan = null;
         this.isOpened = false;
 

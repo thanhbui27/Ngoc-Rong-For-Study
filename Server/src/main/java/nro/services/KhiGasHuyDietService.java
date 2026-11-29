@@ -20,7 +20,7 @@ public class KhiGasHuyDietService {
 
     }
 
-    public static KhiGasHuyDietService gI() {
+    public static synchronized KhiGasHuyDietService gI() {
         if (i == null) {
             i = new KhiGasHuyDietService();
         }
@@ -28,6 +28,7 @@ public class KhiGasHuyDietService {
     }
 
     public Zone getMapKhiGasHuyDiet(Player player, int mapId) {
+        if (player.zone == null || player.nPoint.power < KhiGas.POWER_CAN_GO_TO_KHI_GAS) return null;
         if (MapService.gI().isMapKhiGas(player.zone.map.mapId) && !player.isAdmin()) {
             boolean canJoin = true;
             for (Mob mob : player.zone.mobs) {
@@ -49,7 +50,7 @@ public class KhiGasHuyDietService {
             }
         }
         Zone zone = null;
-        if (player.clan != null && player.clan.khiGas != null) {
+        if (player.clan != null && player.clan.khiGas != null && player.clan.khiGas.isOpened) {
             for (Zone z : player.clan.khiGas.zones) {
                 if (z.map.mapId == mapId) {
                     zone = z;
@@ -60,10 +61,15 @@ public class KhiGasHuyDietService {
         return zone;
     }
 
-    public void openKhiGas(Player player, byte level) {
+    public synchronized void openKhiGas(Player player, byte level) {
+        if (player.isDie() || player.nPoint.power < KhiGas.POWER_CAN_GO_TO_KHI_GAS) return;
         if (level >= 1 && level <= 110) {
             if (player.clan != null && player.clan.khiGas == null) {
                 Item item = InventoryService.gI().findItemBagByTemp(player, 611);
+                if (item == null || item.quantity <= 0) {
+                    Service.getInstance().sendThongBao(player, "Cần bản đồ kho báu để mở phó bản");
+                    return;
+                }
                 KhiGas khiGas = null;
                 for (KhiGas kghd : KhiGas.KHI_GAS) {
                     if (!kghd.isOpened) {

@@ -55,7 +55,7 @@ public abstract class CBoss extends Boss {
         super.leaveMap();
         snakeRoad.removeBoss(this);
         CBoss boss = snakeRoad.getBoss(0);
-        if (boss != null) {
+        if (boss != null && !snakeRoad.isClosed()) {
             boss.changeToAttack();
         }
     }

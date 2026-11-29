@@ -203,6 +203,7 @@ public class ChangeMapService {
             Service.getInstance().sendThongBao(pl, MabuWar.gI().getClosedMessage());
             return;
         }
+        if (zoneJoin == null) return;
         TransactionService.gI().cancelTrade(pl);
         if (pl.isHoldNamecBall) {
             int plX = pl.location.x;
@@ -507,11 +508,6 @@ public class ChangeMapService {
         effectChangeMap(player, 50, EFFECT_GO_TO_BDKB);
         player.type = 3;
         player.maxTime = 50;
-        try {
-            Thread.sleep(9000);
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
     }
 
     public void goToKhiGas(Player player) { // send hiệu ứng vô BDKB
@@ -519,11 +515,6 @@ public class ChangeMapService {
         effectChangeMap(player, 50, EFFECT_GO_TO_BDKB);
         player.type = 3;
         player.maxTime = 52;
-        try {
-            Thread.sleep(9000);
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
     }
 
     public void nextmap(Player player) {
@@ -569,12 +560,29 @@ public class ChangeMapService {
 
     // kiểm tra map có thể vào với nhiệm vụ hiện tại
     public Zone checkMapCanJoin(Player player, Zone zoneJoin) {
-        if (zoneJoin.map.mapId == -1 || zoneJoin.map.mapId == -1) {
+        if (zoneJoin == null || zoneJoin.map == null || zoneJoin.map.mapId == -1) {
             return null;
         }
         if (player.isPet || player.isBoss || player.getSession() != null && player.isAdmin()) {
             return zoneJoin;
         }
+
+        if (zoneJoin instanceof ZDungeon dungeonZone) {
+            return player.clan != null && player.clan.snakeRoad == dungeonZone.getDungeon()
+                    && !dungeonZone.getDungeon().isClosed()
+                    && (zoneJoin.map.mapId == ConstMap.CON_DUONG_RAN_DOC_143
+                        || player.zone instanceof ZDungeon current && current.getDungeon() == dungeonZone.getDungeon())
+                    ? zoneJoin : null;
+        }
+        int target = zoneJoin.map.mapId;
+        if (target == 51 && !nro.models.map.DaiHoiVoThuat.DaiHoiVoThuatService.gI().canEnterArena(player, zoneJoin)) return null;
+        if (MapService.gI().isMapMabuWar(target) && !MabuWar.gI().canEnter(player, zoneJoin)) return null;
+        if (MapService.gI().isMapDoanhTrai(target)
+                && DoanhTraiService.gI().getMapDoanhTrai(player, target) != zoneJoin) return null;
+        if (MapService.gI().isMapBanDoKhoBau(target)
+                && BanDoKhoBauService.gI().getMapBanDoKhoBau(player, target) != zoneJoin) return null;
+        if (MapService.gI().isMapKhiGas(target)
+                && KhiGasHuyDietService.gI().getMapKhiGasHuyDiet(player, target) != zoneJoin) return null;
 
         if (zoneJoin != null) {
             switch (zoneJoin.map.mapId) {

@@ -541,6 +541,16 @@ public class Zone {
         }
     }
 
+    public void clearItems() {
+        synchronized (items) {
+            for (ItemMap item : new ArrayList<>(items)) {
+                item.isPickedUp = true;
+                ItemMapService.gI().sendItemMapDisappear(item);
+            }
+            items.clear();
+        }
+    }
+
     public Player getRandomPlayerInMap() {
         synchronized (notBosses) {
             if (this.notBosses.isEmpty()) {

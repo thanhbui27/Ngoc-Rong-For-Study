@@ -57,6 +57,7 @@ public class DungeonManager implements Runnable {
                 try {
                     dungeon.update();
                 } catch (Exception e) {
+                    nro.utils.Log.error(DungeonManager.class, e);
                 }
                 if (dungeon.isClosed()) {
                     r.add(dungeon);

@@ -36,10 +36,12 @@ public abstract class Dungeon {
     protected long createdAt;
     protected int countDown;
     protected String title;
-    protected boolean closed;
+    protected volatile boolean closed;
     protected boolean finish;
+    private long expiresAt;
 
     public Dungeon(int level) {
+        if (level < 1 || level > 110) throw new IllegalArgumentException("Dungeon level must be 1-110");
         createdAt = System.currentTimeMillis();
         setLevel(level);
         init();
@@ -71,12 +73,18 @@ public abstract class Dungeon {
     }
 
     public void update() {
-        if (countDown > 0) {
-            countDown--;
-            if (countDown == 0) {
-                close();
-            }
-        }
+        update(System.currentTimeMillis());
+    }
+
+    public void update(long now) {
+        if (closed || expiresAt == 0) return;
+        countDown = (int) Math.max(0, (expiresAt - now + 999) / 1000);
+        if (now >= expiresAt) close();
+    }
+
+    public void setCountDown(int seconds) {
+        countDown = Math.max(0, seconds);
+        expiresAt = System.currentTimeMillis() + countDown * 1000L;
     }
 
     public abstract void finish();
@@ -84,7 +92,7 @@ public abstract class Dungeon {
     public abstract void join(Player player);
 
     protected void setTime(int countDown) {
-        this.countDown = countDown;
+        setCountDown(countDown);
         synchronized (zones) {
             zones.forEach((z) -> {
                 z.setTextTime();

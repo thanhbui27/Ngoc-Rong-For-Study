@@ -18,8 +18,11 @@ import nro.utils.TimeUtil;
 import nro.utils.Util;
 
 import java.util.List;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.ArrayList;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -29,7 +32,7 @@ public class MabuWar {
 
     private static MabuWar i;
     public final List<Boss> bosses = new CopyOnWriteArrayList<>();
-    private final Set<Zone> pendingMabu = new HashSet<>();
+    private final java.util.Map<Zone, Long> pendingMabu = new HashMap<>();
     public static long TIME_OPEN;
 
     public static long TIME_CLOSE;
@@ -39,7 +42,7 @@ public class MabuWar {
     public static final byte HOUR_CLOSE = 13;
     public static final byte MIN_CLOSE = 0;
     public static final byte SECOND_CLOSE = 0;
-    private int day = -1;
+    private LocalDate day;
     public boolean initBoss;
     public boolean clearBoss;
 
@@ -52,8 +55,14 @@ public class MabuWar {
     }
 
     public synchronized void setTime() {
-        if (i.day == -1 || i.day != TimeUtil.getCurrDay()) {
-            if (i.day != -1) {
+        setTime(System.currentTimeMillis());
+    }
+
+    synchronized void setTime(long now) {
+        ZoneId timezone = ZoneId.systemDefault();
+        LocalDate today = Instant.ofEpochMilli(now).atZone(timezone).toLocalDate();
+        if (!today.equals(day)) {
+            if (day != null) {
                 removeAllBoss();
                 initBoss = false;
                 clearBoss = false;
@@ -69,12 +78,9 @@ public class MabuWar {
                     }
                 }
             }
-            i.day = TimeUtil.getCurrDay();
-            try {
-                this.TIME_OPEN = TimeUtil.getTime(TimeUtil.getTimeNow("dd/MM/yyyy") + " " + HOUR_OPEN + ":" + MIN_OPEN + ":" + SECOND_OPEN, "dd/MM/yyyy HH:mm:ss");
-                this.TIME_CLOSE = TimeUtil.getTime(TimeUtil.getTimeNow("dd/MM/yyyy") + " " + HOUR_CLOSE + ":" + MIN_CLOSE + ":" + SECOND_CLOSE, "dd/MM/yyyy HH:mm:ss");
-            } catch (Exception e) {
-            }
+            day = today;
+            TIME_OPEN = today.atTime(HOUR_OPEN, MIN_OPEN, SECOND_OPEN).atZone(timezone).toInstant().toEpochMilli();
+            TIME_CLOSE = today.atTime(HOUR_CLOSE, MIN_CLOSE, SECOND_CLOSE).atZone(timezone).toInstant().toEpochMilli();
         }
     }
 
@@ -98,6 +104,16 @@ public class MabuWar {
             if (!initBoss) {
                 initBoss = true;
                 BossFactory.initBossMabuWar();
+            }
+            for (var entry : new ArrayList<>(pendingMabu.entrySet())) {
+                if (System.currentTimeMillis() < entry.getValue()) continue;
+                Zone zone = entry.getKey();
+                pendingMabu.remove(zone);
+                if (zone.finishMabuWar || zone.initBossMabu || zone.percentMabuEgg < 100) continue;
+                Boss boss = BossFactory.createBoss(BossFactory.MABU_MAP);
+                boss.zone = zone;
+                addBoss(boss);
+                zone.initBossMabu = true;
             }
         } else if (initBoss && !clearBoss) {
             removeAllBoss();
@@ -142,9 +158,6 @@ public class MabuWar {
                 if (zone.map.mapId == 120) {
                     if (!zone.initBossMabu) {
                         Service.getInstance().sendPercentMabuEgg(player, zone.percentMabuEgg);
-                        if (zone.percentMabuEgg == 100) {
-                            zone.initBossMabu = true;
-                        }
                     }
                 }
                 if (zone.finishMabuWar) {
@@ -169,6 +182,7 @@ public class MabuWar {
 
     public void joinMapMabuWar(Player player) {
         if (!player.isBoss) {
+            player.sendMenuGotoNextFloorMabuWar = false;
             Service.getInstance().changeFlag(player, 9);
         }
     }
@@ -212,7 +226,7 @@ public class MabuWar {
 
     public void BabidayTalk(Player player, String text) {
         Npc npc = NpcManager.getByIdAndMap(ConstNpc.BABIDAY, player.zone.map.mapId);
-        npc.npcChat(text);
+        if (npc != null) npc.npcChat(text);
     }
 
     public Zone getMapLastFloor(int mapId) {
@@ -220,7 +234,7 @@ public class MabuWar {
         try {
             if (map != null) {
                 for (Zone zone : map.zones) {
-                    if (!zone.finishMabuWar) {
+                    if (!zone.finishMabuWar && !zone.isFullPlayer()) {
                         return zone;
                     }
                 }
@@ -231,21 +245,49 @@ public class MabuWar {
     }
 
     public synchronized void initMabu(Zone zone) {
-        if (zone == null || !isTimeMabuWar() || !pendingMabu.add(zone)) {
+        if (zone == null || zone.map.mapId != 120 || zone.percentMabuEgg < 100
+                || zone.initBossMabu || zone.finishMabuWar || !isTimeMabuWar() || clearBoss) {
             return;
         }
-        new Thread(() -> {
-            try {
-                Thread.sleep(4000);
-                if (!isTimeMabuWar()) {
-                    return;
-                }
-                Boss boss = BossFactory.createBoss(BossFactory.MABU_MAP);
-                boss.zone = zone;
-                addBoss(boss);
-            } catch (Exception e) {
-                nro.utils.Log.error(MabuWar.class, e);
+        pendingMabu.putIfAbsent(zone, System.currentTimeMillis() + 4000);
+    }
+
+    public boolean canEnter(Player player, Zone target) {
+        if (!isTimeMabuWar() || target.finishMabuWar) return false;
+        int next = target.map.mapId;
+        if (next == 114) return true;
+        if (player.zone == null || !MapService.gI().isMapMabuWar(player.zone.map.mapId)) return false;
+        int current = player.zone.map.mapId;
+        if (next == current) return true;
+        return !player.isDie() && !player.zone.finishMabuWar
+                && next == (current == 115 ? 117 : current + 1)
+                && (player.getPowerPoint() >= 20 || player.getPercentPowerPont() >= 20);
+    }
+
+    public void advanceFloor(Player player) {
+        synchronized (player) {
+            if (player.zone == null || !MapService.gI().isMapMabuWar(player.zone.map.mapId)
+                    || !isTimeMabuWar() || !player.sendMenuGotoNextFloorMabuWar || player.isDie()) return;
+            Zone old = player.zone;
+            if (old.finishMabuWar) {
+                player.sendMenuGotoNextFloorMabuWar = false;
+                kickOutOfMap(player);
+                return;
             }
-        }).start();
+            if (old.map.mapId == 120 || (player.getPowerPoint() < 20 && player.getPercentPowerPont() < 20)) return;
+            int next = old.map.mapId == 115 ? 117 : old.map.mapId + 1;
+            Zone target = next == 120 ? getMapLastFloor(next) : MapService.gI().getMapCanJoin(player, next);
+            if (target == null || !canEnter(player, target)) return;
+            ChangeMapService.gI().changeMap(player, target, 354, 240);
+            if (player.zone != target) return;
+            player.resetPowerPoint();
+            player.sendMenuGotoNextFloorMabuWar = false;
+            Service.getInstance().sendPowerInfo(player, "TL", player.getPowerPoint());
+            if (Util.isTrue(1, 30)) {
+                player.inventory.ruby++;
+                Service.getInstance().sendMoney(player);
+                Service.getInstance().sendThongBao(player, "Bạn nhận được 1 Hồng Ngọc");
+            }
+        }
     }
 }

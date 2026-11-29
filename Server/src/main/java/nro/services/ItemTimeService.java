@@ -187,9 +187,11 @@ public class ItemTimeService {
     }
 
     public void sendTextDoanhTrai(Player player) {
-        if (player.clan != null && !player.clan.haveGoneDoanhTrai && player.clan.timeOpenDoanhTrai != 0) {
+        if (player.clan != null && player.clan.doanhTrai != null && player.clan.doanhTrai.isOpened) {
             if (player.clan.doanhTrai.isHaveDoneDoanhTrai) {
-                sendTextTime(player, DOANH_TRAI, "Trại độc nhãn: ", 300000);
+                int seconds = (int) Math.max(0, (player.clan.doanhTrai.lastTimeDoneDoanhTrai + 300000
+                        - System.currentTimeMillis() + 999) / 1000);
+                sendTextTime(player, DOANH_TRAI, "Trại độc nhãn: ", seconds);
             } else {
                 int secondPassed = (int) ((System.currentTimeMillis() - player.clan.timeOpenDoanhTrai) / 1000);
                 int secondsLeft = (DoanhTrai.TIME_DOANH_TRAI / 1000) - secondPassed;

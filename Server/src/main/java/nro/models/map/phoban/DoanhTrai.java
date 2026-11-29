@@ -47,7 +47,7 @@ public class DoanhTrai {
     public final List<BossDoanhTrai> bosses;
 
     public Clan clan;
-    public boolean isOpened;
+    public volatile boolean isOpened;
     private long lastTimeOpen;
 
     public boolean isHaveDoneDoanhTrai = false;
@@ -62,14 +62,14 @@ public class DoanhTrai {
 
     public boolean doneSendTextAgain = false;
 
-    public void update() {
+    public synchronized void update() {
         if (this.isOpened) {
             if (!this.isHaveDoneDoanhTrai) {
                 if (Util.canDoWithTime(lastTimeOpen, TIME_DOANH_TRAI)) {
                     this.finish();
                 }
             } else {
-                if (doneSendTextAgain = false) {
+                if (!doneSendTextAgain) {
                     sendTextDoanhTraiAllClan();
                     doneSendTextAgain = true;
                 }
@@ -80,14 +80,15 @@ public class DoanhTrai {
         }
     }
 
-    public void openDoanhTrai(Player plOpen, Clan clan) {
+    public synchronized void openDoanhTrai(Player plOpen, Clan clan) {
+        if (isOpened || clan.doanhTrai != null) return;
         this.lastTimeOpen = System.currentTimeMillis();
-        this.isOpened = true;
         this.clan = clan;
         this.clan.timeOpenDoanhTrai = this.lastTimeOpen;
         this.clan.playerOpenDoanhTrai = plOpen;
         this.clan.doanhTrai = this;
         resetDoanhTrai();
+        this.isOpened = true;
         List<Player> plJoinDT = new ArrayList();
         List<Player> players = plOpen.zone.getPlayers();
         synchronized (players) {
@@ -109,6 +110,7 @@ public class DoanhTrai {
 
     // kết thúc doanh trại
     private void finish() {
+        if (!isOpened) return;
         List<Player> plOutDT = new ArrayList();
         for (Zone zone : zones) {
             List<Player> players = zone.getPlayers();
@@ -122,14 +124,24 @@ public class DoanhTrai {
         for (Player pl : plOutDT) {
             ChangeMapService.gI().changeMapBySpaceShip(pl, pl.gender + 21, -1, -1);
         }
-        this.clan.haveGoneDoanhTrai = true;
-        this.clan.doanhTrai = null;
+        for (BossDoanhTrai boss : new ArrayList<>(bosses)) boss.leaveMap();
+        bosses.clear();
+        for (Zone zone : zones) zone.clearItems();
+        if (clan != null) {
+            sendRemoveTextDoanhTraiAllClan();
+            clan.haveGoneDoanhTrai = true;
+            clan.doanhTrai = null;
+        }
         this.clan = null;
         this.isOpened = false;
     }
 
     private void resetDoanhTrai() {
+        isHaveDoneDoanhTrai = false;
+        doneSendTextAgain = false;
+        lastTimeDoneDoanhTrai = 0;
         for (Zone zone : zones) {
+            zone.clearItems();
             for (Mob m : zone.mobs) {
                 MobService.gI().initMobDoanhTrai(m, this.clan);
                 MobService.gI().hoiSinhMob(m);
@@ -140,6 +152,17 @@ public class DoanhTrai {
         }
         this.bosses.clear();
         initBoss();
+    }
+
+    public synchronized boolean complete(Player player) {
+        if (!isOpened || isHaveDoneDoanhTrai || player.clan != clan || player.zone == null
+                || player.zone.map.mapId != 57 || !zones.contains(player.zone)
+                || !player.zone.isCheckKilledAll(57)
+                || bosses.stream().anyMatch(boss -> !boss.isDie())) return false;
+        isHaveDoneDoanhTrai = true;
+        lastTimeDoneDoanhTrai = System.currentTimeMillis();
+        DropNgocRong();
+        return true;
     }
 
     public void DropNgocRong() {

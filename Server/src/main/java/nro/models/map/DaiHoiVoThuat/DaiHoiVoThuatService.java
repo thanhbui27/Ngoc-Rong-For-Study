@@ -1,117 +1,242 @@
 package nro.models.map.DaiHoiVoThuat;
 
-import java.util.Calendar;
-import java.util.Date;
-import java.util.Timer;
-import java.util.TimerTask;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import nro.models.map.Map;
+import nro.models.map.Zone;
 import nro.models.player.Pet;
 import nro.models.player.Player;
 import nro.server.Client;
-import nro.server.ServerNotify;
-import nro.server.io.Message;
 import nro.services.MapService;
+import nro.services.PlayerService;
 import nro.services.Service;
 import nro.services.func.ChangeMapService;
-import nro.utils.Util;
 
-/**
- *
- * @author louis
- */
 public class DaiHoiVoThuatService {
+    private static final DaiHoiVoThuatService INSTANCE = new DaiHoiVoThuatService();
+    private final DaiHoiVoThuatManager state = DaiHoiVoThuatManager.gI();
+    private final List<Match> matches = new ArrayList<>();
+    private LocalDateTime eventHour;
+    private boolean started;
+    private boolean contested;
 
-    private static DaiHoiVoThuatService instance;
-
-    public static DaiHoiVoThuatService gI() {
-        if (instance == null) {
-            instance = new DaiHoiVoThuatService();
+    private static class Match {
+        final Player first, second;
+        final Zone arena;
+        final long start, end;
+        boolean fighting;
+        Match(Player first, Player second, Zone arena, long now) {
+            this.first = first; this.second = second; this.arena = arena;
+            start = now + 5000; end = now + 65000;
         }
-        return instance;
     }
 
-    public void initDaiHoiVoThuat() {
-        Timer timerDHVT = new Timer();
-        TimerTask DHVT = new TimerTask() {
-            public void run() {
-                DaiHoiVoThuatManager.gI().lstIDPlayers.clear();
-                DaiHoiVoThuatManager.gI().lstIDPlayers2.clear();
-                DaiHoiVoThuatManager.gI().openDHVT = false;
-                DaiHoiVoThuatManager.gI().roundNow = (byte) 0;
-                int crrHOUR = DaiHoiVoThuatManager.gI().hourDHVT;
-                DaiHoiVoThuatManager.gI().typeDHVT = hourToTypeDHVT(crrHOUR);
-                Timer timerReset = new Timer();
-                TimerTask OpenReset = new TimerTask() {
-                    public void run() {
-                        DaiHoiVoThuatManager.gI().hourDHVT = (DaiHoiVoThuatManager.gI().hourDHVT + 1) >= 24 ? 0 : (DaiHoiVoThuatManager.gI().hourDHVT + 1);
-                        timerReset.cancel();
-                    }
-                ;
-                };
-                timerReset.schedule(OpenReset, 5000);
+    public static DaiHoiVoThuatService gI() { return INSTANCE; }
 
-                if (DaiHoiVoThuatManager.gI().typeDHVT > (byte) 0) {
-                    //SET LAI TIME
-                    Calendar calendar = Calendar.getInstance();
-                    int minuteStart = calendar.get(Calendar.MINUTE);
-                    DaiHoiVoThuatManager.gI().openDHVT = true;
-                    DaiHoiVoThuatManager.gI().tOpenDHVT = System.currentTimeMillis() + 1800000 - (minuteStart * 60000);
-                    //TASK THONG BAO DEN GIO THI DAU
-                    Timer timerOpenDHVT = new Timer();
-                    TimerTask OpenDHVT = new TimerTask() {
-                        public void run() {
-                            if ((System.currentTimeMillis() - DaiHoiVoThuatManager.gI().tOpenDHVT) >= 0) {
-                                //CALL TASK CHIA TRAN DAU
-                                matchDHVT();
-                                timerOpenDHVT.cancel();
-                            }
-                            DaiHoiVoThuatManager.gI().openDHVT = true;
-                            Player _p = null;
-                            for (int i = 0; i < DaiHoiVoThuatManager.gI().lstIDPlayers.size(); i++) {
-                                _p = Client.gI().getPlayer(DaiHoiVoThuatManager.gI().lstIDPlayers.get(i));
-                                if (_p != null && _p.getSession() != null && _p.zone.map.mapId == 52) {
-                                    Service.getInstance().sendThongBao(_p, "Trận đấu của bạn sẽ diễn ra trong vòng " + (int) ((DaiHoiVoThuatManager.gI().tOpenDHVT - System.currentTimeMillis()) / 60000) + " phút nữa");
-                                }
-                            }
-                        }
-                    ;
-                    };
-                    timerOpenDHVT.schedule(OpenDHVT, 0, 30000);
-                }
+    public void initDaiHoiVoThuat() { update(System.currentTimeMillis()); }
+
+    public synchronized void update(long now) {
+        var time = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault());
+        LocalDateTime hour = time.toLocalDateTime().truncatedTo(ChronoUnit.HOURS);
+        if (!hour.equals(eventHour)) {
+            for (Match match : matches) {
+                resetFighter(match.first, match.arena);
+                resetFighter(match.second, match.arena);
             }
-        ;
-        };
-
-        Calendar calendar = Calendar.getInstance();
-        calendar.get(Calendar.HOUR_OF_DAY);
-        int crrHOUR = calendar.get(Calendar.HOUR_OF_DAY);
-        int crrMINUTE = calendar.get(Calendar.MINUTE);
-        Date dateSchedule = calendar.getTime();
-        if (crrMINUTE < 30) {
-            calendar.set(Calendar.HOUR_OF_DAY, crrHOUR);
-            calendar.set(Calendar.MINUTE, 0);
-            calendar.set(Calendar.SECOND, 0);
-            calendar.set(Calendar.MILLISECOND, 0);
-            dateSchedule = calendar.getTime();
-            DaiHoiVoThuatManager.gI().typeDHVT = hourToTypeDHVT(crrHOUR);
-        } else {
-            calendar.set(Calendar.HOUR_OF_DAY, (crrHOUR + 1));
-            calendar.set(Calendar.MINUTE, 0);
-            calendar.set(Calendar.SECOND, 0);
-            calendar.set(Calendar.MILLISECOND, 0);
-            dateSchedule = calendar.getTime();
-            DaiHoiVoThuatManager.gI().typeDHVT = hourToTypeDHVT(crrHOUR + 12);
+            matches.clear(); state.lstIDPlayers.clear(); state.lstIDPlayers2.clear();
+            eventHour = hour; started = false; contested = false; state.roundNow = 0;
+            state.typeDHVT = hourToTypeDHVT(time.getHour());
+            state.hourDHVT = time.getHour();
+            state.tOpenDHVT = hour.plusMinutes(30).atZone(time.getZone()).toInstant().toEpochMilli();
         }
-        DaiHoiVoThuatManager.gI().hourDHVT = calendar.get(Calendar.HOUR_OF_DAY);
-        long period = 60 * 60 * 1000;
-        timerDHVT.schedule(DHVT, dateSchedule, period);
+        state.openDHVT = state.typeDHVT > 0 && !started && now < state.tOpenDHVT;
+        if (state.typeDHVT == 0 || now < state.tOpenDHVT) return;
+        if (!started) {
+            started = true; state.openDHVT = false;
+            matchRound(now);
+        }
+        for (Match match : new ArrayList<>(matches)) {
+            boolean first = onArena(match.first, match.arena);
+            boolean second = onArena(match.second, match.arena);
+            if (!first || !second || now >= match.end) {
+                Player winner = first && second
+                        ? (match.first.nPoint.hp >= match.second.nPoint.hp ? match.first : match.second)
+                        : first ? match.first : second ? match.second : null;
+                resolve(match, winner);
+            } else if (!match.fighting && now >= match.start) {
+                match.fighting = true;
+                setPk(match.first, true); setPk(match.second, true);
+            }
+        }
+        if (matches.isEmpty() && state.roundNow > 0) {
+            state.lstIDPlayers.removeIf(id -> !waiting(findPlayer(id)));
+            if (state.lstIDPlayers.size() <= 1) finishTournament();
+            else if (now >= state.tNextRound) matchRound(now);
+        }
+    }
+
+    public boolean register(Player player) {
+        return register(player, System.currentTimeMillis());
+    }
+
+    synchronized boolean register(Player player, long now) {
+        update(now);
+        Map map = MapService.gI().getMapById(51);
+        if (!state.openDHVT || player == null || player.zone == null || player.zone.map.mapId != 52
+                || player.isDie() || !canRegisDHVT(player.nPoint.power)) {
+            Service.getInstance().sendThongBao(player, "Đã hết giờ đăng ký hoặc bạn không đủ điều kiện tham gia");
+            return false;
+        }
+        if (state.lstIDPlayers.contains(player.id)) return false;
+        if (map == null || state.lstIDPlayers.size() >= Math.min(256, map.zones.size() * 2)) return false;
+        int cost = state.typeDHVT == 5 ? 10000 : state.typeDHVT * 2;
+        if (state.typeDHVT == 5 ? player.inventory.gold < cost : player.inventory.gem < cost) return false;
+        if (state.typeDHVT == 5) player.inventory.gold -= cost;
+        else player.inventory.gem -= cost;
+        state.lstIDPlayers.add(player.id);
+        Service.getInstance().sendMoney(player);
+        Service.getInstance().sendThongBao(player, "Đăng ký thành công, hãy có mặt tại đây trước giờ thi đấu");
+        return true;
+    }
+
+    Player findPlayer(long id) {
+        Player player = Client.gI().getPlayer(id);
+        return player != null && player.getSession() != null && player.getSession().connected ? player : null;
+    }
+
+    void move(Player player, Zone zone, int x) {
+        ChangeMapService.gI().changeMap(player, zone, x, 312);
+    }
+
+    private boolean waiting(Player player) {
+        return player != null && player.zone != null && player.zone.map.mapId == 52 && !player.isDie();
+    }
+
+    private boolean onArena(Player player, Zone arena) {
+        return findPlayer(player.id) == player && player.zone == arena && !player.isDie();
+    }
+
+    public synchronized boolean canEnterArena(Player player, Zone arena) {
+        return matches.stream().anyMatch(match -> match.arena == arena
+                && (match.first == player || match.second == player));
+    }
+
+    public synchronized void leaveArena(Player player, Zone arena) {
+        for (Match match : new ArrayList<>(matches)) {
+            if (match.arena == arena && (match.first == player || match.second == player)) {
+                Player opponent = match.first == player ? match.second : match.first;
+                resolve(match, onArena(opponent, arena) ? opponent : null);
+                return;
+            }
+        }
+    }
+
+    private void setPk(Player player, boolean fighting) {
+        player.lockPK = fighting;
+        PlayerService.gI().changeAndSendTypePK(player, fighting ? 3 : 0);
+    }
+
+    private void resetFighter(Player player, Zone arena) {
+        setPk(player, false); player._friendGiaoDich = null;
+        if (player.timerDHVT != null) { player.timerDHVT.cancel(); player.timerDHVT = null; }
+        if (findPlayer(player.id) == player && player.zone == arena) {
+            if (player.isDie()) Service.getInstance().hsChar(player, 1, 1);
+            Zone lobby = MapService.gI().getMapCanJoin(player, 52);
+            if (lobby != null) move(player, lobby, 350);
+        }
+    }
+
+    private void matchRound(long now) {
+        state.roundNow++; state.tNextRound = now + 130000;
+        state.lstIDPlayers.removeIf(id -> !waiting(findPlayer(id)));
+        List<Long> entrants = new ArrayList<>(state.lstIDPlayers);
+        state.lstIDPlayers.clear(); state.lstIDPlayers2.clear();
+        Collections.shuffle(entrants);
+        Map map = MapService.gI().getMapById(51);
+        List<Zone> arenas = map == null ? List.of() : map.zones.stream()
+                .filter(zone -> zone.getNumOfPlayers() == 0).toList();
+        int pairCount = Math.min(entrants.size() / 2, arenas.size());
+        for (int i = 0; i < pairCount; i++) {
+            Player first = findPlayer(entrants.get(i * 2)), second = findPlayer(entrants.get(i * 2 + 1));
+            if (!waiting(first) || !waiting(second)) {
+                if (waiting(first)) state.lstIDPlayers.add(first.id);
+                if (waiting(second)) state.lstIDPlayers.add(second.id);
+                continue;
+            }
+            Zone arena = arenas.get(i);
+            if (first.pet != null) first.pet.changeStatus(Pet.GOHOME);
+            if (second.pet != null) second.pet.changeStatus(Pet.GOHOME);
+            Match match = new Match(first, second, arena, now);
+            matches.add(match);
+            move(first, arena, 300); move(second, arena, 468);
+            if (first.zone != arena || second.zone != arena) {
+                matches.remove(match);
+                resetFighter(first, arena); resetFighter(second, arena);
+                if (waiting(first)) state.lstIDPlayers.add(first.id);
+                if (waiting(second)) state.lstIDPlayers.add(second.id);
+                continue;
+            }
+            contested = true;
+            first._friendGiaoDich = second; second._friendGiaoDich = first;
+            setPk(first, false); setPk(second, false);
+            state.lstIDPlayers2.add(first.id); state.lstIDPlayers2.add(second.id);
+        }
+        // Carry an odd entrant (or entrants waiting for an arena) to the next round.
+        state.lstIDPlayers.addAll(entrants.subList(pairCount * 2, entrants.size()));
+    }
+
+    private void resolve(Match match, Player winner) {
+        if (!matches.remove(match)) return;
+        resetFighter(match.first, match.arena); resetFighter(match.second, match.arena);
+        state.lstIDPlayers2.remove(match.first.id); state.lstIDPlayers2.remove(match.second.id);
+        if (winner != null && waiting(winner) && !state.lstIDPlayers.contains(winner.id)) {
+            state.lstIDPlayers.add(winner.id);
+            if (state.typeDHVT == 5) winner.inventory.addGold(10000);
+            else winner.inventory.gem = (int) Math.min(Integer.MAX_VALUE, (long) winner.inventory.gem + 2 * state.typeDHVT);
+            Service.getInstance().sendMoney(winner);
+            Service.getInstance().sendThongBao(winner, "Bạn đã thắng vòng đấu, nhận được " + state.costRoundDHVT());
+        }
+    }
+
+    public synchronized void winRoundDHVT(Player winner, Player loser) {
+        for (Match match : new ArrayList<>(matches)) {
+            if ((match.first == winner && match.second == loser) || (match.second == winner && match.first == loser)) {
+                if (onArena(winner, match.arena) && !onArena(loser, match.arena)) resolve(match, winner);
+                return;
+            }
+        }
+    }
+
+    private void finishTournament() {
+        if (state.lstIDPlayers.size() == 1) {
+            Player winner = findPlayer(state.lstIDPlayers.get(0));
+            if (waiting(winner)) {
+                if (!contested) {
+                    if (state.typeDHVT == 5) winner.inventory.addGold(10000);
+                    else winner.inventory.gem = (int) Math.min(Integer.MAX_VALUE, (long) winner.inventory.gem + 2 * state.typeDHVT);
+                    Service.getInstance().sendMoney(winner);
+                    Service.getInstance().sendThongBao(winner, "Không đủ đối thủ, bạn được hoàn lệ phí đăng ký");
+                    state.lstIDPlayers.clear(); state.lstIDPlayers2.clear(); state.roundNow = 0;
+                    return;
+                }
+                // Both final paths use the existing 100-gem champion reward.
+                winner.inventory.gem = (int) Math.min(Integer.MAX_VALUE, (long) winner.inventory.gem + 100);
+                Service.getInstance().sendMoney(winner);
+                Service.getInstance().sendThongBao(winner, "Bạn đã vô địch giải đấu và nhận được 100 ngọc");
+            }
+        }
+        state.lstIDPlayers.clear(); state.lstIDPlayers2.clear(); state.roundNow = 0;
+        state.openDHVT = false;
     }
 
     public byte hourToTypeDHVT(int hour) {
         // Đảm bảo giờ luôn nằm trong khoảng từ 0 đến 23
-        hour = (hour >= 24) ? hour - 24 : hour;
+        hour = Math.floorMod(hour, 24);
 
 //        System.out.println("Đại hội võ thuật hour: " + hour);
         if (hour == 8 || hour == 13 || hour == 18) {
@@ -153,7 +278,7 @@ public class DaiHoiVoThuatService {
             return "|7|[Bạn chỉ có thể tham gia giải Ngoại hạng và Siêu cấp 2]";
         } else if (sucManh >= 150000000L && sucManh < 1500000000L) {
             return "|7|[Bạn chỉ có thể tham gia giải Ngoại hạng và Siêu cấp 3]";
-        } else if (sucManh > 1500000000L) {
+        } else if (sucManh >= 1500000000L) {
             return "|7|[Bạn chỉ có thể tham gia giải Ngoại hạng]";
         } else {
             return null;
@@ -169,300 +294,11 @@ public class DaiHoiVoThuatService {
             return "Bạn chỉ có thể tham gia giải Ngoại hạng và Siêu cấp 2";
         } else if (sucManh >= 150000000L && sucManh < 1500000000L) {
             return "Bạn chỉ có thể tham gia giải Ngoại hạng và Siêu cấp 3";
-        } else if (sucManh > 1500000000L) {
+        } else if (sucManh >= 1500000000L) {
             return "Bạn chỉ có thể tham gia giải Ngoại hạng";
         } else {
             return null;
         }
     }
 
-    public void startVSDHVT(Player p, Player pVS, byte type) {
-        Message m = null;
-        try {
-            m = new Message(-30);
-            m.writer().writeByte((byte) 35);
-            m.writer().writeInt((int) p.id); //ID PLAYER
-            m.writer().writeByte(type); //TYPE PK
-            m.writer().flush();
-            p.getSession().sendMessage(m);
-            pVS.getSession().sendMessage(m);
-            m.cleanup();
-        } catch (Exception e) {
-            e.printStackTrace();
-        } finally {
-            if (m != null) {
-                m.cleanup();
-            }
-        }
-    }
-
-    public void updateTypePK(Player p, byte type) {
-        Message m = null;
-        try {
-            m = new Message(-30);
-            m.writer().writeByte((byte) 35);
-            m.writer().writeInt((int) p.id); //ID PLAYER
-            m.writer().writeByte(type); //TYPE PK
-            m.writer().flush();
-            p.getSession().sendMessage(m);
-            m.cleanup();
-        } catch (Exception e) {
-            e.printStackTrace();
-        } finally {
-            if (m != null) {
-                m.cleanup();
-            }
-        }
-    }
-
-    public void matchDHVT() {
-        int countPlayer = DaiHoiVoThuatManager.gI().lstIDPlayers.size();
-        DaiHoiVoThuatManager.gI().roundNow += (byte) 1;
-        if (countPlayer > 1) {
-            int countMatch = (int) (countPlayer / 2);
-            DaiHoiVoThuatManager.gI().tNextRound = System.currentTimeMillis() + 130000;
-            //INIT DHVT
-            Map dhvt = MapService.gI().getMapById(51);
-            DaiHoiVoThuatManager.gI().mapDhvt = dhvt;
-            for (int i = 0; i < countMatch; i++) {
-                //GET PLAYER 1
-                int index1 = Util.nextIntDhvt(0, DaiHoiVoThuatManager.gI().lstIDPlayers.size());
-                long id1 = DaiHoiVoThuatManager.gI().lstIDPlayers.get(index1);
-                Player p1 = Client.gI().getPlayer(id1);
-                if (p1 != null && p1.getSession() != null) {
-                    if (p1.zone.map.mapId == 52) {
-                        if (p1.pet != null) {
-                            p1.pet.changeStatus(Pet.GOHOME);
-                        }
-                        ChangeMapService.gI().changeMap(p1, 51, i, 300, 312);
-                        DaiHoiVoThuatManager.gI().lstIDPlayers2.add(id1);
-                        DaiHoiVoThuatManager.gI().lstIDPlayers.remove(index1);
-                    } else {
-                        DaiHoiVoThuatManager.gI().lstIDPlayers.remove(index1);
-                    }
-                }
-                //GET PLAYER 2
-                index1 = Util.nextIntDhvt(0, DaiHoiVoThuatManager.gI().lstIDPlayers.size());
-                long id2 = DaiHoiVoThuatManager.gI().lstIDPlayers.get(index1);
-                Player p2 = Client.gI().getPlayer(id2);
-                if (p2 != null && p2.getSession() != null) {
-                    if (p2.zone.map.mapId == 52) {
-                        if (p2.pet != null) {
-                            p2.pet.changeStatus(Pet.GOHOME);
-                        }
-                        ChangeMapService.gI().changeMap(p2, 51, i, 468, 312);
-                        DaiHoiVoThuatManager.gI().lstIDPlayers2.add(id2);
-                        DaiHoiVoThuatManager.gI().lstIDPlayers.remove(index1);
-                    } else {
-                        DaiHoiVoThuatManager.gI().lstIDPlayers.remove(index1);
-                    }
-                }
-                Timer timerVS = new Timer();
-                TimerTask vsDHVT = new TimerTask() {
-                    public void run() {
-                        Player p11 = Client.gI().getPlayer(id1);
-                        Player p22 = Client.gI().getPlayer(id2);
-                        if ((p11 == null || p11.getSession() == null) && p22 != null && p22.getSession() != null) {
-                            winRoundDHVT(p22, p11);
-                        } else if ((p22 == null || p22.getSession() == null) && p11 != null && p11.getSession() != null) {
-                            winRoundDHVT(p11, p22);
-                        } else if (p22 != null && p22.getSession() != null && p11 != null && p11.getSession() != null) {
-                            if (p11.zone.map.mapId != 51) {
-                                winRoundDHVT(p22, p11);
-                            } else if (p22.zone.map.mapId != 51) {
-                                winRoundDHVT(p11, p22);
-                            } else {
-//                                try {
-//                                    Thread.sleep(60000);
-                                p11.typePk = (byte) 3;
-                                p22.typePk = (byte) 3;
-//                                    remove_player(p11.zone, -251003);
-//                                    Message msg;
-//                                    try {
-//                                        msg = new Message(-6);
-//                                        msg.writer().writeInt(-251003);
-//                                        Service.getInstance().sendMessAllPlayerInMap(p11.zone, msg);
-//                                        Service.getInstance().sendMessAllPlayerInMap(p22.zone, msg);
-//                                        msg.cleanup();
-//                                    } catch (Exception ex) {
-//                                    }
-                                p11.lockPK = true;
-                                p22.lockPK = true;
-                                startVSDHVT(p11, p22, (byte) 3);
-                                startVSDHVT(p22, p11, (byte) 3);
-//                                } catch (InterruptedException ex) {
-//                                    Logger.getLogger(DaiHoiVoThuatService.class.getName()).log(Level.SEVERE, null, ex);
-//                                }
-                            }
-                        }
-                        timerVS.cancel();
-                    }
-                ;
-                };
-                timerVS.schedule(vsDHVT, 5000);
-                //TASK QUYET DINH NGUOI CHIEN THANG
-                Timer timerWIN = new Timer();
-                TimerTask winDHVT = new TimerTask() {
-                    public void run() {
-                        Player p11 = Client.gI().getPlayer(id1);
-                        Player p22 = Client.gI().getPlayer(id2);
-                        if ((p11 == null || p11.getSession() == null) && p22 != null && p22.getSession() != null) {
-                            winRoundDHVT(p22, p11);
-                        } else if ((p22 == null || p22.getSession() == null) && p11 != null && p11.getSession() != null) {
-                            winRoundDHVT(p11, p22);
-                        } else if (p11 != null && p11.getSession() != null && p22 != null && p22.getSession() != null) {
-                            if (p11.zone.map.mapId != 51) {
-                                winRoundDHVT(p22, p11);
-                            } else if (p22.zone.map.mapId != 51) {
-                                winRoundDHVT(p11, p22);
-                            } else {
-                                if (!p11.isDie() && !p22.isDie()) {
-                                    p11.typePk = (byte) 0;
-                                    p22.typePk = (byte) 0;
-                                    p11.lockPK = false;
-                                    p22.lockPK = false;
-                                    if (p11.nPoint.hp >= p22.nPoint.hp) {
-                                        DaiHoiVoThuatManager.gI().lstIDPlayers.add(p11.id);
-                                        Service.getInstance().sendThongBao(p11, "Bạn đã chiến thắng, bạn nhận được " + DaiHoiVoThuatManager.gI().costRoundDHVT());
-                                        //CHECK NHIEM VU VONG 2 DHVT
-                                        startVSDHVT(p11, p22, (byte) 0);
-                                        ChangeMapService.gI().changeMapInYard(p11, 52, -1, -1);
-                                        Service.getInstance().hsChar(p22, 1, 1);
-                                        ChangeMapService.gI().changeMapInYard(p22, 52, -1, -1);
-                                        Service.getInstance().sendThongBao(p22, "Bạn đã thua, hẹn gặp lại ở giải sau");
-                                    } else {
-                                        DaiHoiVoThuatManager.gI().lstIDPlayers.add(p22.id);
-                                        Service.getInstance().sendThongBao(p22, "Bạn đã chiến thắng, bạn nhận được " + DaiHoiVoThuatManager.gI().costRoundDHVT());
-                                        //CHECK NHIEM VU VONG 2 DHVT
-                                        startVSDHVT(p22, p11, (byte) 0);
-                                        ChangeMapService.gI().changeMapInYard(p22, 52, -1, -1);
-                                        Service.getInstance().hsChar(p11, 1, 1);
-                                        ChangeMapService.gI().changeMapInYard(p11, 52, -1, -1);
-                                        Service.getInstance().sendThongBao(p11, "Bạn đã thua, hẹn gặp lại ở giải sau");
-                                    }
-                                    timerVS.cancel();
-                                } else if (!p11.isDie() && p22.isDie()) {
-                                    DaiHoiVoThuatManager.gI().lstIDPlayers.add(p11.id);
-                                    Service.getInstance().sendThongBao(p11, "Bạn đã chiến thắng, bạn nhận được " + DaiHoiVoThuatManager.gI().costRoundDHVT());
-                                    //CHECK NHIEM VU VONG 2 DHVT
-                                    startVSDHVT(p11, p22, (byte) 0);
-                                    ChangeMapService.gI().changeMapInYard(p11, 52, -1, -1);
-                                    Service.getInstance().hsChar(p22, 1, 1);
-                                    ChangeMapService.gI().changeMapInYard(p22, 52, -1, -1);
-                                    Service.getInstance().sendThongBao(p22, "Bạn đã thua, hẹn gặp lại ở giải sau");
-                                } else if (p11.isDie() && !p22.isDie()) {
-                                    DaiHoiVoThuatManager.gI().lstIDPlayers.add(p22.id);
-                                    Service.getInstance().sendThongBao(p22, "Bạn đã chiến thắng, bạn nhận được " + DaiHoiVoThuatManager.gI().costRoundDHVT());
-                                    //CHECK NHIEM VU VONG 2 DHVT
-                                    startVSDHVT(p22, p11, (byte) 0);
-                                    ChangeMapService.gI().changeMapInYard(p22, 52, -1, -1);
-                                    Service.getInstance().hsChar(p11, 1, 1);
-                                    ChangeMapService.gI().changeMapInYard(p11, 52, -1, -1);
-                                    Service.getInstance().sendThongBao(p11, "Bạn đã thua, hẹn gặp lại ở giải sau");
-                                } else {
-                                    timerVS.cancel();
-                                }
-                            }
-                        } else {
-                            timerVS.cancel();
-                        }
-                    }
-                ;
-                };
-                timerWIN.schedule(winDHVT, 65000);
-                p1.timerDHVT = timerWIN;
-                p1._friendGiaoDich = p2;
-                p2.timerDHVT = timerWIN;
-                p2._friendGiaoDich = p1;
-            }
-            if (DaiHoiVoThuatManager.gI().lstPlayers.size() > 0) {
-                Service.getInstance().sendThongBao(Client.gI().getPlayer(DaiHoiVoThuatManager.gI().lstIDPlayers.get(0)), "Bạn được vào vòng tiếp theo");
-                //CHECK NHIEM VU VONG 2 DHVT
-                Service.getInstance().sendThongBaoOK(DaiHoiVoThuatManager.gI().lstPlayers.get(0), "Bạn được vào vòng tiếp theo");
-            }
-            Timer timerRestart = new Timer();
-            TimerTask restartDHVT = new TimerTask() {
-                public void run() {
-                    if ((System.currentTimeMillis() - DaiHoiVoThuatManager.gI().tNextRound) >= 0) {
-                        //RESTART VONG TIEP THEO
-                        DaiHoiVoThuatManager.gI().lstIDPlayers2.clear();
-                        matchDHVT();
-                        timerRestart.cancel();
-                    } else {
-                        if (DaiHoiVoThuatManager.gI().lstIDPlayers.size() > 1) {
-                            Player _p = null;
-                            for (int i = 0; i < DaiHoiVoThuatManager.gI().lstIDPlayers.size(); i++) {
-                                _p = Client.gI().getPlayer(DaiHoiVoThuatManager.gI().lstIDPlayers.get(i));
-                                if (_p != null && _p.getSession() != null) {
-                                    Service.getInstance().sendThongBao(_p, "Trận đấu của bạn sẽ diễn ra trong vòng " + (int) ((DaiHoiVoThuatManager.gI().tNextRound - System.currentTimeMillis()) / 1000) + " giây nữa");
-                                }
-                            }
-                        } else {
-                            //THONG BAO VO DICH VA END TASK
-                            if (DaiHoiVoThuatManager.gI().lstIDPlayers.size() == 1) {
-                                ServerNotify.gI().notify(Client.gI().getPlayer(DaiHoiVoThuatManager.gI().lstIDPlayers.get(0)).name + " đã vô địch giải " + DaiHoiVoThuatManager.gI().nameRoundDHVT() + " mọi người đều thán phục!");
-                                Service.getInstance().sendThongBao(Client.gI().getPlayer(DaiHoiVoThuatManager.gI().lstIDPlayers.get(0)), "Bạn đã vô địch giải đấu, xin chúc mừng bạn, bạn được thưởng 5 viên đá nâng cấp");
-                            }
-                            DaiHoiVoThuatManager.gI().lstIDPlayers.clear();
-                            DaiHoiVoThuatManager.gI().lstIDPlayers2.clear();
-                            DaiHoiVoThuatManager.gI().openDHVT = false;
-                            DaiHoiVoThuatManager.gI().roundNow = (byte) 0;
-                            timerRestart.cancel();
-                        }
-                    }
-                }
-            ;
-            };
-            timerRestart.schedule(restartDHVT, 70000, 10000);
-        } else {
-            //THONG BAO VO DICH
-            if (countPlayer == 1) {
-                Service.getInstance().sendThongBao(Client.gI().getPlayer(DaiHoiVoThuatManager.gI().lstIDPlayers.get(0)), "Bạn đã vô địch giải đấu, xin chúc mừng bạn, bạn được thưởng 100 ngọc");
-            }
-            DaiHoiVoThuatManager.gI().lstIDPlayers.clear();
-            DaiHoiVoThuatManager.gI().lstIDPlayers2.clear();
-            DaiHoiVoThuatManager.gI().openDHVT = false;
-            DaiHoiVoThuatManager.gI().roundNow = (byte) 0;
-        }
-    }
-
-    public void winRoundDHVT(Player pW, Player pL) {
-        if (pW != null && pW.getSession() != null) {
-            Service.getInstance().sendThongBao(pW, "Đối thủ đã kiệt sức hoặc rơi đài, bạn đã thắng");
-            Service.getInstance().sendThongBao(pW, "Bạn vừa nhận thưởng " + DaiHoiVoThuatManager.gI().costRoundDHVT());
-            //CHECK NHIEM VU VONG 2 DHVT
-        }
-        Timer timerWIN = new Timer();
-        TimerTask winDHVT = new TimerTask() {
-            public void run() {
-                if (pW != null && pW.getSession() != null) {
-                    DaiHoiVoThuatManager.gI().lstIDPlayers.add(pW.id);
-                    pW.typePk = (byte) 0;
-                    pW.lockPK = false;
-                    updateTypePK(pW, (byte) 0);
-                    pW._friendGiaoDich = null;
-                    if (pW.timerDHVT != null) {
-                        pW.timerDHVT.cancel();
-                        pW.timerDHVT = null;
-                    }
-                    ChangeMapService.gI().changeMapInYard(pW, 52, -1, -1);
-                }
-                if (pL != null && pL.getSession() != null) {
-                    pL.typePk = (byte) 0;
-                    pL.lockPK = false;
-                    updateTypePK(pL, (byte) 0);
-                    pL._friendGiaoDich = null;
-                    if (pL.timerDHVT != null) {
-                        pL.timerDHVT.cancel();
-                        pL.timerDHVT = null;
-                    }
-                    Service.getInstance().hsChar(pL, 1, 1);
-                    ChangeMapService.gI().changeMapInYard(pL, 52, -1, -1);
-                    Service.getInstance().sendThongBao(pL, "Bạn đã thua, hẹn gặp lại ở giải sau");
-                }
-            }
-        ;
-        };
-        timerWIN.schedule(winDHVT, 5000);
-    }
 }

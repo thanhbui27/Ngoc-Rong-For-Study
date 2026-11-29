@@ -69,8 +69,6 @@ public class Drabula_Tang6 extends BossMabuWar {
 
     @Override
     public int injured(Player plAtt, int damage, boolean piercing, boolean isMobAttack) {
-        int percent = ((100 - this.nPoint.getCurrPercentHP()) * 2);
-        this.zone.percentMabuEgg = (byte) (percent > 100 ? 100 : percent);
         if (this.isDie()) {
             return 0;
         } else {
@@ -79,7 +77,7 @@ public class Drabula_Tang6 extends BossMabuWar {
                     plAtt.addPercentPowerPoint(1);
                     Service.getInstance().sendPowerInfo(plAtt, "%", plAtt.getPercentPowerPont());
                 }
-                int skill = plAtt.playerSkill.skillSelect.template.id;
+                int skill = plAtt.playerSkill.skillSelect == null ? -1 : plAtt.playerSkill.skillSelect.template.id;
                 if (skill == Skill.KAMEJOKO || skill == Skill.ANTOMIC || skill == Skill.MASENKO || skill == Skill.LIEN_HOAN) {
                     damage = 1;
                     Service.getInstance().chat(this, "Chưởng trúng cho con bò..");
@@ -89,6 +87,8 @@ public class Drabula_Tang6 extends BossMabuWar {
                 }
             }
             int dame = super.injuredNotCheckDie(plAtt, damage, piercing);
+            int percent = (100 - this.nPoint.getCurrPercentHP()) * 2;
+            this.zone.percentMabuEgg = (byte) Math.min(100, percent);
             if (this.isDie() && plAtt != null) {
                 rewards(plAtt);
             }

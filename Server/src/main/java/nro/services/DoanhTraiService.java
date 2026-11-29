@@ -19,7 +19,7 @@ public class DoanhTraiService {
 
     }
 
-    public static DoanhTraiService gI() {
+    public static synchronized DoanhTraiService gI() {
         if (i == null) {
             i = new DoanhTraiService();
         }
@@ -48,7 +48,7 @@ public class DoanhTraiService {
             }
         }
         Zone zone = null;
-        if (player.clan != null && player.clan.doanhTrai != null) {
+        if (player.clan != null && player.clan.doanhTrai != null && player.clan.doanhTrai.isOpened) {
             for (Zone z : player.clan.doanhTrai.zones) {
                 if (z.map.mapId == mapId) {
                     zone = z;
@@ -59,7 +59,17 @@ public class DoanhTraiService {
         return zone;
     }
 
-    public void openDoanhTrai(Player player) {
+    public synchronized void openDoanhTrai(Player player) {
+        if (player.clan != null) player.clan.refreshDungeonDailyLimits(System.currentTimeMillis());
+        if (player.clan == null || player.zone == null || player.zone.map.mapId != 27
+                || player.clan.members.size() < 5 || player.clanMember == null
+                || System.currentTimeMillis() / 1000 - player.clanMember.joinTime < 2 * 86400L) return;
+        long teammates;
+        synchronized (player.zone.getPlayers()) {
+            teammates = player.zone.getPlayers().stream().filter(other -> other != player && other.clan == player.clan
+                    && other.location.x >= 1285 && other.location.x <= 1645 && !other.isDie()).count();
+        }
+        if (teammates < 2 || player.isDie()) return;
         if (player.clan != null && player.clan.doanhTrai == null
                 && !player.clan.haveGoneDoanhTrai) {
             DoanhTrai doanhTrai = null;

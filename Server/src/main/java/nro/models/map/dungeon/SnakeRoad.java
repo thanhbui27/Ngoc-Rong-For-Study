@@ -116,7 +116,7 @@ public class SnakeRoad extends Dungeon {
                 .typeDame(Boss.DAME_NORMAL)
                 .typeHp(Boss.HP_NORMAL)
                 .dame(100 * level * level)
-                .hp(new int[][] { { 1000000 * level * level } })
+                .hp(new int[][] { { (int) Math.min(Integer.MAX_VALUE, 1000000L * level * level) } })
                 .outfit(new short[] { 648, 649, 650 })
                 .skillTemp(
                         new int[][] { { Skill.GALICK, 3, 300 }, { Skill.GALICK, 7, 700 }, { Skill.ANTOMIC, 5, 500 } })
@@ -131,7 +131,7 @@ public class SnakeRoad extends Dungeon {
                 .typeDame(Boss.DAME_NORMAL)
                 .typeHp(Boss.HP_NORMAL)
                 .dame(150 * level * level)
-                .hp(new int[][] { { 1500000 * level * level } })
+                .hp(new int[][] { { (int) Math.min(Integer.MAX_VALUE, 1500000L * level * level) } })
                 .outfit(new short[] { 645, 646, 647 })
                 .skillTemp(new int[][] { { Skill.GALICK, 7, 700 }, { Skill.ANTOMIC, 7, 1000 },
                         { Skill.TAI_TAO_NANG_LUONG, 1, 20000 }, { Skill.BIEN_KHI, 7, 60000 } })
@@ -143,7 +143,9 @@ public class SnakeRoad extends Dungeon {
     }
 
     @Override
-    public void update() {
+    public synchronized void update() {
+        super.update();
+        if (closed) return;
         synchronized (bosses) {
             boolean isAllDead = true;
             List<CBoss> list = bosses.stream().collect(Collectors.toList());
@@ -157,19 +159,19 @@ public class SnakeRoad extends Dungeon {
                 finish();
             }
         }
-        super.update();
     }
 
     @Override
     public void join(Player player) {
+        if (closed || player.clan == null || player.clan.snakeRoad != this) return;
         player.setInteractWithKarin(false);
         ZSnakeRoad road = (ZSnakeRoad) find(ConstMap.CON_DUONG_RAN_DOC_143);
         road.enter(player, 1110, 336);
     }
 
     @Override
-    public void finish() {
-        if (!finish) {
+    public synchronized void finish() {
+        if (!closed && !finish) {
             finish = true;
             setTime(60);
             sendNotification("Trận chiến với người Xayda sẽ kết thúc sau 60 giây nữa");
@@ -186,7 +188,7 @@ public class SnakeRoad extends Dungeon {
             for (int i = 0; i < quantity; i++) {
                 int itemID = rc.next();
                 int q = 1;
-                if (itemID == ConstItem.VANG_188) {
+                if (itemID == ConstItem.VANG) {
                     q = 30000;
                 }
                 ItemMap itemMap = new ItemMap(r, itemID, q, 350 + (i * 10), 312, -1);
@@ -209,6 +211,17 @@ public class SnakeRoad extends Dungeon {
                     }
                 }
             }
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        if (closed) return;
+        super.close();
+        synchronized (bosses) {
+            List<CBoss> remaining = new ArrayList<>(bosses);
+            bosses.clear();
+            for (CBoss boss : remaining) boss.leaveMap();
         }
     }
 

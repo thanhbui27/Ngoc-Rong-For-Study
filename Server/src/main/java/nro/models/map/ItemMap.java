@@ -29,7 +29,7 @@ public class ItemMap {
     private long lastTimeMoveToPlayer;
     public boolean isBlackBall;
     public boolean isNamecBall;
-    public boolean isPickedUp;
+    public volatile boolean isPickedUp;
     public boolean isDoanhTraiBall;
 
     public ItemMap(Zone zone, int tempId, int quantity, int x, int y, long playerId) {
@@ -94,23 +94,18 @@ public class ItemMap {
             return;
         }
 
-        if (Util.canDoWithTime(createTime, 20000) && !this.isNamecBall) {
-            if (this.isDoanhTraiBall && Util.canDoWithTime(createTime, 300_000)) {
+        if (this.isDoanhTraiBall) {
+            if (Util.canDoWithTime(createTime, 300_000)) {
                 ItemMapService.gI().removeItemMapAndSendClient(this);
-            } else {
-                if (this.zone.map.mapId != 21 && this.zone.map.mapId != 22
-                        && this.zone.map.mapId != 23 && this.itemTemplate.behaviorId() != 78) {
-                    ItemMapService.gI().removeItemMapAndSendClient(this);
-                }
             }
+            return;
         }
-        if (this.isDoanhTraiBall && Util.canDoWithTime(createTime, 300_000)) {
+
+        if (Util.canDoWithTime(createTime, 20000) && !this.isNamecBall
+                && this.zone.map.mapId != 21 && this.zone.map.mapId != 22 && this.zone.map.mapId != 23
+                && this.itemTemplate.behaviorId() != 78) {
             ItemMapService.gI().removeItemMapAndSendClient(this);
-        } else if (Util.canDoWithTime(createTime, 30000)) {
-            if (this.zone.map.mapId != 21 && this.zone.map.mapId != 22
-                    && this.zone.map.mapId != 23 && this.itemTemplate.behaviorId() != 78) {
-                ItemMapService.gI().removeItemMapAndSendClient(this);
-            }
+            return;
         }
         boolean personalBabyQuestItem = this.itemTemplate.behaviorId() == 78
                 && this.zone.map.mapId >= 42 && this.zone.map.mapId <= 44;

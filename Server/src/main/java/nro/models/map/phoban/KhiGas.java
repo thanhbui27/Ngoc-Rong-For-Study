@@ -125,9 +125,9 @@ public class KhiGas {
 
     public void openKhiGasHuyDiet(Player plOpen, Clan clan, byte level) {
         synchronized (this) {
+            if (isOpened || clan.khiGas != null) return;
             this.level = level;
             this.lastTimeOpen = System.currentTimeMillis();
-            this.isOpened = true;
             this.clan = clan;
             this.clan.timeOpenKhiGas = this.lastTimeOpen;
             this.clan.playerOpenKhiGas = plOpen;
@@ -140,6 +140,7 @@ public class KhiGas {
             isSpawnDrLychee = false;
             isDoneSpawnBoss = false;
             resetKhiGas();
+            this.isOpened = true;
         }
         ChangeMapService.gI().goToKhiGas(plOpen); // xíu sửa
         sendTextKhiGasHuyDiet();
@@ -147,6 +148,7 @@ public class KhiGas {
 
     private void resetKhiGas() {
         for (Zone zone : zones) {
+            zone.clearItems();
             for (TrapMap trap : zone.trapMaps) {
                 trap.dame = this.level * 10000;
             }
@@ -196,6 +198,9 @@ public class KhiGas {
             ChangeMapService.gI().changeMapBySpaceShip(pl, 0, -1, 568);
             ItemTimeService.gI().removeTextKhiGas(pl);
         }
+        for (BossKhiGasHuyDiet boss : new ArrayList<>(bosses)) boss.leaveMap();
+        bosses.clear();
+        for (Zone zone : zones) zone.clearItems();
         if (this.clan != null) this.clan.khiGas = null;
         this.clan = null;
         this.isOpened = false;

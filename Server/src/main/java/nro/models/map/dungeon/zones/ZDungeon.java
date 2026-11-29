@@ -20,6 +20,8 @@ import nro.services.MapService;
 import nro.services.Service;
 import nro.services.func.ChangeMapService;
 import lombok.Getter;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  *
@@ -94,6 +96,13 @@ public abstract class ZDungeon extends Zone {
     }
 
     public void close() {
+        List<Player> snapshot;
+        synchronized (getPlayers()) {
+            snapshot = new ArrayList<>(getPlayers());
+        }
+        for (Player player : snapshot) {
+            ChangeMapService.gI().changeMapBySpaceShip(player, player.gender + 21, -1, -1);
+        }
         map.removeZone(this);
     }
 

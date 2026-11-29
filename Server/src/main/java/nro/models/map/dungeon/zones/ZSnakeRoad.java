@@ -76,7 +76,7 @@ public class ZSnakeRoad extends ZDungeon {
                 ChangeMapService.gI().changeMap(player, z, -1, -1, xGo, yGo, NON_SPACE_SHIP);
             } else {
                 ZSnakeRoad r = (ZSnakeRoad) dungeon.find(next);
-                r.enter(player, xGo, yGo);
+                if (r != null) r.enter(player, xGo, yGo);
             }
         }
     }
@@ -95,9 +95,9 @@ public class ZSnakeRoad extends ZDungeon {
     @Override
     public void initMob(Mob mob) {
         int level = ((SnakeRoad) dungeon).getLevel();
-        int maxHP = mob.point.getHpFull() * 30 * level;
-        mob.point.setHP(maxHP);
+        int maxHP = (int) Math.min(Integer.MAX_VALUE, Math.max(1, (long) mob.point.getHpFull() * 30 * level));
         mob.point.setHpFull(maxHP);
+        mob.point.setHP(maxHP);
         mob.setTiemNang();
     }
 
@@ -114,16 +114,5 @@ public class ZSnakeRoad extends ZDungeon {
         super.playerMove(player, x, y);
     }
 
-    @Override
-    public void close() {
-        List<Player> players = getPlayers();
-        synchronized (players) {
-            players = players.stream().collect(Collectors.toList());
-            for (Player player : players) {
-                ChangeMapService.gI().changeMapBySpaceShip(player, player.gender + 21, -1, -1);
-            }
-        }
-        super.close();
-    }
 
 }

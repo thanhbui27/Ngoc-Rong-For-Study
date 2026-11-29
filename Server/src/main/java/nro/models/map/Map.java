@@ -18,6 +18,7 @@ import nro.utils.Util;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import nro.models.map.phoban.BanDoKhoBau;
 import nro.models.map.phoban.KhiGas;
 import nro.models.npc.NpcManager;
@@ -94,7 +95,7 @@ public class Map implements Runnable {
     }
 
     public void initZone(int number, int maxPlayer) {
-        this.zones = new ArrayList<>();
+        this.zones = new CopyOnWriteArrayList<>();
         int countZone = 1;
         if (this.type == ConstMap.MAP_NORMAL) {
             countZone = number;
@@ -106,7 +107,7 @@ public class Map implements Runnable {
         } else if (this.type == ConstMap.MAP_BAN_DO_KHO_BAU) {
             countZone = BanDoKhoBau.MAX_AVAILABLE;
         } else if (this.type == ConstMap.MAP_KHI_GAS_HUY_DIET) {
-            countZone = BanDoKhoBau.MAX_AVAILABLE;
+            countZone = KhiGas.MAX_AVAILABLE;
         }
         for (int i = 0; i < countZone; i++) {
             Zone zone = null;
@@ -115,9 +116,6 @@ public class Map implements Runnable {
                 DoanhTrai.addZone(i, zone);
             } else {
                 zone = new Zone(this, i, maxPlayer);
-            }
-            if (this.type == ConstMap.MAP_BAN_DO_KHO_BAU) {
-                BanDoKhoBau.addZone(i, zone);
             }
             if (this.type == ConstMap.MAP_BAN_DO_KHO_BAU) {
                 BanDoKhoBau.addZone(i, zone);

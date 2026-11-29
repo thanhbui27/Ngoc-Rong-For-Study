@@ -226,6 +226,8 @@ public class MobService {
     }
 
     public void initMobDoanhTrai(Mob mob, Clan clan) {
+        mob.point.clanMemHighestHp = 0;
+        mob.point.clanMemHighestDame = 0;
         for (ClanMember cm : clan.getMembers()) {
             for (Player pl : clan.membersInGame) {
                 if (pl.id == cm.id && pl.nPoint.hpMax >= mob.point.clanMemHighestHp) {
@@ -233,7 +235,7 @@ public class MobService {
                 }
             }
         }
-        mob.point.dame = mob.point.clanMemHighestHp / mob.point.xHpForDame;
+        mob.point.dame = mob.point.clanMemHighestHp / Math.max(1, mob.point.xHpForDame);
         for (ClanMember cm : clan.getMembers()) {
             for (Player pl : clan.membersInGame) {
                 if (pl.id == cm.id && pl.nPoint.dame >= mob.point.clanMemHighestDame) {
@@ -241,36 +243,43 @@ public class MobService {
                 }
             }
         }
-        mob.point.hp = mob.point.clanMemHighestDame * mob.point.xDameForHp;
+        mob.point.hp = mob.point.maxHp = capMobStat((long) mob.point.clanMemHighestDame * mob.point.xDameForHp);
     }
 
     public void initMobDoanhTrai(Mob mob, long point) {
-        mob.point.hp = mob.point.maxHp = (int) (point / 10);
-        mob.point.dame = mob.point.dame = (int) (point / 200);
+        mob.point.hp = mob.point.maxHp = capMobStat(point / 10);
+        mob.point.dame = capMobStat(point / 200);
     }
 
     public void initMobBanDoKhoBau(Mob mob, byte level) {
-        mob.point.dame = level * 1250 * mob.level * 4;
-        mob.point.maxHp = level * 9472 * mob.level * 2 + level * 4263 * mob.tempId;
+        mob.point.dame = capMobStat((long) level * 1250 * mob.level * 4);
+        long hp = (long) level * 9472 * mob.level * 2 + (long) level * 4263 * mob.tempId;
         if (mob.tempId == 71 || mob.tempId == 72) {
-            mob.point.maxHp *= 18;
+            hp *= 18;
         }
         if (mob.level == 9) {
             mob.lvMob = 1;
-            mob.point.maxHp *= 10;
+            hp *= 10;
         }
+        mob.point.maxHp = capMobStat(hp);
     }
 
     public void initMobKhiGas(Mob mob, byte level) {
 
-        mob.point.dame *= level;
-        mob.point.maxHp *= level;
+        // These mobs derive attack from pDame and HP; always scale the map's original HP.
+        mob.point.dame = 0;
+        long hp = (long) mob.point.getBaseHp() * level;
 
         if (mob.level == 10) {
             mob.lvMob = 1;
-            mob.point.maxHp *= 10;
+            hp *= 10;
         }
+        mob.point.maxHp = capMobStat(hp);
 
+    }
+
+    private int capMobStat(long value) {
+        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, value));
     }
 
     public static void main(String[] args) {

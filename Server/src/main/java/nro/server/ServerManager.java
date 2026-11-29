@@ -237,6 +237,11 @@ public class ServerManager {
                 } catch (Exception e) {
                     Log.error(nro.manager.NamekBallManager.class, e);
                 }
+                try {
+                    DaiHoiVoThuatService.gI().update(System.currentTimeMillis());
+                } catch (Exception e) {
+                    Log.error(DaiHoiVoThuatService.class, e);
+                }
                 long timeUpdate = System.currentTimeMillis() - start;
 
                 if (timeUpdate < 500) {

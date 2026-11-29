@@ -237,6 +237,7 @@ public class MapService {
         }
         Zone mapJoin = null;
         Map map = getMapById(mapId);
+        if (map == null) return null;
         for (Zone zone : map.zones) {
             if (zone.getNumOfPlayers() < Zone.PLAYERS_TIEU_CHUAN_TRONG_MAP) {
                 mapJoin = zone;
@@ -377,6 +378,7 @@ public class MapService {
 
     public void exitMap(Player player) {
         if (player.zone != null) {
+            Zone oldZone = player.zone;
             BlackBallWar.gI().dropBlackBall(player);
             if (player.effectSkill.useTroi) {
                 EffectSkillService.gI().removeUseTroi(player);
@@ -409,6 +411,9 @@ public class MapService {
                 } catch (Exception e) {
                     Log.error(MapService.class, e);
                 }
+            }
+            if (oldZone.map.mapId == 51) {
+                nro.models.map.DaiHoiVoThuat.DaiHoiVoThuatService.gI().leaveArena(player, oldZone);
             }
         }
     }

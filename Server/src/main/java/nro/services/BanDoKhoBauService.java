@@ -20,7 +20,7 @@ public class BanDoKhoBauService {
 
     }
 
-    public static BanDoKhoBauService gI() {
+    public static synchronized BanDoKhoBauService gI() {
         if (i == null) {
             i = new BanDoKhoBauService();
         }
@@ -28,6 +28,7 @@ public class BanDoKhoBauService {
     }
 
     public Zone getMapBanDoKhoBau(Player player, int mapId) {
+        if (player.zone == null || player.nPoint.power < BanDoKhoBau.POWER_CAN_GO_TO_DBKB) return null;
         if (MapService.gI().isMapBanDoKhoBau(player.zone.map.mapId) && !player.isAdmin()) {
             boolean canJoin = true;
             for (Mob mob : player.zone.mobs) {
@@ -49,7 +50,7 @@ public class BanDoKhoBauService {
             }
         }
         Zone zone = null;
-        if (player.clan != null && player.clan.banDoKhoBau != null) {
+        if (player.clan != null && player.clan.banDoKhoBau != null && player.clan.banDoKhoBau.isOpened) {
             for (Zone z : player.clan.banDoKhoBau.zones) {
                 if (z.map.mapId == mapId) {
                     zone = z;
@@ -60,7 +61,8 @@ public class BanDoKhoBauService {
         return zone;
     }
 
-    public void openBanDoKhoBau(Player player, byte level) {
+    public synchronized void openBanDoKhoBau(Player player, byte level) {
+        if (player.isDie() || player.nPoint.power < BanDoKhoBau.POWER_CAN_GO_TO_DBKB) return;
         if (level >= 1 && level <= 110) {
             if (player.clan != null && player.clan.banDoKhoBau == null) {
                 Item item = InventoryService.gI().findItemBagByTemp(player, 611);

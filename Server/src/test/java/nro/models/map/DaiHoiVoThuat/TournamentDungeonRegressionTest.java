@@ -1,0 +1,526 @@
+package nro.models.map.DaiHoiVoThuat;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import nro.consts.ConstItem;
+import nro.consts.ConstMap;
+import nro.models.boss.Boss;
+import nro.models.boss.BossData;
+import nro.models.boss.BossManager;
+import nro.models.boss.boss_doanh_trai.BossDoanhTrai;
+import nro.models.clan.Clan;
+import nro.models.clan.ClanMember;
+import nro.models.item.Item;
+import nro.models.item.ItemOptionTemplate;
+import nro.models.item.ItemTemplate;
+import nro.models.map.ItemMap;
+import nro.models.map.Map;
+import nro.models.map.MapTemplate;
+import nro.models.map.Zone;
+import nro.models.map.dungeon.Dungeon;
+import nro.models.map.dungeon.SnakeRoad;
+import nro.models.map.dungeon.zones.ZDungeon;
+import nro.models.map.dungeon.zones.ZSnakeRoad;
+import nro.models.map.mabu.MabuWar;
+import nro.models.map.phoban.BanDoKhoBau;
+import nro.models.map.phoban.DoanhTrai;
+import nro.models.map.phoban.KhiGas;
+import nro.models.map.zones.Barrack;
+import nro.models.mob.Mob;
+import nro.models.player.Player;
+import nro.models.skill.NClass;
+import nro.models.skill.Skill;
+import nro.models.skill.SkillTemplate;
+import nro.server.Manager;
+import nro.services.BanDoKhoBauService;
+import nro.services.DoanhTraiService;
+import nro.services.ItemService;
+import nro.services.KhiGasHuyDietService;
+import nro.services.MapService;
+import nro.services.MobService;
+import nro.services.func.ChangeMapService;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+/** Synthetic world only: no socket, live account, database, or background event timers. */
+public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
+    private List<Map> savedMaps;
+    private MapTemplate[] savedMapTemplates;
+    private List<ItemTemplate> savedItems;
+    private List<ItemOptionTemplate> savedOptions;
+    private List<NClass> savedClasses;
+    private List<Boss> savedBosses;
+    private List<Boss> savedMabuBosses;
+    private final java.util.Map<NClass, List<SkillTemplate>> savedSkills = new java.util.IdentityHashMap<>();
+    private List<List<Zone>> savedTreasureZones;
+    private int savedEvent;
+    private long savedOpen, savedClose;
+    private Object savedDay;
+    private boolean savedInitBoss, savedClearBoss;
+    private java.util.Map<Zone, Long> savedPending;
+    private final java.util.Map<Long, Player> online = new HashMap<>();
+    private DaiHoiVoThuatService tournament;
+    private long registration, start;
+
+    private static Object field(Object target, String name) throws Exception {
+        Field f = target.getClass().getDeclaredField(name); f.setAccessible(true); return f.get(target);
+    }
+    private static void field(Object target, String name, Object value) throws Exception {
+        Field f = target.getClass().getDeclaredField(name); f.setAccessible(true); f.set(target, value);
+    }
+    private static void invoke(Object target, String name) throws Exception {
+        Method m = target.getClass().getDeclaredMethod(name); m.setAccessible(true); m.invoke(target);
+    }
+    @SuppressWarnings("unchecked")
+    private static java.util.Map<Zone, Long> pending(MabuWar war) throws Exception {
+        return (java.util.Map<Zone, Long>) field(war, "pendingMabu");
+    }
+
+    @Before public void setUp() throws Exception {
+        savedMaps = new ArrayList<>(Manager.MAPS); savedItems = new ArrayList<>(Manager.ITEM_TEMPLATES);
+        savedMapTemplates = Manager.MAP_TEMPLATES; Manager.MAP_TEMPLATES = new MapTemplate[0];
+        savedOptions = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES); savedClasses = new ArrayList<>(Manager.NCLASS);
+        savedBosses = new ArrayList<>(BossManager.BOSSES_IN_GAME); savedEvent = Manager.EVENT_SEVER;
+        savedTreasureZones = BanDoKhoBau.BAN_DO_KHO_BAUS.stream().<List<Zone>>map(d -> new ArrayList<>(d.zones)).toList();
+        Manager.MAPS.clear(); Manager.ITEM_TEMPLATES.clear(); Manager.ITEM_OPTION_TEMPLATES.clear(); Manager.EVENT_SEVER = 0;
+        for (int i = 0; i < 2400; i++) {
+            ItemTemplate t = new ItemTemplate(); t.id = (short)i; t.type = 27; t.name = "fixture"; t.description = "";
+            Manager.ITEM_TEMPLATES.add(t);
+        }
+        Manager.ITEM_TEMPLATES.get(ConstItem.VANG).type = 9;
+        for (int i = 0; i < 300; i++) Manager.ITEM_OPTION_TEMPLATES.add(new ItemOptionTemplate(i, "#", 0));
+        // SkillUtil caches the three class catalogs. Populate its existing catalogs too.
+        while (Manager.NCLASS.size() < 3) Manager.NCLASS.add(new NClass());
+        Class<?> util = Class.forName("nro.utils.SkillUtil");
+        for (String name : new String[]{"nClassTD", "nClassNM", "nClassXD"}) {
+            Field f = util.getDeclaredField(name); f.setAccessible(true);
+            NClass catalog = (NClass)f.get(null);
+            savedSkills.putIfAbsent(catalog, new ArrayList<>(catalog.skillTemplatess));
+            for (int id = 0; id < 28; id++) {
+                if (catalog.getSkillTemplate(id) != null) continue;
+                SkillTemplate template = new SkillTemplate(); template.id = (byte)id;
+                for (int level = 1; level <= 7; level++) {
+                    Skill skill = new Skill(); skill.template = template; skill.point = level;
+                    template.skillss.add(skill);
+                }
+                catalog.skillTemplatess.add(template);
+            }
+        }
+        for (int id : new int[]{0,5,7,13,21,27,45,46,47,48,51,52,53,57,114,115,116,117,118,119,120,137,141,142,143,148,153}) map(id);
+        for (int id : new int[]{ConstMap.CON_DUONG_RAN_DOC, ConstMap.CON_DUONG_RAN_DOC_142,
+                ConstMap.CON_DUONG_RAN_DOC_143, ConstMap.THAN_DIEN, ConstMap.THAP_KARIN,
+                ConstMap.RUNG_KARIN, ConstMap.HOANG_MAC}) {
+            if (MapService.gI().getMapById(id) == null) map(id);
+        }
+        MabuWar war = MabuWar.gI(); savedOpen = MabuWar.TIME_OPEN; savedClose = MabuWar.TIME_CLOSE;
+        savedMabuBosses = new ArrayList<>(war.bosses);
+        savedDay = field(war, "day"); savedInitBoss = war.initBoss; savedClearBoss = war.clearBoss;
+        savedPending = new HashMap<>(pending(war)); pending(war).clear();
+        war.bosses.clear(); war.initBoss = true; war.clearBoss = false;
+        MabuWar.TIME_OPEN = System.currentTimeMillis() - 60000; MabuWar.TIME_CLOSE = System.currentTimeMillis() + 60000;
+        tournament = new DaiHoiVoThuatService() {
+            @Override Player findPlayer(long id) { return online.get(id); }
+            @Override void move(Player player, Zone target, int x) {
+                if (player.zone != null) player.zone.getPlayers().remove(player);
+                player.zone = target; player.location.x = x; target.getPlayers().add(player);
+            }
+        };
+        registration = ZonedDateTime.of(2026, 11, 29, 8, 0, 0, 0, ZoneId.systemDefault()).toInstant().toEpochMilli();
+        start = registration + TimeUnit.MINUTES.toMillis(30);
+        tournament.update(registration);
+    }
+
+    @After public void tearDown() throws Exception {
+        for (Boss boss : new ArrayList<>(BossManager.BOSSES_IN_GAME)) {
+            if (!savedBosses.contains(boss)) { boss.leaveMap(); BossManager.gI().removeBoss(boss); }
+        }
+        BossManager.BOSSES_IN_GAME.clear(); BossManager.BOSSES_IN_GAME.addAll(savedBosses);
+        MabuWar war = MabuWar.gI(); pending(war).clear(); pending(war).putAll(savedPending);
+        war.initBoss = savedInitBoss; war.clearBoss = savedClearBoss; field(war, "day", savedDay);
+        MabuWar.TIME_OPEN = savedOpen; MabuWar.TIME_CLOSE = savedClose; war.bosses.clear(); war.bosses.addAll(savedMabuBosses);
+        Manager.MAP_TEMPLATES = savedMapTemplates;
+        Manager.MAPS.clear(); Manager.MAPS.addAll(savedMaps);
+        Manager.ITEM_TEMPLATES.clear(); Manager.ITEM_TEMPLATES.addAll(savedItems);
+        Manager.ITEM_OPTION_TEMPLATES.clear(); Manager.ITEM_OPTION_TEMPLATES.addAll(savedOptions);
+        Manager.NCLASS.clear(); Manager.NCLASS.addAll(savedClasses); Manager.EVENT_SEVER = savedEvent;
+        for (var entry : savedSkills.entrySet()) {
+            entry.getKey().skillTemplatess.clear(); entry.getKey().skillTemplatess.addAll(entry.getValue());
+        }
+        for (int i = 0; i < savedTreasureZones.size(); i++) {
+            BanDoKhoBau.BAN_DO_KHO_BAUS.get(i).zones.clear();
+            BanDoKhoBau.BAN_DO_KHO_BAUS.get(i).zones.addAll(savedTreasureZones.get(i));
+        }
+        DaiHoiVoThuatManager.gI().lstIDPlayers.clear(); DaiHoiVoThuatManager.gI().lstIDPlayers2.clear();
+    }
+
+    private static Map map(int id) {
+        Map map = new Map(id, "fixture", (byte)0, (byte)0, (byte)0, (byte)0, (byte)0,
+                new int[60][80], new int[]{0}, id == 51 ? 4 : 1, false, 256, new ArrayList<>(), new ArrayList<>());
+        map.npcs = new ArrayList<>(); Manager.MAPS.add(map); return map;
+    }
+    private static Zone zone(int id) { return MapService.gI().getMapById(id).zones.get(0); }
+    private static Player player(long id, Zone zone, Clan clan) {
+        Player p = new Player() {
+            @Override public int version() { return 214; }
+            @Override public boolean isAdmin() { return false; }
+        };
+        p.id = id; p.name = "fixture" + id; p.zone = zone; p.clan = clan; p.isBoss = true;
+        p.nPoint.hp = p.nPoint.hpg = p.nPoint.hpMax = 1000; p.nPoint.dameg = 100;
+        p.nPoint.power = 1000000; p.inventory.gem = 1000; p.inventory.gold = 100000;
+        for (int i = 0; i < 12; i++) p.inventory.itemsBody.add(new Item());
+        return p;
+    }
+    private Player entrant(int id) {
+        Player p = player(id, zone(52), null); online.put(p.id, p); zone(52).getPlayers().add(p);
+        assertTrue(tournament.register(p, registration)); return p;
+    }
+
+    @Test public void duplicateAndStaleRegistrationNeverChargeTwice() throws Exception {
+        Player p = entrant(1); int balance = p.inventory.gem;
+        assertFalse(tournament.register(p, registration)); assertEquals(balance, p.inventory.gem);
+        assertFalse(tournament.register(p, start)); assertEquals(balance + 2, p.inventory.gem);
+        int after = p.inventory.gem; tournament.update(start + 1000); assertEquals(after, p.inventory.gem);
+    }
+
+    @Test public void simultaneousRegistrationHasOneCharge() throws Exception {
+        Player p = player(1, zone(52), null); online.put(p.id, p);
+        var pool = Executors.newFixedThreadPool(2); CountDownLatch gate = new CountDownLatch(1);
+        try {
+            var a = pool.submit(() -> { gate.await(); return tournament.register(p, registration); });
+            var b = pool.submit(() -> { gate.await(); return tournament.register(p, registration); });
+            gate.countDown(); assertTrue(a.get(3, TimeUnit.SECONDS) ^ b.get(3, TimeUnit.SECONDS));
+            assertEquals(998, p.inventory.gem); assertEquals(1, DaiHoiVoThuatManager.gI().lstIDPlayers.size());
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test public void registrationChecksMapPowerMoneyAndCapacity() {
+        Player wrongMap = player(1, zone(27), null);
+        assertFalse(tournament.register(wrongMap, registration)); assertEquals(1000, wrongMap.inventory.gem);
+        Player wrongPower = player(2, zone(52), null); wrongPower.nPoint.power = 1500000;
+        assertFalse(tournament.register(wrongPower, registration));
+        Player poor = player(3, zone(52), null); poor.inventory.gem = 1;
+        assertFalse(tournament.register(poor, registration)); assertEquals(1, poor.inventory.gem);
+        for (int i = 10; i < 18; i++) entrant(i);
+        assertFalse(tournament.register(player(19, zone(52), null), registration));
+        assertNotNull(tournament.textDaiHoi(1500000000L));
+        assertEquals(tournament.hourToTypeDHVT(0), tournament.hourToTypeDHVT(24));
+        assertEquals(" vào lúc 15h", DaiHoiVoThuatManager.gI().timeDHVTnext(14));
+    }
+
+    @Test public void offlineEntrantsAreFilteredAndOddPlayerWaitsForNextRound() {
+        entrant(1); entrant(2); entrant(3); entrant(4); online.remove(4L);
+        tournament.update(start);
+        assertEquals(2, DaiHoiVoThuatManager.gI().lstIDPlayers2.size());
+        assertEquals(1, DaiHoiVoThuatManager.gI().lstIDPlayers.size());
+        assertFalse(DaiHoiVoThuatManager.gI().lstIDPlayers2.contains(4L));
+        tournament.update(start + 5000);
+        for (Long id : DaiHoiVoThuatManager.gI().lstIDPlayers2) assertTrue(online.get(id).lockPK);
+    }
+
+    @Test public void deathResolvesOnceResetsBothFightersAndPaysActualRewards() {
+        Player a = entrant(1), b = entrant(2); tournament.update(start);
+        assertNotEquals(a.location.x, b.location.x);
+        b.nPoint.hp = 0; tournament.update(start + 5000);
+        assertEquals(52, a.zone.map.mapId); assertEquals(52, b.zone.map.mapId);
+        assertFalse(a.lockPK); assertFalse(b.lockPK); assertNull(a._friendGiaoDich); assertNull(b._friendGiaoDich);
+        assertEquals(1100, a.inventory.gem); assertEquals(998, b.inventory.gem);
+        tournament.winRoundDHVT(a, b); tournament.update(start + 65000);
+        assertEquals(1100, a.inventory.gem);
+        assertTrue(DaiHoiVoThuatManager.gI().lstIDPlayers.isEmpty());
+    }
+
+    @Test public void disconnectsAndDifferentArenaCannotWinOrCrash() {
+        Player a = entrant(1), b = entrant(2); tournament.update(start);
+        online.remove(a.id); online.remove(b.id); tournament.update(start + 1000);
+        assertTrue(DaiHoiVoThuatManager.gI().lstIDPlayers2.isEmpty());
+        assertFalse(a.lockPK); assertFalse(b.lockPK); assertEquals(998, a.inventory.gem);
+    }
+
+    @Test public void timeoutUsesHpAndNewHourCannotReceiveOldRoundResult() {
+        Player a = entrant(1), b = entrant(2); tournament.update(start); a.nPoint.hp = 900; b.nPoint.hp = 800;
+        tournament.update(start + 65000); assertEquals(1100, a.inventory.gem);
+        tournament.update(registration + TimeUnit.HOURS.toMillis(1));
+        tournament.winRoundDHVT(a, b); assertEquals(1100, a.inventory.gem);
+        assertTrue(DaiHoiVoThuatManager.gI().lstIDPlayers.isEmpty());
+    }
+
+    @Test public void allPairsFinishBeforeDeclaringChampionAndByeNeverDuplicates() {
+        entrant(1); entrant(2); entrant(3); entrant(4);
+        tournament.update(start);
+        List<Long> active = new ArrayList<>(DaiHoiVoThuatManager.gI().lstIDPlayers2);
+        Player firstWinner = online.get(active.get(0)); online.get(active.get(1)).nPoint.hp = 0;
+        tournament.update(start + 5000); assertEquals(1000, firstWinner.inventory.gem);
+        assertEquals(2, DaiHoiVoThuatManager.gI().lstIDPlayers2.size());
+        online.get(active.get(3)).nPoint.hp = 0; tournament.update(start + 6000);
+        assertEquals(2, DaiHoiVoThuatManager.gI().lstIDPlayers.size());
+        tournament.update(start + 130000); assertEquals(2, DaiHoiVoThuatManager.gI().lstIDPlayers2.size());
+    }
+
+    @Test public void eliteTournamentChargesAndPaysGoldWithoutSpendingGems() {
+        long noon = registration + TimeUnit.HOURS.toMillis(4);
+        tournament.update(noon);
+        Player a = player(1, zone(52), null), b = player(2, zone(52), null);
+        online.put(a.id, a); online.put(b.id, b);
+        assertTrue(tournament.register(a, noon)); assertTrue(tournament.register(b, noon));
+        assertEquals(90000, a.inventory.gold); assertEquals(1000, a.inventory.gem);
+        long round = noon + TimeUnit.MINUTES.toMillis(30);
+        tournament.update(round); b.nPoint.hp = 0; tournament.update(round + 5000);
+        assertEquals(100000, a.inventory.gold); assertEquals(1100, a.inventory.gem);
+        assertEquals(90000, b.inventory.gold);
+    }
+
+    @Test public void championGemsCannotOverflow() {
+        Player a = entrant(1), b = entrant(2); a.inventory.gem = Integer.MAX_VALUE;
+        tournament.update(start); b.nPoint.hp = 0; tournament.update(start + 5000);
+        assertEquals(Integer.MAX_VALUE, a.inventory.gem);
+    }
+
+    @Test public void playersCanOnlyEnterTheirAssignedArena() {
+        Player a = entrant(1), b = entrant(2); tournament.update(start);
+        assertTrue(tournament.canEnterArena(a, a.zone));
+        assertFalse(tournament.canEnterArena(player(3, zone(52), null), a.zone));
+        Zone other = a.zone.map.zones.stream().filter(z -> z != a.zone).findFirst().orElseThrow();
+        assertFalse(tournament.canEnterArena(a, other));
+        b.nPoint.hp = 0; tournament.update(start + 5000);
+        assertFalse(tournament.canEnterArena(a, other));
+    }
+
+    @Test public void leavingArenaImmediatelyForfeitsAndCannotReenterWithOldMatch() {
+        Player a = entrant(1), b = entrant(2); tournament.update(start); Zone arena = a.zone;
+        tournament.leaveArena(b, arena);
+        assertFalse(tournament.canEnterArena(b, arena)); assertFalse(a.lockPK); assertFalse(b.lockPK);
+        assertEquals(1000, a.inventory.gem); assertEquals(998, b.inventory.gem);
+        tournament.leaveArena(b, arena); tournament.update(start + 1000);
+        assertEquals(1100, a.inventory.gem);
+    }
+
+    @Test public void mabuFloorRequiresCurrentMapPointsAndActiveHours() {
+        MabuWar war = MabuWar.gI(); Player p = player(1, zone(114), null);
+        assertFalse(war.canEnter(p, zone(115))); p.addPercentPowerPoint(20);
+        assertTrue(war.canEnter(p, zone(115))); assertFalse(war.canEnter(p, zone(117)));
+        p.zone = zone(115); assertTrue(war.canEnter(p, zone(117))); assertFalse(war.canEnter(p, zone(116)));
+        p.zone = zone(27); assertFalse(war.canEnter(p, zone(120))); assertTrue(war.canEnter(p, zone(114)));
+        MabuWar.TIME_CLOSE = System.currentTimeMillis() - 1; assertFalse(war.canEnter(p, zone(114)));
+    }
+
+    @Test public void mabuOldMenuWithoutPointsDoesNotTeleportOrGrantRuby() {
+        Player p = player(1, zone(114), null); p.sendMenuGotoNextFloorMabuWar = true;
+        MabuWar.gI().advanceFloor(p); assertSame(zone(114), p.zone); assertEquals(0, p.inventory.ruby);
+        p.zone = zone(27); p.addPercentPowerPoint(20); MabuWar.gI().advanceFloor(p);
+        assertSame(zone(27), p.zone); assertEquals(20, p.getPercentPowerPont());
+    }
+
+    @Test public void mabuSuccessfulAdvanceConsumesPointsAndReplayCannotAdvanceAgain() {
+        Player p = player(1, zone(114), null); p.sendMenuGotoNextFloorMabuWar = true;
+        p.addPercentPowerPoint(20); MabuWar.gI().advanceFloor(p);
+        assertSame(zone(115), p.zone); assertEquals(0, p.getPercentPowerPont());
+        assertFalse(p.sendMenuGotoNextFloorMabuWar);
+        int ruby = p.inventory.ruby; MabuWar.gI().advanceFloor(p);
+        assertSame(zone(115), p.zone); assertEquals(ruby, p.inventory.ruby);
+    }
+
+    @Test public void mabuSpawnIsQueuedOnceAndClosingCancelsIt() throws Exception {
+        MabuWar war = MabuWar.gI(); Zone zone = zone(120); zone.percentMabuEgg = 100;
+        war.initMabu(zone); war.initMabu(zone); assertEquals(1, pending(war).size());
+        assertFalse(zone.initBossMabu);
+        MabuWar.TIME_CLOSE = System.currentTimeMillis() - 1; war.updateEvent();
+        assertTrue(pending(war).isEmpty()); assertTrue(war.clearBoss);
+    }
+
+    @Test public void mabuPendingBossSpawnsOnlyOnceInItsOwnZone() throws Exception {
+        MabuWar war = MabuWar.gI(); Zone zone = zone(120); zone.percentMabuEgg = 100;
+        pending(war).put(zone, System.currentTimeMillis() - 1);
+        war.updateEvent(); assertTrue(zone.initBossMabu); assertEquals(1, war.bosses.size());
+        assertSame(zone, war.bosses.get(0).zone);
+        war.initMabu(zone); war.updateEvent(); assertEquals(1, war.bosses.size());
+    }
+
+    @Test public void mabuNewDateResetsEveryZoneAndPendingSpawn() throws Exception {
+        MabuWar war = MabuWar.gI(); Zone zone = zone(120);
+        zone.finishMabuWar = zone.initBossMabu = true; zone.percentMabuEgg = 100;
+        pending(war).put(zone, 1L);
+        Method clock = MabuWar.class.getDeclaredMethod("setTime", long.class); clock.setAccessible(true);
+        clock.invoke(war, System.currentTimeMillis() + TimeUnit.DAYS.toMillis(7));
+        assertFalse(zone.finishMabuWar); assertFalse(zone.initBossMabu); assertEquals(0, zone.percentMabuEgg);
+        assertTrue(pending(war).isEmpty()); assertFalse(war.initBoss); assertFalse(war.clearBoss);
+    }
+
+    @Test public void treasureMapRegistersEachInstanceZoneExactlyOnce() {
+        List<Integer> before = BanDoKhoBau.BAN_DO_KHO_BAUS.stream().map(d -> d.zones.size()).toList();
+        Map map = new Map(135, "treasure", (byte)0, (byte)0, (byte)0, (byte)0, ConstMap.MAP_BAN_DO_KHO_BAU,
+                new int[60][80], new int[]{0}, 1, false, 50, new ArrayList<>(), new ArrayList<>());
+        for (int i = 0; i < BanDoKhoBau.MAX_AVAILABLE; i++) {
+            assertEquals((int)before.get(i) + 1, BanDoKhoBau.BAN_DO_KHO_BAUS.get(i).zones.size());
+            assertSame(map.zones.get(i), BanDoKhoBau.BAN_DO_KHO_BAUS.get(i).zones.get(before.get(i)));
+        }
+    }
+
+    @Test public void directZoneChangeCannotEnterAnotherClansInstance() {
+        Clan clan = new Clan(); Player p = player(1, zone(27), clan); p.isBoss = false;
+        DoanhTrai owned = new DoanhTrai(0); owned.clan = clan; owned.isOpened = true; owned.zones.add(zone(53)); clan.doanhTrai = owned;
+        assertSame(zone(53), ChangeMapService.gI().checkMapCanJoin(p, zone(53)));
+        Zone foreign = new Zone(zone(53).map, 1, 50);
+        assertNull(ChangeMapService.gI().checkMapCanJoin(p, foreign));
+        owned.isOpened = false; assertNull(ChangeMapService.gI().checkMapCanJoin(p, zone(53)));
+        assertNull(ChangeMapService.gI().checkMapCanJoin(p, null));
+        assertNull(MapService.gI().getMapCanJoin(p, 9999));
+    }
+
+    @Test public void gasWithoutTicketOrTreasureBelowPowerCannotOpen() {
+        Clan clan = new Clan(); Player p = player(1, zone(27), clan); p.nPoint.power = 2000000000L;
+        KhiGasHuyDietService.gI().openKhiGas(p, (byte)1); assertNull(clan.khiGas);
+        p.inventory.itemsBag.add(ItemService.gI().createLegacyItem((short)611));
+        p.nPoint.power = 1; BanDoKhoBauService.gI().openBanDoKhoBau(p, (byte)1);
+        assertNull(clan.banDoKhoBau); assertEquals(1, p.inventory.itemsBag.get(0).quantity);
+    }
+
+    @Test public void dojoCannotOpenFromStaleMenuWithoutClanSizeOrTeam() {
+        Clan clan = new Clan(); Player p = player(1, zone(27), clan);
+        DoanhTraiService.gI().openDoanhTrai(p); assertNull(clan.doanhTrai);
+        for (int i = 0; i < 5; i++) clan.members.add(new ClanMember());
+        p.clanMember = new ClanMember(); p.clanMember.joinTime = (int)(System.currentTimeMillis() / 1000 - 3 * 86400);
+        DoanhTraiService.gI().openDoanhTrai(p); assertNull(clan.doanhTrai);
+    }
+
+    @Test public void clearingInstanceItemsInvalidatesOldPickupReferences() {
+        Zone zone = zone(53); ItemMap old = new ItemMap(zone, 16, 1, 20, 20, -1);
+        zone.clearItems(); assertTrue(old.isPickedUp); assertNull(zone.getItemMapByItemMapId(old.itemMapId));
+        assertTrue(zone.getItemMapsForPlayer(player(1, zone, null)).isEmpty());
+    }
+
+    @Test public void doanhTraiBallsLastFiveMinutesAndNormalExpiryDoesNotThrow() {
+        Zone zone = zone(53); ItemMap ball = new ItemMap(zone, 16, 1, 20, 20, -1);
+        ball.isDoanhTraiBall = true; ball.createTime = System.currentTimeMillis() - 60000;
+        ball.update(); assertSame(ball, zone.getItemMapByItemMapId(ball.itemMapId));
+        ball.createTime = System.currentTimeMillis() - 300001; ball.update();
+        assertNull(zone.getItemMapByItemMapId(ball.itemMapId));
+        ItemMap ordinary = new ItemMap(zone, 16, 1, 20, 20, -1);
+        ordinary.createTime = System.currentTimeMillis() - 30000; ordinary.update();
+        assertNull(zone.getItemMapByItemMapId(ordinary.itemMapId));
+    }
+
+    @Test public void gasScalingAlwaysUsesBaseHpAndCannotCompoundAcrossRuns() {
+        Mob mob = new Mob(); mob.level = 10; mob.point.setHpFull(1000000);
+        MobService.gI().initMobKhiGas(mob, (byte)2); assertEquals(20000000, mob.point.maxHp);
+        MobService.gI().initMobKhiGas(mob, (byte)2); assertEquals(20000000, mob.point.maxHp);
+        MobService.gI().initMobKhiGas(mob, (byte)1); assertEquals(10000000, mob.point.maxHp);
+        mob = new Mob(); mob.level = 1; mob.point.setHpFull(100000000);
+        MobService.gI().initMobKhiGas(mob, (byte)110); assertEquals(Integer.MAX_VALUE, mob.point.maxHp);
+    }
+
+    @Test public void treasureEliteScalingCannotOverflow() {
+        Mob mob = new Mob(); mob.level = 9; mob.tempId = 71;
+        MobService.gI().initMobBanDoKhoBau(mob, (byte)110);
+        assertEquals(Integer.MAX_VALUE, mob.point.maxHp); assertTrue(mob.point.dame > 0);
+    }
+
+    @Test public void clanMobDifficultyCanDecreaseWhenInstanceIsReused() {
+        Clan clan = new Clan(); Player p = player(1, zone(27), clan);
+        ClanMember member = new ClanMember(); member.id = 1; clan.members.add(member); clan.membersInGame.add(p);
+        Mob mob = new Mob(); p.nPoint.dame = 2000000000; p.nPoint.hpMax = 2000000000;
+        MobService.gI().initMobDoanhTrai(mob, clan); assertEquals(Integer.MAX_VALUE, mob.point.maxHp);
+        p.nPoint.dame = 10; p.nPoint.hpMax = 100;
+        MobService.gI().initMobDoanhTrai(mob, clan);
+        assertEquals(100, mob.point.maxHp); assertEquals(100, mob.point.hp); assertEquals(2, mob.point.dame);
+    }
+
+    @Test public void barrackScalingUsesLongPlayerStatsAndCapsMonsterHp() {
+        Barrack barrack = new Barrack(zone(53).map, 0, 50);
+        Mob mob = new Mob(); mob.point.setHpFull(1000); mob.point.setHP(1000); barrack.addMob(mob);
+        Player boss = player(2, barrack, null); barrack.addPlayer(boss);
+        Player p = player(1, barrack, null); p.isBoss = false; p.nPoint.dame = Integer.MAX_VALUE;
+        barrack.addPlayer(p);
+        assertEquals(Integer.MAX_VALUE, mob.point.hp); assertEquals(Integer.MAX_VALUE, boss.nPoint.hpMax);
+    }
+
+    @Test public void highHpMobDamageAndPotentialRemainPositiveAndHpCanRecover() throws Exception {
+        Mob mob = new Mob(); mob.point.setHpFull(Integer.MAX_VALUE); mob.pDame = 100; mob.pTiemNang = 100;
+        for (int i = 0; i < 100; i++) assertTrue(mob.point.getDameAttack() > 0);
+        mob.setTiemNang(); assertTrue((long)field(mob, "maxTiemNang") > 1000000000L);
+        mob.point.setHP(-1); assertEquals(0, mob.point.getHP());
+        mob.point.hp = -1; mob.point.setHP(100); assertEquals(100, mob.point.getHP());
+    }
+
+    @Test public void doanhTraiCompletionChecksBossesAndIsIdempotent() {
+        Clan clan = new Clan(); DoanhTrai dt = new DoanhTrai(0); dt.clan = clan; dt.isOpened = true; clan.doanhTrai = dt;
+        dt.zones.add(zone(57)); dt.zones.add(zone(53)); Player p = player(1, zone(57), clan);
+        BossDoanhTrai boss = new BossDoanhTrai(-900001, BossData.builder().name("fixture")
+                .typeHp(Boss.HP_NORMAL).typeDame(Boss.DAME_NORMAL).hp(new int[][]{{100}}).dame(1)
+                .outfit(new short[]{0,0,0}).skillTemp(new int[][]{}).build(), dt) {};
+        dt.bosses.add(boss);
+        assertFalse(dt.complete(p)); boss.nPoint.hp = 0;
+        assertTrue(dt.complete(p)); assertFalse(dt.complete(p));
+        assertEquals(1, zone(53).getItemMapsForPlayer(p).size());
+    }
+
+    @Test public void closedInstancesRemoveDropsBossesAndClanReferences() throws Exception {
+        Clan clan = new Clan(); DoanhTrai dt = new DoanhTrai(0); dt.clan = clan; dt.isOpened = true; clan.doanhTrai = dt;
+        dt.zones.add(zone(53)); new ItemMap(zone(53), 16, 1, 20, 20, -1);
+        invoke(dt, "finish"); invoke(dt, "finish");
+        assertNull(clan.doanhTrai); assertTrue(clan.haveGoneDoanhTrai); assertFalse(dt.isOpened);
+        assertTrue(zone(53).getItemMapsForPlayer(player(1, zone(53), clan)).isEmpty());
+        BanDoKhoBau treasure = new BanDoKhoBau(0); treasure.clan = clan; treasure.isOpened = true; clan.banDoKhoBau = treasure;
+        treasure.doneBDKB_byAdmin(); treasure.doneBDKB_byAdmin(); assertNull(clan.banDoKhoBau);
+        KhiGas gas = new KhiGas(0); gas.clan = clan; gas.isOpened = true; clan.khiGas = gas;
+        gas.doneKG_byAdmin(); gas.doneKG_byAdmin(); assertNull(clan.khiGas);
+    }
+
+    @Test public void reusedDoanhTraiClearsCompletionAndTimerFlags() throws Exception {
+        DoanhTrai dt = new DoanhTrai(0); dt.clan = new Clan(); dt.isHaveDoneDoanhTrai = true;
+        dt.doneSendTextAgain = true; dt.lastTimeDoneDoanhTrai = 1;
+        invoke(dt, "resetDoanhTrai");
+        assertFalse(dt.isHaveDoneDoanhTrai); assertFalse(dt.doneSendTextAgain); assertEquals(0, dt.lastTimeDoneDoanhTrai);
+        assertEquals(8, dt.bosses.size());
+    }
+
+    @Test public void snakeRoadAtMaximumLevelNeverOverflowsHp() {
+        SnakeRoad road = new SnakeRoad(110);
+        assertEquals(7, road.getBosses().size());
+        assertEquals(Integer.MAX_VALUE, road.getBoss(5).nPoint.hpMax);
+        assertEquals(Integer.MAX_VALUE, road.getBoss(6).nPoint.hpMax);
+        Mob mob = new Mob(); mob.point.setHpFull(100000000); mob.point.setHP(100000000);
+        ((ZSnakeRoad)road.find(ConstMap.HOANG_MAC)).initMob(mob);
+        assertEquals(Integer.MAX_VALUE, mob.point.getHpFull()); assertEquals(Integer.MAX_VALUE, mob.point.getHP());
+        road.close(); assertTrue(road.getBosses().isEmpty());
+    }
+
+    @Test public void privateSnakeZoneRejectsForeignClansAndClosedDungeons() {
+        SnakeRoad road = new SnakeRoad(1); Clan owner = new Clan(); owner.snakeRoad = road;
+        Player p = player(1, zone(27), owner); p.isBoss = false;
+        ZDungeon zone = road.find(ConstMap.CON_DUONG_RAN_DOC_143);
+        assertSame(zone, ChangeMapService.gI().checkMapCanJoin(p, zone));
+        assertNull(ChangeMapService.gI().checkMapCanJoin(p, road.find(ConstMap.HOANG_MAC)));
+        p.clan = new Clan(); assertNull(ChangeMapService.gI().checkMapCanJoin(p, zone));
+        p.clan = owner; road.close(); assertNull(ChangeMapService.gI().checkMapCanJoin(p, zone));
+    }
+
+    @Test public void dungeonTimeoutUsesElapsedTimeAndRemovesEveryPrivateZone() throws Exception {
+        SnakeRoad road = new SnakeRoad(1); List<ZDungeon> zones = new ArrayList<>(road.getZones());
+        Field expiry = Dungeon.class.getDeclaredField("expiresAt"); expiry.setAccessible(true); long end = expiry.getLong(road);
+        road.update(end - 1); assertFalse(road.isClosed());
+        road.update(end); assertTrue(road.isClosed()); assertTrue(road.getBosses().isEmpty());
+        for (ZDungeon zone : zones) assertFalse(zone.map.zones.contains(zone));
+        road.update(end + 5000); assertTrue(road.isClosed());
+    }
+
+    @Test public void dailyLimitsReopenOnlyClosedRunsFromPreviousDates() {
+        Clan clan = new Clan(); long now = System.currentTimeMillis();
+        clan.timeOpenDoanhTrai = now; clan.haveGoneDoanhTrai = true;
+        clan.snakeRoad = new SnakeRoad(1); clan.snakeRoad.close();
+        clan.refreshDungeonDailyLimits(now); assertTrue(clan.haveGoneDoanhTrai); assertNotNull(clan.snakeRoad);
+        clan.refreshDungeonDailyLimits(now + TimeUnit.DAYS.toMillis(1));
+        assertFalse(clan.haveGoneDoanhTrai); assertNull(clan.snakeRoad);
+    }
+
+    @Test(expected = IllegalArgumentException.class) public void snakeRoadRejectsInvalidLevel() { new SnakeRoad(0); }
+}

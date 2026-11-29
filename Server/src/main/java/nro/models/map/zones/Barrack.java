@@ -50,8 +50,8 @@ public class Barrack extends Zone {
             for (Player pl : bosses) {
                 if (!pl.isDie()) {
                     if (pl.nPoint != null) {
-                        pl.nPoint.hp = pl.nPoint.hpMax = (int) maxPoint;
-                        pl.nPoint.dame = (int) (maxPoint / 40);
+                        pl.nPoint.hp = pl.nPoint.hpMax = (int) Math.min(Integer.MAX_VALUE, maxPoint);
+                        pl.nPoint.dame = (int) Math.min(Integer.MAX_VALUE, maxPoint / 40);
                         pl.nPoint.setAttributeOverLimit();
                     }
                 }
@@ -69,7 +69,7 @@ public class Barrack extends Zone {
                 long point = 0;
                 if (p.nPoint != null) {
                     point += p.nPoint.hpMax;
-                    point += p.nPoint.dame * 500;
+                    point += p.nPoint.dame * 500L;
                 }
                 if (point > max) {
                     max = point;

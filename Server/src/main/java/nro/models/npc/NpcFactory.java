@@ -3483,6 +3483,7 @@ public class NpcFactory {
                                                                     "Phải tham gia bang hội ít nhất 1 ngày mới có thể tham gia!");
                                                             return;
                                                         }
+                                                        player.clan.refreshDungeonDailyLimits(System.currentTimeMillis());
                                                         if (player.clan.snakeRoad == null) {
                                                             this.createOtherMenu(player, ConstNpc.MENU_CHON_CAP_DO,
                                                                     "Hãy mau trở về bằng con đường rắn độc\nbọn Xayda đã đến Trái Đất",
@@ -3511,13 +3512,14 @@ public class NpcFactory {
                                                 case 0:
                                                     if (player.clan != null) {
                                                         synchronized (player.clan) {
+                                                            player.clan.refreshDungeonDailyLimits(System.currentTimeMillis());
                                                             if (player.clan.snakeRoad == null) {
                                                                 int level = Byte.parseByte(
                                                                         String.valueOf(PLAYERID_OBJECT.get(player.id)));
                                                                 SnakeRoad road = new SnakeRoad(level);
                                                                 ServerManager.gI().getDungeonManager().addDungeon(road);
-                                                                road.join(player);
                                                                 player.clan.snakeRoad = road;
+                                                                road.join(player);
                                                             } else {
                                                                 player.clan.snakeRoad.join(player);
                                                             }
@@ -3573,11 +3575,8 @@ public class NpcFactory {
                         public void openBaseMenu(Player player) {
                             if (canOpenNpc(player)) {
                                 if (this.mapId == 57) {
-                                    if (player.zone.isCheckKilledAll(57)
-                                            && !player.clan.doanhTrai.isHaveDoneDoanhTrai) {
-                                        player.clan.doanhTrai.isHaveDoneDoanhTrai = true;
-                                        player.clan.doanhTrai.lastTimeDoneDoanhTrai = System.currentTimeMillis();
-                                        player.clan.doanhTrai.DropNgocRong();
+                                    if (player.clan != null && player.clan.doanhTrai != null
+                                            && player.clan.doanhTrai.complete(player)) {
                                         Service.getInstance().sendThongBao(player,
                                                 "Trại Độc Nhãn đã bị tiêu diệt, bạn có 5 phút để tìm kiếm viên ngọc rồng 4 sao trước khi phi thuyền đến đón");
                                         NpcService.gI().createTutorial(player, avartar,
@@ -3892,6 +3891,7 @@ public class NpcFactory {
                     new Npc(mapId, status, cx, cy, tempId, avartar) {
                         @Override
                         public void openBaseMenu(Player player) {
+                            if (player.clan != null) player.clan.refreshDungeonDailyLimits(System.currentTimeMillis());
                             if (canOpenNpc(player)) {
                                 if (player.clan == null) {
                                     this.createOtherMenu(player, ConstNpc.MENU_KHONG_CHO_VAO_DT,
@@ -3915,7 +3915,7 @@ public class NpcFactory {
                                      * return;
                                      * }
                                      */
-                                    if (!player.clan.haveGoneDoanhTrai && player.clan.timeOpenDoanhTrai != 0) {
+                                    if (player.clan.doanhTrai != null && player.clan.doanhTrai.isOpened) {
                                         createOtherMenu(player, ConstNpc.MENU_VAO_DT,
                                                 "Bang hội của ngươi đang đánh trại độc nhãn\n" + "Thời gian còn lại là "
                                                         + TimeUtil.chuyenDoiTuGiaySangPhut(
@@ -5377,51 +5377,7 @@ public class NpcFactory {
                                         }
                                         return;
                                     case ConstNpc.DANG_KY_DAI_HOI_VO_THUAT:
-                                        switch (select) {
-                                            case 0:
-                                                if (DaiHoiVoThuatService.gI().canRegisDHVT(player.nPoint.power)) {
-                                                    if (DaiHoiVoThuatManager.gI().lstIDPlayers.size() < 256) {
-                                                        if (DaiHoiVoThuatManager.gI().typeDHVT == (byte) 5
-                                                                && player.inventory.gold >= 10000) {
-                                                            if (DaiHoiVoThuatManager.gI().isAssignDHVT(player.id)) {
-                                                                Service.getInstance().sendThongBao(player,
-                                                                        "Bạn đã đăng ký tham gia đại hội võ thuật rồi");
-                                                            } else {
-                                                                player.inventory.gold -= 10000;
-                                                                Service.getInstance().sendMoney(player);
-                                                                Service.getInstance().sendThongBao(player,
-                                                                        "Bạn đã đăng ký thành công, nhớ có mặt tại đây trước giờ thi đấu");
-                                                                DaiHoiVoThuatManager.gI().lstIDPlayers.add(player.id);
-                                                            }
-                                                        } else if (DaiHoiVoThuatManager.gI().typeDHVT > (byte) 0
-                                                                && DaiHoiVoThuatManager.gI().typeDHVT < (byte) 5
-                                                                && player.inventory.gem >= (int) (2
-                                                                        * DaiHoiVoThuatManager.gI().typeDHVT)) {
-                                                            if (DaiHoiVoThuatManager.gI().isAssignDHVT(player.id)) {
-                                                                Service.getInstance().sendThongBao(player,
-                                                                        "Bạn đã đăng ký tham gia đại hội võ thuật rồi");
-                                                            } else {
-                                                                player.inventory.gem -= (int) (2
-                                                                        * DaiHoiVoThuatManager.gI().typeDHVT);
-                                                                Service.getInstance().sendMoney(player);
-                                                                Service.getInstance().sendThongBao(player,
-                                                                        "Bạn đã đăng ký thành công, nhớ có mặt tại đây trước giờ thi đấu");
-                                                                DaiHoiVoThuatManager.gI().lstIDPlayers.add(player.id);
-                                                            }
-                                                        } else {
-                                                            Service.getInstance().sendThongBao(player,
-                                                                    "Không đủ vàng ngọc để đăng ký thi đấu");
-                                                        }
-                                                    } else {
-                                                        Service.getInstance().sendThongBao(player,
-                                                                "Hiện tại đã đạt tới số lượng người đăng ký tối đa, xin hãy chờ đến giải sau");
-                                                    }
-
-                                                } else {
-                                                    NpcService.gI().createTutorial(player, avartar,
-                                                            DaiHoiVoThuatService.gI().textDaiHoi2(player.nPoint.power));
-                                                }
-                                        }
+                                        if (select == 0) DaiHoiVoThuatService.gI().register(player);
                                         return;
                                     case ConstNpc.MENU_NHAN_RUONG:
                                         switch (select) {
@@ -6145,35 +6101,7 @@ public class NpcFactory {
                         }
                         break;
                     case ConstNpc.MENU_MABU_WAR:
-                        if (select == 0) {
-                            if (player.zone.finishMabuWar) {
-                                ChangeMapService.gI().changeMapBySpaceShip(player, player.gender + 21, -1, 250);
-                            } else if (player.zone.map.mapId == 119) {
-                                Zone zone = MabuWar.gI().getMapLastFloor(120);
-                                if (zone != null) {
-                                    ChangeMapService.gI().changeMap(player, zone, 354, 240);
-                                } else {
-                                    Service.getInstance().sendThongBao(player,
-                                            "Trận đại chiến đã kết thúc, tàu vận chuyển sẽ đưa bạn về nhà");
-                                    ChangeMapService.gI().changeMapBySpaceShip(player, player.gender + 21, -1, 250);
-                                }
-                            } else {
-                                int idMapNextFloor = player.zone.map.mapId == 115 ? player.zone.map.mapId + 2
-                                        : player.zone.map.mapId + 1;
-                                ChangeMapService.gI().changeMap(player, idMapNextFloor, -1, 354, 240);
-                            }
-                            player.resetPowerPoint();
-                            player.sendMenuGotoNextFloorMabuWar = false;
-                            Service.getInstance().sendPowerInfo(player, "TL", player.getPowerPoint());
-                            if (Util.isTrue(1, 30)) {
-                                player.inventory.ruby += 1;
-                                PlayerService.gI().sendInfoHpMpMoney(player);
-                                Service.getInstance().sendThongBao(player, "Bạn nhận được 1 Hồng Ngọc");
-                            } else {
-                                Service.getInstance().sendThongBao(player,
-                                        "Bạn đen vô cùng luôn nên không nhận được gì cả");
-                            }
-                        }
+                        if (select == 0) MabuWar.gI().advanceFloor(player);
                         break;
                     case ConstNpc.IGNORE_MENU:
 
