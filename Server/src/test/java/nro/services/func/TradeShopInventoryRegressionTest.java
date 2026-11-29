@@ -440,13 +440,72 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         buy(p, it); assertEquals(60, p.inventory.itemsBag.size()); assertEquals(8000, p.inventory.gem);
     }
     @Test public void lockedGoldSalePaysOnlyForOneConsumedUnit() {
-        Player p = player(); p.inventory.itemsBag.set(0, item(2011, 100)); ShopService.gI().sellItem(p, 1, 0);
+        Player p = player(); p.inventory.itemsBag.set(0, item(2011, 100));
+        ShopService.gI().showConfirmSellItem(p,1,-4); ShopService.gI().sellItem(p, 1, 0);
         assertEquals(99, count(p.inventory.itemsBag, 2011)); assertEquals(1001, p.inventory.gold);
+    }
+    @Test public void shopExchangeCanConsumeRequiredMaterialAcrossSeparateStacksInAFullBag() throws Exception {
+        Player p=player();p.inventory.itemsBag=new ArrayList<>(List.of(item(100,2,30,0),item(100,3)));
+        ItemShop offer=listing(p,101,25,10,100,5);directBuy(p,offer);
+        assertEquals(0,count(p.inventory.itemsBag,100));assertEquals(1,count(p.inventory.itemsBag,101));
+        assertEquals(975,p.inventory.gold);assertEquals(990,p.inventory.gem);
+    }
+    @Test public void shopExchangeWithInsufficientCombinedMaterialDoesNotConsumeEitherStack() throws Exception {
+        Player p=player();p.inventory.itemsBag=new ArrayList<>(List.of(item(100,2,30,0),item(100,2)));
+        ItemShop offer=listing(p,101,25,10,100,5);directBuy(p,offer);
+        assertEquals(4,count(p.inventory.itemsBag,100));assertEquals(0,count(p.inventory.itemsBag,101));
+        assertEquals(1000,p.inventory.gold);assertEquals(1000,p.inventory.gem);
     }
     @Test public void invalidOrOverCapSaleKeepsTheItem() {
         Player p = player(); p.inventory.itemsBag.set(0, item(100, 5)); ShopService.gI().sellItem(p, 99, 0);
-        p.inventory.gold = p.inventory.getGoldLimit(); ShopService.gI().sellItem(p, 1, 0);
+        p.inventory.gold = p.inventory.getGoldLimit(); ShopService.gI().showConfirmSellItem(p,1,-4); ShopService.gI().sellItem(p, 1, 0);
         assertEquals(5, count(p.inventory.itemsBag, 100)); assertEquals(p.inventory.getGoldLimit(), p.inventory.gold);
+    }
+    @Test public void saleRequiresAFreshConfirmationAndCannotSellTheNextItemOnReplay() {
+        Player p=player();p.inventory.itemsBag.set(0,item(100,5));p.inventory.itemsBag.set(1,item(101,7));
+        ShopService.gI().sellItem(p,1,0);assertEquals(5,count(p.inventory.itemsBag,100));
+        ShopService.gI().showConfirmSellItem(p,1,-4);ShopService.gI().sellItem(p,1,0);ShopService.gI().sellItem(p,1,0);
+        assertEquals(0,count(p.inventory.itemsBag,100));assertEquals(7,count(p.inventory.itemsBag,101));assertEquals(1005,p.inventory.gold);
+    }
+    @Test public void staleSaleNeverSellsAReplacementOrModifiedStack() {
+        Player p=player();p.inventory.itemsBag.set(0,item(100,5));ShopService.gI().showConfirmSellItem(p,1,-4);
+        p.inventory.itemsBag.set(0,item(101,7));ShopService.gI().sellItem(p,1,0);
+        assertEquals(7,count(p.inventory.itemsBag,101));assertEquals(1000,p.inventory.gold);
+        ShopService.gI().showConfirmSellItem(p,1,-4);p.inventory.itemsBag.get(0).quantity=8;ShopService.gI().sellItem(p,1,0);
+        assertEquals(8,count(p.inventory.itemsBag,101));assertEquals(1000,p.inventory.gold);
+    }
+    @Test public void sellingAChargedItemRemovesTheWholePhysicalItem() {
+        Player p=player();p.inventory.itemsBag.set(0,item(933,1,31,100));ShopService.gI().showConfirmSellItem(p,1,-4);
+        ShopService.gI().sellItem(p,1,0);assertEquals(0,count(p.inventory.itemsBag,933));assertEquals(1001,p.inventory.gold);
+    }
+    @Test public void refreshFailureDoesNotLeaveASoldItemWithoutItsPayment() {
+        Player p=player();p.inventory.itemsBag.set(0,item(100,5));ShopService.gI().showConfirmSellItem(p,1,-4);
+        p.nPoint=new NPoint(p){@Override public void refreshEquipmentBonuses(){throw new IllegalStateException("Synthetic sale refresh failure");}};
+        try{ShopService.gI().sellItem(p,1,0);}catch(IllegalStateException expected){}
+        assertEquals(0,count(p.inventory.itemsBag,100));assertEquals(1005,p.inventory.gold);
+        ShopService.gI().sellItem(p,1,0);assertEquals(1005,p.inventory.gold);
+    }
+    @Test public void luckyBoxRefreshFailureCannotGrantTheSameRewardTwice() {
+        Player p=player();p.inventory.itemsBoxCrackBall.add(item(100,5));p.iDMark.setShopId(ConstNpc.SIDE_BOX_LUCKY_ROUND);
+        p.nPoint=new NPoint(p){@Override public void refreshEquipmentBonuses(){throw new IllegalStateException("Synthetic reward refresh failure");}};
+        try{ShopService.gI().buyItem(p,(byte)0,0);}catch(IllegalStateException expected){}
+        ShopService.gI().buyItem(p,(byte)0,0);assertEquals(5,count(p.inventory.itemsBag,100));
+        assertFalse(p.inventory.itemsBoxCrackBall.get(0).isNotNullItem());
+    }
+    @Test public void warehouseRoundTripKeepsExpiryAndBothDifferentOptionStacks() {
+        Player p=player();Item first=item(100,5,93,7,50,10),second=item(100,3,93,7,50,20);first.createTime=123;second.createTime=456;
+        p.inventory.itemsBag.set(0,first);p.inventory.itemsBox.set(0,second);inventory.itemBagToBox(p,0);
+        assertEquals(0,count(p.inventory.itemsBag,100));assertEquals(8,count(p.inventory.itemsBox,100));
+        inventory.itemBoxToBodyOrBag(p,0);inventory.itemBoxToBodyOrBag(p,1);
+        assertEquals(8,count(p.inventory.itemsBag,100));assertEquals(0,count(p.inventory.itemsBox,100));
+        assertTrue(p.inventory.itemsBag.stream().anyMatch(i->i.isNotNullItem()&&i.createTime==123&&i.quantity==5));
+        assertTrue(p.inventory.itemsBag.stream().anyMatch(i->i.isNotNullItem()&&i.createTime==456&&i.quantity==3));
+    }
+    @Test public void warehouseCannotConsumeSourceWhenDestinationCannotFitItsWholeStack() {
+        Player p=player();Item source=item(100,100);p.inventory.itemsBag=new ArrayList<>(List.of(source));p.inventory.itemsBox=slots(1);
+        inventory.itemBagToBox(p,0);assertSame(source,p.inventory.itemsBag.get(0));assertEquals(100,source.quantity);assertEquals(0,count(p.inventory.itemsBox,100));
+        p.inventory.itemsBox=new ArrayList<>(List.of(item(101,100)));inventory.itemBoxToBodyOrBag(p,0);
+        assertEquals(100,count(p.inventory.itemsBox,101));assertEquals(0,count(p.inventory.itemsBag,101));
     }
     @Test public void luckyBoxClaimFailureKeepsRewardAndClaimAllSkipsEmptySlots() {
         Player p = player(); Manager.ITEM_TEMPLATES.get(189).type = 9; p.inventory.gold = p.inventory.getGoldLimit();

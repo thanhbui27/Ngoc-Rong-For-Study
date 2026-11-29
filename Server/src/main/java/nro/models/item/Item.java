@@ -118,25 +118,18 @@ public boolean isDTL() {
     }
 
     public boolean canConsign() {
-        byte type = template.type;
-        for (ItemOption o : itemOptions) {
-            int optionId = o.optionTemplate.id;
-            if (template.behaviorId() != ConstItem.THOI_VANG && type != 5 && type == 12 || type == 33 || type == 29 || type == 27 ||  ((optionId == 86 || optionId == 87))) {
-                return true;
-            }
-        }
-        return false;
+        if (!isNotNullItem() || quantity <= 0 || template.behaviorId() == ConstItem.THOI_VANG) return false;
+        if (template.type == 5 || template.type == 11 || template.type == 21 || template.type == 23 || template.type == 24) return false;
+        boolean marked = itemOptions.stream().anyMatch(o -> o.optionTemplate.id == 86 || o.optionTemplate.id == 87);
+        if (marked) return true;
+        if (itemOptions.stream().anyMatch(o -> o.optionTemplate.id == 30)) return false;
+        return template.type == 12 || template.type == 33 || template.type == 29 || template.type == 27;
     }
     
     public boolean canConsign2() {
-        byte type = template.type;
-        for (ItemOption o : itemOptions) {
-            int optionId = o.optionTemplate.id;
-            if (type == 5) {
-                return true;
-            }
-        }
-        return false;
+        return isNotNullItem() && quantity > 0 && template.type == 5
+                && (itemOptions.stream().noneMatch(o -> o.optionTemplate.id == 30)
+                    || itemOptions.stream().anyMatch(o -> o.optionTemplate.id == 86 || o.optionTemplate.id == 87));
     }
 
     public void dispose() {

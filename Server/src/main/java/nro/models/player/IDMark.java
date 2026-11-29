@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 import nro.consts.ConstNpc;
 import nro.models.npc.Npc;
+import nro.models.item.Item;
 
 /**
  *
@@ -12,6 +13,11 @@ import nro.models.npc.Npc;
  *
  */
 public class IDMark {
+
+    public record Sale(int where, int index, Item item, Item snapshot) { }
+    @Getter
+    @Setter
+    private Sale pendingSale;
 
     private int typeChangeMap; // capsule, ngọc rồng đen...
     private int indexMenu; // menu npc
