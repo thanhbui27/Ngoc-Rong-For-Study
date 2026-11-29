@@ -1,0 +1,77 @@
+package nro.models.player;
+
+import nro.models.item.Item;
+import nro.models.item.ItemOption;
+import nro.models.item.ItemOptionTemplate;
+import nro.models.item.ItemTemplate;
+import nro.models.map.Zone;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class CuteDamageAuraTest {
+    private static Player wearer(Zone zone, int x, int percent) {
+        Player player = new Player();
+        player.zone = zone;
+        player.location.x = (short) x;
+        player.location.y = 0;
+        player.nPoint.hp = 100;
+        for (int slot = 0; slot < 6; slot++) player.inventory.itemsBody.add(new Item());
+        if (percent > 0) {
+            Item costume = new Item();
+            costume.template = new ItemTemplate();
+            costume.template.type = 5;
+            ItemOption option = new ItemOption();
+            option.optionTemplate = new ItemOptionTemplate(244, "Cute +#%", 0);
+            option.param = percent;
+            costume.itemOptions.add(option);
+            player.inventory.itemsBody.set(5, costume);
+        }
+        if (zone != null) zone.getNotBosses().add(player);
+        return player;
+    }
+
+    @Test public void liveAuraStopsOnLeavingRangeRemovingCostumeDeathOrChangingZone() {
+        Zone zone = new Zone(null, 0, 10);
+        Player recipient = wearer(zone, 0, 0);
+        Player source = wearer(zone, 200, 21);
+        assertEquals(21, CuteDamageAura.strongestBonus(recipient));
+        source.location.x = 201;
+        assertEquals(0, CuteDamageAura.strongestBonus(recipient));
+        source.location.x = 200;
+        source.nPoint.hp = 0;
+        assertEquals(0, CuteDamageAura.strongestBonus(recipient));
+        source.nPoint.hp = 100;
+        source.zone = new Zone(null, 1, 10);
+        assertEquals(0, CuteDamageAura.strongestBonus(recipient));
+        source.zone = zone;
+        source.inventory.itemsBody.set(5, new Item());
+        assertEquals(0, CuteDamageAura.strongestBonus(recipient));
+    }
+
+    @Test public void multipleAurasUseTheStrongestAndDoNotDoubleTheWearersBonus() {
+        Zone zone = new Zone(null, 0, 10);
+        Player wearer = wearer(zone, 0, 21);
+        wearer(zone, 10, 21);
+        assertEquals(21, CuteDamageAura.strongestBonus(wearer));
+        wearer(zone, 10, 30);
+        assertEquals(30, CuteDamageAura.strongestBonus(wearer));
+    }
+
+    @Test public void liveDamageRecalculationPreservesOtherModifiersAndCachedStats() throws Exception {
+        Player player = wearer(null, 0, 21);
+        player.isBoss = true; // Skip server-global attributes in this isolated calculation.
+        player.nPoint.dameg = 1000;
+        player.nPoint.dameAdd = 100;
+        player.nPoint.dame = 9000;
+        player.nPoint.tlDame.add(24);
+        var calculate = NPoint.class.getDeclaredMethod("calculateDame", int.class);
+        calculate.setAccessible(true);
+        assertEquals(1595, calculate.invoke(player.nPoint, 21));
+        assertEquals(1694, calculate.invoke(player.nPoint, 30));
+        assertEquals(9000, player.nPoint.dame);
+        player.itemTime.isUseCuongNo = true;
+        assertEquals(3190, calculate.invoke(player.nPoint, 21));
+        assertEquals(3388, calculate.invoke(player.nPoint, 30));
+        assertEquals(9000, player.nPoint.dame);
+    }
+}

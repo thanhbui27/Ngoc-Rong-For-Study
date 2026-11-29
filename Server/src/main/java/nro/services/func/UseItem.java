@@ -276,6 +276,9 @@ public class UseItem {
             return;
         }
         if (item.template.strRequire <= pl.nPoint.power) {
+            if (LuckyGiftService.open(pl, item)) {
+                return;
+            }
             int type = item.getType();
             if (type == 6) {
                 InventoryService.gI().eatPea(pl);

@@ -144,6 +144,7 @@ public class NPoint {
      * Tỉ lệ sức đánh đẹp cộng thêm cho bản thân và người xung quanh
      */
     public List<Integer> tlSDDep;
+    public int cuteDamagePercent;
 
     /**
      * Tỉ lệ giảm sức đánh
@@ -344,6 +345,9 @@ public class NPoint {
                 break;
             case 117: // Đẹp +#% SĐ cho mình và người xung quanh
                 this.tlSDDep.add(io.param);
+                break;
+            case 244: // Cute +#% SĐ cho mình và người xung quanh
+                this.cuteDamagePercent = Math.max(this.cuteDamagePercent, io.param);
                 break;
             case 147: // +#% sức đánh
                 this.tlDame.add(io.param);
@@ -836,107 +840,112 @@ public class NPoint {
     }
 
     private void setDame() {
-        long baseDame = (long) this.dameg + this.dameAdd;
-        long optionPercent = sumOptionPercent(this.tlDame) + sumOptionPercent(this.tlSDDep);
-        this.dame = clampStat(addOptionPercent(baseDame, optionPercent));
+        this.dame = calculateDame(cuteDamagePercent);
+    }
+
+    private int calculateDame(int auraPercent) {
+        long baseDame = (long) dameg + dameAdd;
+        long ordinaryDamageOptionPercent = sumOptionPercent(this.tlDame) + sumOptionPercent(this.tlSDDep);
+        long optionPercent = ordinaryDamageOptionPercent + auraPercent;
+        int dame = clampStat(addOptionPercent(baseDame, optionPercent));
         if (player.DH1) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, player.ChiSoSD_1));
+            dame = clampStat((long) dame + calPercent(dame, player.ChiSoSD_1));
         }
         if (player.DH2) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, player.ChiSoSD_2));
+            dame = clampStat((long) dame + calPercent(dame, player.ChiSoSD_2));
         }
         if (player.DH3) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, player.ChiSoSD_3));
+            dame = clampStat((long) dame + calPercent(dame, player.ChiSoSD_3));
         }
         if (player.DH4) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, player.ChiSoSD_4));
+            dame = clampStat((long) dame + calPercent(dame, player.ChiSoSD_4));
         }
         if (player.DH5) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, player.ChiSoSD_5));
+            dame = clampStat((long) dame + calPercent(dame, player.ChiSoSD_5));
         }
         // BIẾN HÌNH
         if (this.player.effectSkill.isBienHinh) {
             if (!this.player.isPet || (this.player.isPet
                     && ((Pet) this.player).status != Pet.FUSION)) {
                 int percent = SkillUtil.getPercentHpMonkey(player.effectSkill.levelBienHinh);
-                this.dame = clampStat((long) this.dame + calPercent(this.dame, percent));
+                dame = clampStat((long) dame + calPercent(dame, percent));
             }
         }
         // pet mabư
         if (this.player.isPet && ((Pet) this.player).isMabu
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 10));
+            dame = clampStat((long) dame + calPercent(dame, 10));
         }
         if (this.player.isPet && ((Pet) this.player).isBulo
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 20));
+            dame = clampStat((long) dame + calPercent(dame, 20));
         }
         if (this.player.isPet && ((Pet) this.player).isCellBao
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 40));
+            dame = clampStat((long) dame + calPercent(dame, 40));
         }
         if (this.player.isPet && ((Pet) this.player).isBillNhi
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 30));
+            dame = clampStat((long) dame + calPercent(dame, 30));
         }
         if (this.player.isPet && ((Pet) this.player).isFideTrau
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 30));
+            dame = clampStat((long) dame + calPercent(dame, 30));
         }
         // end
         /// bong tai 1
         if (this.player.isPet && ((Pet) this.player).isMabu
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 10));
+            dame = clampStat((long) dame + calPercent(dame, 10));
         }
         if (this.player.isPet && ((Pet) this.player).isBulo
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 20));
+            dame = clampStat((long) dame + calPercent(dame, 20));
         }
         if (this.player.isPet && ((Pet) this.player).isCellBao
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 40));
+            dame = clampStat((long) dame + calPercent(dame, 40));
         }
         if (this.player.isPet && ((Pet) this.player).isBillNhi
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 30));
+            dame = clampStat((long) dame + calPercent(dame, 30));
         }
         if (this.player.isPet && ((Pet) this.player).isFideTrau
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 30));
+            dame = clampStat((long) dame + calPercent(dame, 30));
         }
         // thức ăn
         if (!this.player.isPet && this.player.itemTime.isEatMeal
                 || this.player.isPet && ((Pet) this.player).master.itemTime.isEatMeal) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, 10));
+            dame = clampStat((long) dame + calPercent(dame, 10));
         }
         // hợp thể
         if (this.player.fusion.typeFusion != 0) {
-            this.dame = clampStat((long) this.dame + this.player.pet.nPoint.dame);
+            dame = clampStat((long) dame + this.player.pet.nPoint.dame);
         }
         // cuồng nộ
         if (this.player.itemTime != null && this.player.itemTime.isUseCuongNo) {
-            this.dame = clampStat((long) this.dame * 2L);
+            dame = clampStat((long) dame * 2L);
         }
         // cuồng nộ 2
         if (this.player.itemTime != null && this.player.itemTime.isUseCuongNo2) {
-            this.dame = clampStat((long) this.dame + calPercent(dame, 120));
+            dame = clampStat((long) dame + calPercent(dame, 120));
         }
         // giảm dame
-        this.dame = clampStat((long) this.dame - calPercent(this.dame, tlSubSD));
+        dame = clampStat((long) dame - calPercent(dame, tlSubSD));
         // map cold
         if (this.player.zone != null && MapService.gI().isMapCold(this.player.zone.map)
                 && !this.isKhongLanh) {
-            this.dame /= 2;
+            dame /= 2;
         }
         // ngọc rồng đen 1 sao
         if (this.player.rewardBlackBall.timeOutOfDateReward[0] > System.currentTimeMillis()) {
-            this.dame = clampStat((long) this.dame + calPercent(this.dame, RewardBlackBall.R1S));
+            dame = clampStat((long) dame + calPercent(dame, RewardBlackBall.R1S));
         }
         if (!player.isBoss) {
             Attribute at = ServerManager.gI().getAttributeManager().find(ConstAttribute.SUC_DANH);
             if (at != null && !at.isExpired()) {
-                this.dame = clampStat((long) this.dame + calPercent(dame, at.getValue()));
+                dame = clampStat((long) dame + calPercent(dame, at.getValue()));
             }
         }
         if (this.player.itemTime != null) {
@@ -947,6 +956,7 @@ public class NPoint {
         if (player.getBuff() == Buff.BUFF_ATK) {
             dame = clampStat((long) dame + calPercent(dame, 20));
         }
+        return dame;
     }
 
     private void setDef() {
@@ -1032,6 +1042,7 @@ public class NPoint {
         this.tlMayMan = 0;
         this.tlNeDon = 0;
         this.tlSDDep.clear();
+        this.cuteDamagePercent = 0;
         this.tlSubSD = 0;
         this.tlHpGiamODo = 0;
         this.teleport = false;
@@ -1102,7 +1113,7 @@ public class NPoint {
 
     public int getDameAttack(boolean isAttackMob) {
         setIsCrit();
-        long dameAttack = this.dame;
+        long dameAttack = combatDame();
         intrinsic = this.player.playerIntrinsic.intrinsic;
         percentDameIntrinsic = 0;
         int percentDameSkill = 0;
@@ -1188,7 +1199,7 @@ public class NPoint {
                 if (player.zone != null) {
                     totalHP = player.zone.getTotalHP();
                 }
-                long damage = (totalHP / 10) + (long) this.dame * 10L;
+                long damage = (totalHP / 10) + dameAttack * 10L;
                 if (this.player.setClothes.kirin == 5) {
                     damage *= 3L;
                 }
@@ -1223,7 +1234,7 @@ public class NPoint {
 
     public int getDameAttackSkillNotFocus(Skill skillSelect) {
         setIsCrit();
-        long dameAttack = this.dame;
+        long dameAttack = combatDame();
         intrinsic = this.player.playerIntrinsic.intrinsic;
         percentDameIntrinsic = 0;
         int percentDameSkill = 0;
@@ -1259,6 +1270,11 @@ public class NPoint {
         }
         dameAttack += calPercent(dameAttack, percentXDame);
         return rollDamage(dameAttack);
+    }
+
+    private int combatDame() {
+        int strongest = CuteDamageAura.strongestBonus(player);
+        return strongest > cuteDamagePercent ? calculateDame(strongest) : this.dame;
     }
 
     public int applyChampaBossDamage(int damage) {
