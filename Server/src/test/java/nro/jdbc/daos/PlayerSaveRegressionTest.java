@@ -39,7 +39,7 @@ public class PlayerSaveRegressionTest extends nro.support.ItemTestCase {
             StringBuilder create=new StringBuilder("CREATE TABLE player(id INT PRIMARY KEY");
             for(String column:columns.split(","))create.append(",`").append(column).append("` VARCHAR");
             s.execute(create.append(')').toString());s.execute("INSERT INTO player(id,data_inventory) VALUES(1,'original')");
-            s.execute("CREATE TABLE account(id INT PRIMARY KEY,last_time_logout TIMESTAMP,ruby INT DEFAULT 0)");
+            s.execute("CREATE TABLE account(id INT PRIMARY KEY,last_time_logout TIMESTAMP)");
             s.execute("INSERT INTO account(id,last_time_logout) VALUES(7,'2000-01-01 00:00:00')");
         }
     }
@@ -90,7 +90,11 @@ public class PlayerSaveRegressionTest extends nro.support.ItemTestCase {
         assertFalse(PlayerDAO.updatePlayer(player,database,true));database.commit();assertEquals("original",value("SELECT data_inventory FROM player"));
         try(var s=database.createStatement();var r=s.executeQuery("SELECT COUNT(*) FROM account")){r.next();assertEquals(0,r.getInt(1));}
     }
-    private void pendingRuby(int amount) throws Exception {try(var s=database.createStatement()){s.execute("UPDATE account SET ruby="+amount);}database.setAutoCommit(false);}
+    private void pendingRuby(int amount) throws Exception {
+        // Optional legacy top-up schema; the shipped account table has no ruby column.
+        try(var s=database.createStatement()) { s.execute("ALTER TABLE account ADD COLUMN ruby INT DEFAULT 0"); s.execute("UPDATE account SET ruby="+amount); }
+        player.getSession().ruby=amount; database.setAutoCommit(false);
+    }
     @Test public void loginRubyIsDebitedAndCreditedInTheSameTransaction() throws Exception {
         pendingRuby(100);player.loaded=false;Session session=player.getSession();session.ruby=999;
         assertEquals(100,PlayerDAO.transferLoginRuby(database,player,session));database.commit();
@@ -137,4 +141,39 @@ public class PlayerSaveRegressionTest extends nro.support.ItemTestCase {
         player.beforeDispose=true;player.zone=null;assertTrue(PlayerDAO.updatePlayer(player,database,true));
         assertEquals(21,new org.json.JSONArray(value("SELECT data_location FROM player")).getInt(2));
     }
+    @Test public void ordinaryLoginWithoutPendingCreditWorksWithShippedAccountSchema() throws Exception {
+        // The production seed and Login.User both disable account-level ruby top-ups.
+        try(var query=database.createStatement();var row=query.executeQuery("SELECT * FROM account WHERE id=7")) {
+            assertTrue(row.next()); assertThrows(SQLException.class,()->row.findColumn("ruby"));
+        }
+        database.setAutoCommit(false); player.getSession().ruby=0;
+        assertEquals(0,PlayerDAO.transferLoginRuby(database,player,player.getSession()));
+        assertEquals(456,player.inventory.ruby); assertEquals("original",value("SELECT data_inventory FROM player"));
+        assertFalse(database.getAutoCommit());
+    }
+    @Test public void loginWithoutPendingCreditDoesNotReadOrConvertOtherAccountBalances() throws Exception {
+        try(var sql=database.createStatement()) {
+            sql.execute("ALTER TABLE account ADD COLUMN vnd INT DEFAULT 1000");
+            sql.execute("ALTER TABLE account ADD COLUMN coin INT DEFAULT 200");
+            sql.execute("ALTER TABLE account ADD COLUMN tongnap INT DEFAULT 300");
+        }
+        database.setAutoCommit(false); assertEquals(0,PlayerDAO.transferLoginRuby(database,player,player.getSession()));
+        assertEquals("1000",value("SELECT vnd FROM account")); assertEquals("200",value("SELECT coin FROM account"));
+        assertEquals("300",value("SELECT tongnap FROM account")); assertEquals(456,player.inventory.ruby);
+    }
+
+    @Test public void shippedSqlSeedsConfirmRubyIsNotAnAccountColumn() throws Exception {
+        for(String file:List.of("ngocrong.sql","ngocrong-clean.sql")) {
+            String schema=java.nio.file.Files.readString(java.nio.file.Path.of("..",file));
+            var table=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote("CREATE TABLE `account` (")+"(.*?)"+java.util.regex.Pattern.quote(") ENGINE"),java.util.regex.Pattern.DOTALL).matcher(schema);
+            assertTrue(file,table.find()); assertFalse(file,table.group(1).contains("`ruby`"));
+        }
+    }
+
+    @Test public void nonPositiveLoginCreditDoesNotRequireTheOptionalColumn() throws Exception {
+        database.setAutoCommit(false); player.getSession().ruby=-1;
+        assertEquals(0,PlayerDAO.transferLoginRuby(database,player,player.getSession()));
+        assertEquals(456,player.inventory.ruby); assertEquals("original",value("SELECT data_inventory FROM player"));
+    }
+
 }

@@ -1251,6 +1251,8 @@ public class PlayerDAO {
     }
 
     public static int transferLoginRuby(Connection con, Player player, nro.server.io.Session session) throws SQLException {
+        // The shipped schema has no account.ruby; Login leaves this optional credit at zero.
+        if (session.ruby <= 0) return 0;
         if (con.getAutoCommit()) throw new SQLException("Login credit requires a transaction");
         java.sql.Savepoint checkpoint = con.setSavepoint();
         int before = player.inventory.ruby;
