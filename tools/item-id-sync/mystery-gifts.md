@@ -25,9 +25,9 @@ legacy namespace. The opener matches gift IDs, type 27 and exact icons 14518–1
 
 | Outcome | Normal | VIP | Black |
 | --- | ---: | ---: | ---: |
-| Materials | 70% | 55% | 30% |
-| Fifteen-day costume | 29% | 44.5% | 69% |
-| Permanent costume | 1% | 0.5% | 1% |
+| Materials | 90% | 85% | 80% |
+| Fifteen-day costume | 9.8% | 14.9% | 19.8% |
+| Permanent costume | 0.2% | 0.1% | 0.2% |
 
 Two-costume pools split uniformly within each costume outcome. Each percentage
 stat and fixed stat rolls independently. Timed/permanent copies use identical
@@ -47,11 +47,12 @@ Fixed attack is option 0, capped by this recipe at 25,000 to fit the protocol.
 Fixed HP uses option 22 in thousands (200–500). Critical *damage* uses option 5,
 distinct from critical *chance* (14). Base percentages use options 50/77/103.
 
-Within a material outcome: shards 1066–1070 (40%), normal upgrade stones 220–224
-(20%), crystal stars 441–447 (20%), angel upgrade stones 1074–1078 (8%), luck
-stones 1079–1083 (8%), protection stone 987 (4%). Item variants within a family
+Within a material outcome: shards 1066–1070 (70%), normal upgrade stones 220–224
+(10%), crystal stars 441–447 (10%), angel upgrade stones 1074–1078 (4%), luck
+stones 1079–1083 (4%), protection stone 987 (2%). Item variants within a family
 are equally likely. Shards award 10–20 / 20–50 / 50–100 for normal / VIP / black;
 other material quantities also increase by tier. Food and capsule packs are absent.
+Thus shards alone occupy 63% / 59.5% / 56% of all normal / VIP / black openings.
 
 ## Gogeta purchase and inheritance
 

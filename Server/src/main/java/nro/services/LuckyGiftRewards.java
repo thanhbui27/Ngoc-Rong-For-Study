@@ -46,28 +46,26 @@ public final class LuckyGiftRewards {
         };
     }
 
-    // Pan 60%, Chi Chi 10%, dinosaur 7%, cloud 6%, otter 7%, materials 10%.
-    // All permanent outcomes combined remain 0.5% per opening.
+    // Pan 20%, Chi Chi 4%, dinosaur/cloud/otter 2% each, materials 70%.
+    // All permanent outcomes combined are 0.25% per opening.
     static Reward flower(int roll, RandomGenerator random) {
         if (roll < 0 || roll >= 10_000) throw new IllegalArgumentException("Invalid gift roll");
-        if (roll < 30) return equipment(PAN_ID, false);
-        if (roll < 6_000) return equipment(PAN_ID, true);
-        if (roll < 6_010) return equipment(CHICHI_ID, false);
-        if (roll < 7_000) return equipment(CHICHI_ID, true);
-        if (roll < 7_004) return equipment(DREAM_DINO_ID, false);
-        if (roll < 7_700) return equipment(DREAM_DINO_ID, true);
-        if (roll < 7_703) return equipment(DREAM_CLOUD_ID, false);
-        if (roll < 8_300) return equipment(DREAM_CLOUD_ID, true);
-        if (roll < 8_303) return equipment(OTTER_ID, false);
-        if (roll < 9_000) return equipment(OTTER_ID, true);
-        return switch (random.nextInt(3)) {
-            case 0 -> new Reward(1066 + random.nextInt(5), Namespace.LEGACY,
-                    random.nextInt(20, 51), List.of());
-            case 1 -> new Reward(220 + random.nextInt(5), Namespace.LEGACY,
-                    random.nextInt(3, 9), List.of());
-            default -> new Reward(441 + random.nextInt(7), Namespace.LEGACY,
-                    random.nextInt(1, 4), List.of());
-        };
+        if (roll < 15) return equipment(PAN_ID, false);
+        if (roll < 2_000) return equipment(PAN_ID, true);
+        if (roll < 2_005) return equipment(CHICHI_ID, false);
+        if (roll < 2_400) return equipment(CHICHI_ID, true);
+        if (roll < 2_402) return equipment(DREAM_DINO_ID, false);
+        if (roll < 2_600) return equipment(DREAM_DINO_ID, true);
+        if (roll < 2_601) return equipment(DREAM_CLOUD_ID, false);
+        if (roll < 2_800) return equipment(DREAM_CLOUD_ID, true);
+        if (roll < 2_802) return equipment(OTTER_ID, false);
+        if (roll < 3_000) return equipment(OTTER_ID, true);
+        int family = random.nextInt(10);
+        if (family < 7) return new Reward(1066 + random.nextInt(5), Namespace.LEGACY,
+                random.nextInt(20, 51), List.of());
+        if (family < 9) return new Reward(220 + random.nextInt(5), Namespace.LEGACY,
+                random.nextInt(3, 9), List.of());
+        return new Reward(441 + random.nextInt(7), Namespace.LEGACY, random.nextInt(1, 4), List.of());
     }
 
     static Reward dragon(int index) {

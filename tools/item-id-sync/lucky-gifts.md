@@ -21,19 +21,20 @@ the configured rates are:
 
 | Outcome | Per-opening chance |
 | --- | ---: |
-| Pan VIP, 15 days | 59.7% |
-| Pan VIP, permanent | 0.3% |
-| Chi Chi Áo Cưới Mới, 15 days | 9.9% |
-| Chi Chi Áo Cưới Mới, permanent | 0.1% |
-| Khủng Long Thơ Mộng, 15 days | 6.96% |
-| Khủng Long Thơ Mộng, permanent | 0.04% |
-| Cân Đẩu Vân Thơ Mộng, 15 days | 5.97% |
-| Cân Đẩu Vân Thơ Mộng, permanent | 0.03% |
-| Pet Hải Ly, 15 days | 6.97% |
-| Pet Hải Ly, permanent | 0.03% |
-| Materials | 10% |
+| Pan VIP, 15 days | 19.85% |
+| Pan VIP, permanent | 0.15% |
+| Chi Chi Áo Cưới Mới, 15 days | 3.95% |
+| Chi Chi Áo Cưới Mới, permanent | 0.05% |
+| Khủng Long Thơ Mộng, 15 days | 1.98% |
+| Khủng Long Thơ Mộng, permanent | 0.02% |
+| Cân Đẩu Vân Thơ Mộng, 15 days | 1.99% |
+| Cân Đẩu Vân Thơ Mộng, permanent | 0.01% |
+| Pet Hải Ly, 15 days | 1.98% |
+| Pet Hải Ly, permanent | 0.02% |
+| Materials | 70% |
 
-The permanent rate is 0.5% overall. Timed/permanent variants have the same stats.
+The permanent rate is 0.25% overall. Pan remains the most likely equipment reward.
+Timed/permanent variants have the same stats.
 All five equipment rewards are bound (option 30). New timed equipment starts with option 93 = 15;
 the screenshots' displayed 14 days are not used as the initial duration.
 
@@ -66,8 +67,9 @@ V43 enables the Pan/Gohan combination: wearing Pan and five active Gohan-set
 pieces adds 20% attack and 50% drop luck. The ordinary Gohan set bonuses remain
 unchanged. See [mystery-gifts.md](mystery-gifts.md) for all conditional bonuses.
 
-Materials choose equally among three families: angel equipment shards 1066–1070
-(20–50 pieces), upgrade stones 220–224 (3–8), crystal stars 441–447 (1–3).
+Within materials: angel equipment shards 1066–1070 (70%, 20–50 pieces), upgrade
+stones 220–224 (20%, 3–8), crystal stars 441–447 (10%, 1–3).
+Shards alone occupy 49% of all flower openings.
 Items within each family are equally likely. Food/capsules are excluded.
 These authored material IDs explicitly use the legacy namespace.
 

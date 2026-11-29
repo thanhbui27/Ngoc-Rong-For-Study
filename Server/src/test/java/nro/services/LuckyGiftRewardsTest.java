@@ -43,11 +43,11 @@ public class LuckyGiftRewardsTest {
                 assertTrue(reward.quantity() >= min && reward.quantity() <= max);
             }
         }
-        assertEquals(Map.ofEntries(Map.entry("1921:timed", 5970), Map.entry("1921:permanent", 30),
-                Map.entry("1919:timed", 990), Map.entry("1919:permanent", 10),
-                Map.entry("3094:timed", 696), Map.entry("3094:permanent", 4),
-                Map.entry("3093:timed", 597), Map.entry("3093:permanent", 3),
-                Map.entry("1682:timed", 697), Map.entry("1682:permanent", 3), Map.entry("materials", 1000)), totals);
+        assertEquals(Map.ofEntries(Map.entry("1921:timed", 1985), Map.entry("1921:permanent", 15),
+                Map.entry("1919:timed", 395), Map.entry("1919:permanent", 5),
+                Map.entry("3094:timed", 198), Map.entry("3094:permanent", 2),
+                Map.entry("3093:timed", 199), Map.entry("3093:permanent", 1),
+                Map.entry("1682:timed", 198), Map.entry("1682:permanent", 2), Map.entry("materials", 7000)), totals);
     }
 
     @Test public void eggsOnlyAwardTheSevenCurrentDragonIdsForSevenDays() {
@@ -69,6 +69,21 @@ public class LuckyGiftRewardsTest {
                 default -> Map.of(77, 16, 50, 16, 103, 16, 269, 20);
             }, stats);
         }
+    }
+
+    @Test public void flowerMaterialsChooseSeventyPercentShardsTwentyPercentStonesTenPercentCrystals() {
+        Map<String,Integer> totals = new HashMap<>();
+        for (int family = 0; family < 10; family++) {
+            int selected = family;
+            Random random = new Random() {
+                @Override public int nextInt(int bound) { return bound == 10 ? selected : 0; }
+                @Override public int nextInt(int origin, int bound) { return origin; }
+            };
+            var reward = LuckyGiftRewards.flower(9999, random);
+            int id = reward.templateId();
+            totals.merge(id >= 1066 ? "shards" : id >= 441 ? "crystals" : "stones", 1, Integer::sum);
+        }
+        assertEquals(Map.of("shards",7,"stones",2,"crystals",1), totals);
     }
 
     @Test public void giftsRequireBothTheirCurrentItemIdAndTheirIcon() {

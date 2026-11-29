@@ -33,9 +33,9 @@ public final class MysteryGiftRewards {
         if (bucket < 0 || bucket >= 10_000) throw new IllegalArgumentException("Invalid mystery roll");
         int permanent, costumeChance, tier;
         switch (kind) {
-            case GOKU_NORMAL, CADIC_NORMAL -> { permanent = 100; costumeChance = 3000; tier = 0; }
-            case VIP -> { permanent = 50; costumeChance = 4500; tier = 1; }
-            case BLACK -> { permanent = 100; costumeChance = 7000; tier = 2; }
+            case GOKU_NORMAL, CADIC_NORMAL -> { permanent = 20; costumeChance = 1000; tier = 0; }
+            case VIP -> { permanent = 10; costumeChance = 1500; tier = 1; }
+            case BLACK -> { permanent = 20; costumeChance = 2000; tier = 2; }
             default -> throw new IllegalArgumentException("Not a mystery bag");
         }
         if (bucket >= costumeChance) return material(tier, random);
@@ -75,16 +75,16 @@ public final class MysteryGiftRewards {
     private static Reward material(int tier, RandomGenerator random) {
         int family = random.nextInt(100);
         int id, quantity;
-        if (family < 40) {
+        if (family < 70) {
             id = 1066 + random.nextInt(5);
             quantity = switch (tier) { case 0 -> random.nextInt(10, 21); case 1 -> random.nextInt(20, 51); default -> random.nextInt(50, 101); };
-        } else if (family < 60) {
-            id = 220 + random.nextInt(5); quantity = random.nextInt(3 + tier * 3, 9 + tier * 6);
         } else if (family < 80) {
+            id = 220 + random.nextInt(5); quantity = random.nextInt(3 + tier * 3, 9 + tier * 6);
+        } else if (family < 90) {
             id = 441 + random.nextInt(7); quantity = random.nextInt(1 + tier, 4 + tier * 2);
-        } else if (family < 88) {
+        } else if (family < 94) {
             id = 1074 + random.nextInt(5); quantity = tier + 1;
-        } else if (family < 96) {
+        } else if (family < 98) {
             id = 1079 + random.nextInt(5); quantity = tier + 1;
         } else {
             id = 987; quantity = tier + 1;

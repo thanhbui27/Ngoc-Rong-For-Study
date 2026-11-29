@@ -41,9 +41,9 @@ public class MysteryGiftRewardsTest {
                     else permanent++;
                 }
             }
-            assertEquals(kind == LuckyGiftRewards.Kind.VIP ? 50 : 100, permanent);
-            assertEquals(kind == LuckyGiftRewards.Kind.VIP ? 4450 : kind == LuckyGiftRewards.Kind.BLACK ? 6900 : 2900, timed);
-            assertEquals(kind == LuckyGiftRewards.Kind.VIP ? 5500 : kind == LuckyGiftRewards.Kind.BLACK ? 3000 : 7000, materials);
+            assertEquals(kind == LuckyGiftRewards.Kind.VIP ? 10 : 20, permanent);
+            assertEquals(kind == LuckyGiftRewards.Kind.VIP ? 1490 : kind == LuckyGiftRewards.Kind.BLACK ? 1980 : 980, timed);
+            assertEquals(kind == LuckyGiftRewards.Kind.VIP ? 8500 : kind == LuckyGiftRewards.Kind.BLACK ? 8000 : 9000, materials);
         }
     }
 
@@ -72,6 +72,31 @@ public class MysteryGiftRewardsTest {
             if (bounds[5] > 0) { assertEquals(Integer.valueOf(bounds[4]), a.get(5)); assertEquals(Integer.valueOf(bounds[5]), b.get(5)); }
             else assertFalse(a.containsKey(5));
             assertFalse(b.containsKey(93));
+        }
+    }
+
+    @Test public void materialsFavorAngelShardsWithoutChangingTierQuantities() {
+        var kinds = new LuckyGiftRewards.Kind[]{LuckyGiftRewards.Kind.GOKU_NORMAL,
+                LuckyGiftRewards.Kind.VIP, LuckyGiftRewards.Kind.BLACK};
+        int[][] quantities = {{10,20},{20,50},{50,100}};
+        for (int tier = 0; tier < kinds.length; tier++) {
+            Map<String,Integer> totals = new HashMap<>();
+            for (int family = 0; family < 100; family++) for (boolean high : new boolean[]{false,true}) {
+                int selected = family;
+                Random random = new Random() {
+                    @Override public int nextInt(int bound) { return bound == 100 ? selected : high ? bound - 1 : 0; }
+                    @Override public int nextInt(int origin, int bound) { return high ? bound - 1 : origin; }
+                };
+                var reward = MysteryGiftRewards.roll(kinds[tier], 9999, random);
+                assertEquals(LuckyGiftRewards.Namespace.LEGACY, reward.namespace());
+                int id = reward.templateId();
+                String name = id >= 1066 && id <= 1070 ? "shards" : id >= 220 && id <= 224 ? "stones"
+                        : id >= 441 && id <= 447 ? "crystals" : id >= 1074 && id <= 1078 ? "angel"
+                        : id >= 1079 && id <= 1083 ? "luck" : "protection";
+                if (!high) totals.merge(name, 1, Integer::sum);
+                if (name.equals("shards")) assertEquals(quantities[tier][high ? 1 : 0], reward.quantity());
+            }
+            assertEquals(Map.of("shards",70,"stones",10,"crystals",10,"angel",4,"luck",4,"protection",2), totals);
         }
     }
 }
