@@ -160,6 +160,48 @@ public class InventoryService {
         }
     }
 
+    /** Stage the complete reward before consuming one owned gift or changing currency. No UI side effects. */
+    public boolean exchangeRewards(Player player, Item gift, List<Item> rewards, long gold, int gem, int ruby) {
+        synchronized (player) {
+            if (player.isUseMaBaoVe) return false;
+            List<Item> bag = player.inventory.itemsBag;
+            List<Item> staged = copyList(bag);
+            if (gold < 0 || gem < 0 || ruby < 0) return false;
+            long gems = gem, rubies = ruby;
+            if (gift != null) {
+                int index = bag.indexOf(gift);
+                if (index < 0 || !gift.isNotNullItem() || gift.quantity <= 0) return false;
+                Item remaining = staged.get(index);
+                if (--remaining.quantity == 0) staged.set(index, ItemService.gI().createItemNull());
+            }
+            for (Item reward : rewards) {
+                if (reward == null || !reward.isNotNullItem() || reward.quantity <= 0
+                        || reward.itemOptions.stream().anyMatch(o -> o == null || o.optionTemplate == null)) return false;
+                switch (reward.template.type) {
+                    case 9 -> {
+                        long amount = reward.quantity;
+                        if (player.playerIntrinsic.intrinsic != null && player.playerIntrinsic.intrinsic.id == 23)
+                            amount += (long)reward.quantity * Math.max(0, player.playerIntrinsic.intrinsic.param1) / 100;
+                        if (gold > Long.MAX_VALUE - amount) return false;
+                        gold += amount;
+                    }
+                    case 10 -> gems += reward.quantity;
+                    case 34 -> rubies += reward.quantity;
+                    default -> {
+                        if (!addItemList(staged, ItemService.gI().copyItem(reward), 0)) return false;
+                    }
+                }
+            }
+            if (player.inventory.gold < 0 || player.inventory.gem < 0 || player.inventory.ruby < 0
+                    || gold > player.inventory.getGoldLimit() - player.inventory.gold
+                    || gems > Integer.MAX_VALUE - (long)player.inventory.gem
+                    || rubies > Integer.MAX_VALUE - (long)player.inventory.ruby) return false;
+            synchronized (bag) { bag.clear(); bag.addAll(staged); }
+            player.inventory.gold += gold; player.inventory.gem += (int)gems; player.inventory.ruby += (int)rubies;
+            return true;
+        }
+    }
+
     public boolean addItemBody(Player player, Item item) {
         return addItemList2(player.inventory.itemsBody, item);
     }

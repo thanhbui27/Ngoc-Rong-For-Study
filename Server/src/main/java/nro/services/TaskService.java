@@ -3054,69 +3054,38 @@ public class TaskService {
     }
 
     public void paySideTask(Player player) {
-        if (player.playerTask.sideTask.template != null) {
-            if (player.playerTask.sideTask.isDone()) {
-                int goldReward = 0;
-                switch (player.playerTask.sideTask.level) {
-                    case ConstTask.EASY:
-                        goldReward = ConstTask.GOLD_EASY;
-                        break;
-                    case ConstTask.NORMAL:
-                        goldReward = ConstTask.GOLD_NORMAL;
-                        break;
-                    case ConstTask.HARD:
-                        goldReward = ConstTask.GOLD_HARD;
-                        break;
-                    case ConstTask.VERY_HARD:
-                        goldReward = ConstTask.GOLD_VERY_HARD;
-                        break;
-                    case ConstTask.HELL:
-                        goldReward = ConstTask.GOLD_HELL;
-                        break;
-                }
-                if (Manager.EVENT_SEVER == 4) {
-                    Item it = ItemService.gI().createLegacyItem((short) ConstItem.DO_XANH);
-                    it.itemOptions.add(new ItemOption(74, 0));
-                    InventoryService.gI().addItemBag(player, it, 0);
-                    InventoryService.gI().sendItemBags(player);
-                }
-                Item it = ItemService.gI().createLegacyItem((short) 931);
-                Item it1 = ItemService.gI().createLegacyItem((short) 930);
-                Item it2 = ItemService.gI().createLegacyItem((short) 929);
-                Item it3 = ItemService.gI().createLegacyItem((short) 928);
-
-                // Tạo mảng các item
-                Item[] items = { it, it1, it2, it3 };
-
-                // Chọn ngẫu nhiên một item từ mảng
-                int randomIndex = (int) (Math.random() * items.length);
-                Item selectedItem = items[randomIndex];
-
-                // Thêm item vào túi của người chơi
-                InventoryService.gI().addItemBag(player, selectedItem, 0);
-
-                // Cập nhật và gửi thông tin túi cho người chơi
-                InventoryService.gI().sendItemBags(player);
-                Service.getInstance().sendThongBao(player,
-                        "Bạn nhận được " + selectedItem.template.name);
-                player.inventory.addGold(goldReward);
-                Service.getInstance().sendMoney(player);
-                Service.getInstance().sendThongBao(player, "Bạn nhận được "
-                        + Util.numberToMoney(goldReward) + " vàng");
-                try (
-                        Connection con = DBService.gI().getConnectionForSaveData();
-                        PreparedStatement ps = con
-                                .prepareStatement("UPDATE account SET NangDong = NangDong + 1 WHERE id = ?")) {
-                    ps.setInt(1, player.getSession().userId); // ID của người chơi
-                    ps.executeUpdate();
-                    Service.getInstance().sendThongBao(player, "Bạn nhận được 1 điểm năng động");
-                } catch (Exception e) {
-                    Log.error(PlayerDAO.class, e, "Lỗi update top năng động cho người chơi " + player.name);
-                }
-                player.playerTask.sideTask.reset();
-            } else {
-                Service.getInstance().sendThongBao(player, "Bạn chưa hoàn thành nhiệm vụ");
+        synchronized (player) {
+            if (player.isUseMaBaoVe || player.playerTask.sideTask.template == null) return;
+            if (!player.playerTask.sideTask.isDone()) {
+                Service.gI().sendThongBao(player, "Bạn chưa hoàn thành nhiệm vụ"); return;
             }
+            int goldReward = switch (player.playerTask.sideTask.level) {
+                case ConstTask.EASY -> ConstTask.GOLD_EASY;
+                case ConstTask.NORMAL -> ConstTask.GOLD_NORMAL;
+                case ConstTask.HARD -> ConstTask.GOLD_HARD;
+                case ConstTask.VERY_HARD -> ConstTask.GOLD_VERY_HARD;
+                case ConstTask.HELL -> ConstTask.GOLD_HELL;
+                default -> 0;
+            };
+            if (goldReward <= 0) return;
+            List<Item> rewards = new ArrayList<>();
+            if (Manager.EVENT_SEVER == 4) {
+                Item eventItem = ItemService.gI().createLegacyItem((short)ConstItem.DO_XANH);
+                eventItem.itemOptions.add(new ItemOption(74, 0)); rewards.add(eventItem);
+            }
+            Item selectedItem = ItemService.gI().createLegacyItem((short)Util.nextInt(928, 931));
+            rewards.add(selectedItem);
+            if (!InventoryService.gI().exchangeRewards(player, null, rewards, goldReward, 0, 0)) {
+                Service.gI().sendThongBao(player, "Không đủ chỗ nhận toàn bộ phần thưởng"); return;
+            }
+            player.playerTask.sideTask.reset();
+            if (player.getSession() != null) try (Connection con = DBService.gI().getConnectionForSaveData();
+                    PreparedStatement ps = con.prepareStatement("UPDATE account SET NangDong = NangDong + 1 WHERE id = ?")) {
+                ps.setInt(1, player.getSession().userId); ps.executeUpdate();
+            } catch (Exception e) { Log.error(TaskService.class, e); }
+            InventoryService.gI().sendItemBags(player); Service.gI().sendMoney(player);
+            Service.gI().sendThongBao(player, "Bạn nhận được " + selectedItem.template.name + " và "
+                    + Util.numberToMoney(goldReward) + " vàng");
         }
     }
 
@@ -3282,13 +3251,16 @@ public class TaskService {
     }
 
     public void rewardAchivement(Player player, byte id) {
-        Achivement achivement = player.playerTask.achivements.get(id);
-        if (achivement.isFinish()) {
-            player.inventory.ruby += achivement.getMoney();
-            Service.getInstance().sendMoney(player);
-            achivement.setReceive(true);
-            sendAchivement(player);
-            Service.getInstance().sendThongBao(player, "Bạn nhận được " + achivement.getMoney() + " hồng ngọc");
+        synchronized (player) {
+            if (player.isUseMaBaoVe || id < 0 || id >= player.playerTask.achivements.size()) return;
+            Achivement achievement = player.playerTask.achivements.get(id);
+            int money = achievement.getMoney();
+            if (!achievement.isFinish() || achievement.isReceive() || money <= 0 || player.inventory.ruby < 0
+                    || (long)player.inventory.ruby + money > Integer.MAX_VALUE) return;
+            achievement.setReceive(true);
+            player.inventory.ruby += money;
+            Service.gI().sendMoney(player); sendAchivement(player);
+            Service.gI().sendThongBao(player, "Bạn nhận được " + money + " hồng ngọc");
         }
     }
 

@@ -5381,28 +5381,30 @@ public class NpcFactory {
                                     case ConstNpc.MENU_NHAN_RUONG:
                                         switch (select) {
                                             case 0:
-                                                if (!player.receivedWoodChest) {
-                                                    if (InventoryService.gI().getCountEmptyBag(player) > 0) {
-                                                        Item it = ItemService.gI()
-                                                                .createLegacyItem((short) ConstItem.RUONG_GO);
-                                                        it.itemOptions.add(new ItemOption(72, player.levelWoodChest));
-                                                        it.createTime = System.currentTimeMillis();
-                                                        InventoryService.gI().addItemBag(player, it, 0);
-                                                        InventoryService.gI().sendItemBags(player);
-                                                        NpcService.gI().createMenuConMeo(player, 251020003, -1,
-                                                                "Bạn nhận được\n"
-                                                                        + "|1|Rương gỗ\n"
-                                                                        + "|2|Giấu bên trong nhiều vật phẩm quý giá",
-                                                                "OK");
-                                                        player.receivedWoodChest = true;
-                                                        player.levelWoodChest = 0;
-                                                        return;
+                                                synchronized (player) {
+                                                    if (!player.receivedWoodChest && player.levelWoodChest > 0 && player.levelWoodChest <= 11) {
+                                                        if (InventoryService.gI().getCountEmptyBag(player) > 0) {
+                                                            Item it = ItemService.gI()
+                                                                    .createLegacyItem((short) ConstItem.RUONG_GO);
+                                                            it.itemOptions.add(new ItemOption(72, player.levelWoodChest));
+                                                            it.createTime = System.currentTimeMillis();
+                                                            if (!InventoryService.gI().exchangeRewards(player, null, java.util.List.of(it), 0, 0, 0)) break;
+                                                            player.receivedWoodChest = true;
+                                                            player.levelWoodChest = 0;
+                                                            InventoryService.gI().sendItemBags(player);
+                                                            NpcService.gI().createMenuConMeo(player, 251020003, -1,
+                                                                    "Bạn nhận được\n"
+                                                                            + "|1|Rương gỗ\n"
+                                                                            + "|2|Giấu bên trong nhiều vật phẩm quý giá",
+                                                                    "OK");
+                                                            return;
+                                                        } else {
+                                                            this.npcChat(player, "Hành trang đã đầy");
+                                                        }
                                                     } else {
-                                                        this.npcChat(player, "Hành trang đã đầy");
+                                                        Service.getInstance().sendThongBao(player,
+                                                                "Mỗi ngày chỉ có thể nhận rương báu 1 lần");
                                                     }
-                                                } else {
-                                                    Service.getInstance().sendThongBao(player,
-                                                            "Mỗi ngày chỉ có thể nhận rương báu 1 lần");
                                                 }
                                                 break;
                                         }

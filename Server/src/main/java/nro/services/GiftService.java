@@ -1,193 +1,116 @@
 package nro.services;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import nro.jdbc.DBService;
+import nro.jdbc.daos.PlayerDAO;
 import nro.models.item.Item;
 import nro.models.item.ItemOption;
 import nro.models.player.Player;
-import nro.utils.Util;
+import nro.utils.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-/**
- *
- * @author 💖 YTB ThanhBN 💖
- * 
- *
- */
 public class GiftService {
-
-    private static GiftService i;
-
-    private GiftService() {
-
-    }
-
-    public static GiftService gI() {
-        if (i == null) {
-            i = new GiftService();
-        }
-        return i;
-    }
+    private static final GiftService INSTANCE = new GiftService();
+    GiftService() { }
+    public static GiftService gI() { return INSTANCE; }
+    Connection openConnection() throws SQLException { return DBService.gI().getConnectionForGame(); }
 
     public void use(Player player, String code) {
-        int lent = code.length();
-        if (code.equals("") || lent < 5 || lent > 30) {
-            Service.getInstance().sendThongBaoOK(player, "Mã quà tặng có chiều dài từ 5 đến 30 ký tự.");
-            return;
+        if (player == null || player.inventory == null || !player.loaded || player.beforeDispose || player.isDisposed()) return;
+        if (code == null || !code.matches("[a-zA-Z0-9]{5,30}")) {
+            Service.gI().sendThongBaoOK(player, "Mã quà tặng gồm 5 đến 30 ký tự chữ và số."); return;
         }
-        Pattern p = Pattern.compile("^[a-zA-Z0-9]+$");
-        Matcher m1 = p.matcher(code);
-        if (!m1.find()) {
-            Service.getInstance().sendThongBaoOK(player, "Mã quà tặng chỉ gồm chữ và số.");
-            return;
-        }
-        code = code.toLowerCase();
-        try (java.sql.Connection con = DBService.gI().getConnectionForGame()) {
-            PreparedStatement stmt = con.prepareStatement(
-                    "SELECT * FROM `gift_codes` WHERE `code` like ? AND (expires_at IS NULL OR expires_at > now()) LIMIT 1;",
-                    ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_UPDATABLE);
-            stmt.setString(1, code);
-            ResultSet res = stmt.executeQuery();
-            try {
-                if (!res.first()) {
-                    Service.getInstance().sendThongBaoOK(player, "Mã quà tặng không tồn tại hoặc đã hết hạn.");
-                    return;
-                }
-
-                int id = res.getInt("id");
-                byte status = res.getByte("status");
-                byte type = res.getByte("type");
-                boolean active = res.getBoolean("active");
-
-                if (status == 1) {
-                    Service.getInstance().sendThongBaoOK(player, "Mã quà tặng đã được sử dụng");
-                    return;
-                } else if (type == 1 && isUsedGiftCode((int) player.id, id)) {
-                    Service.getInstance().sendThongBaoOK(player, "Mỗi người chỉ được sử dụng 1 lần.");
-                    return;
-                } else if (active && !player.getSession().actived) {
-                    Service.getInstance().sendThongBao(player, "Cần kích hoạt tài khoản để nhận mã quà tặng này");
-                    return;
-                }
-
-                int gold = res.getInt("gold");
-                int gem = res.getInt("gem");
-                int ruby = res.getInt("ruby");
-
-                JSONArray arrItem = new JSONArray(res.getString("items"));
-                int size = arrItem.length();
-
-                if (size > InventoryService.gI().getCountEmptyBag(player)) {
-                    Service.getInstance().sendThongBaoOK(player, "Bạn không đủ chỗ trống trong hành trang.");
-                    return;
-                }
-                StringBuilder sb = new StringBuilder();
-                sb.append("|7|Bạn nhận được").append("\b");
-                for (int i = 0; i < size; i++) {
-                    JSONObject itemObj = (JSONObject) arrItem.get(i);
-                    int itemID = itemObj.getInt("id");
-                    int quantity = itemObj.getInt("quantity");
-                    JSONArray options = itemObj.getJSONArray("options");
-
-                    Item item = ItemService.gI().createNewItem((short) itemID, quantity);
-                    for (int j = 0; j < options.length(); j++) {
-                        JSONObject obj = options.getJSONObject(j);
-                        int optionID = obj.getInt("id");
-                        int param = obj.getInt("param");
-                        item.itemOptions.add(new ItemOption(optionID, param));
-                    }
-                    item.createTime = System.currentTimeMillis();
-                    InventoryService.gI().addItemBag(player, item, 0);
-                    sb.append(String.format("|2|%s %s", Util.numberToMoney(quantity), item.template.name)).append("\b");
-                }
-
-                if (gold > 0) {
-                    player.inventory.addGold(gold);
-                    sb.append(String.format("- %s vàng", Util.numberToMoney(gold))).append("\b");
-                }
-
-                if (gem > 0) {
-                    player.inventory.gem += gem;
-                    sb.append(String.format("- %s ngọc xanh", Util.numberToMoney(gem))).append("\b");
-                }
-
-                if (ruby > 0) {
-                    player.inventory.ruby += ruby;
-                    sb.append(String.format("- %s hồng ngọc", Util.numberToMoney(ruby))).append("\b");
-                }
-                Service.getInstance().sendMoney(player);
-                InventoryService.gI().sendItemBags(player);
-                String text = sb.toString();
-                String[] arr = text.split("\\\b");
-                StringBuilder sb2 = new StringBuilder();
-                for (int i = 0; i < arr.length; i++) {
-                    sb2.append(arr[i]);
-                    if (i % 10 == 0 && i != 0 && i != arr.length - 1) {
-                        sb2.append("\n");
-                    } else {
-                        sb2.append("\b");
-                    }
-                }
-                NpcService.gI().createMenuConMeo(player, -1, -1, sb2.toString(), "OK");
-                addUsedGiftCode((int) player.id, id, code);
-                if (type == 0) {
-                    Timestamp timestamp = new Timestamp(System.currentTimeMillis());
-                    res.updateByte("status", (byte) 1);
-                    res.updateTimestamp("updated_at", timestamp);
-                    res.updateRow();
-                }
-            } finally {
-                res.close();
-                stmt.close();
+        code = code.toLowerCase(Locale.ROOT);
+        synchronized (player) {
+            if (player.isUseMaBaoVe) {
+                Service.gI().sendThongBao(player, "Chức năng bảo vệ đã được bật"); return;
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-    private boolean isUsedGiftCode(int playerID, int giftCodeId) {
-        try (java.sql.Connection con = DBService.gI().getConnectionForGame()) {
-            PreparedStatement stmt = con.prepareStatement(
-                    "SELECT * FROM `gift_code_histories` WHERE `gift_code_id` = ? AND `player_id` = ? LIMIT 1;",
-                    ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_READ_ONLY);
-            stmt.setInt(1, giftCodeId);
-            stmt.setInt(2, playerID);
-            ResultSet res = stmt.executeQuery();
-            try {
-                if (res.first()) {
-                    return true;
+            List<Item> bag = player.inventory.itemsBag;
+            List<Item> before = new ArrayList<>(bag);
+            long oldGold = player.inventory.gold;
+            int oldGem = player.inventory.gem, oldRuby = player.inventory.ruby;
+            StringBuilder text = new StringBuilder("Bạn nhận được\n");
+            boolean committed = false;
+            try (Connection con = openConnection()) {
+                con.setAutoCommit(false);
+                try {
+                    // Lock the code row for both global and per-player redemption checks.
+                    try (var query = con.prepareStatement("SELECT * FROM gift_codes WHERE code = ? LIMIT 1 FOR UPDATE")) {
+                        query.setString(1, code);
+                        try (var row = query.executeQuery()) {
+                            if (!row.next() || row.getInt("status") != 0
+                                    || row.getTimestamp("expires_at") != null
+                                    && row.getTimestamp("expires_at").getTime() <= System.currentTimeMillis()) {
+                                Service.gI().sendThongBaoOK(player, "Mã quà tặng không tồn tại, đã dùng hoặc đã hết hạn"); return;
+                            }
+                            long id = row.getLong("id"); int type = row.getInt("type");
+                            if (type != 0 && type != 1) throw new SQLException("Invalid gift code type");
+                            try (var used = con.prepareStatement("SELECT 1 FROM gift_code_histories WHERE player_id = ? AND gift_code_id = ? LIMIT 1")) {
+                                used.setLong(1, player.id); used.setLong(2, id);
+                                try (var history = used.executeQuery()) {
+                                    if (history.next()) { Service.gI().sendThongBaoOK(player, "Mỗi người chỉ được sử dụng 1 lần"); return; }
+                                }
+                            }
+                            if (row.getBoolean("active") && (player.getSession() == null || !player.getSession().actived)) {
+                                Service.gI().sendThongBao(player, "Cần kích hoạt tài khoản để nhận mã quà tặng này"); return;
+                            }
+                            List<Item> rewards = new ArrayList<>();
+                            String json = row.getString("items");
+                            JSONArray specs = new JSONArray(json == null ? "[]" : json);
+                            for (int i = 0; i < specs.length(); i++) {
+                                JSONObject spec = specs.getJSONObject(i);
+                                int template = spec.getInt("id"), quantity = spec.getInt("quantity");
+                                if (template < 0 || template > Short.MAX_VALUE || quantity <= 0) throw new SQLException("Invalid gift item");
+                                Item reward = ItemService.gI().createNewItem((short)template, quantity);
+                                if (reward.template == null) throw new SQLException("Unknown gift item");
+                                JSONArray options = spec.getJSONArray("options");
+                                for (int j = 0; j < options.length(); j++) {
+                                    JSONObject option = options.getJSONObject(j);
+                                    ItemOption bonus = new ItemOption(option.getInt("id"), option.getInt("param"));
+                                    if (bonus.optionTemplate == null) throw new SQLException("Unknown gift option");
+                                    reward.itemOptions.add(bonus);
+                                }
+                                rewards.add(reward); text.append(quantity).append(' ').append(reward.template.name).append('\n');
+                            }
+                            long gold = row.getLong("gold"); int gem = row.getInt("gem"), ruby = row.getInt("ruby");
+                            if (!InventoryService.gI().exchangeRewards(player, null, rewards, gold, gem, ruby)) {
+                                Service.gI().sendThongBaoOK(player, "Hành trang hoặc tiền tệ không đủ chỗ nhận toàn bộ quà"); return;
+                            }
+                            try (var history = con.prepareStatement("INSERT INTO gift_code_histories(player_id,gift_code_id,code,created_at) VALUES(?,?,?,CURRENT_TIMESTAMP)")) {
+                                history.setLong(1, player.id); history.setLong(2, id); history.setString(3, code); history.executeUpdate();
+                            }
+                            if (type == 0) try (var update = con.prepareStatement("UPDATE gift_codes SET status=1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status=0")) {
+                                update.setLong(1, id);
+                                if (update.executeUpdate() != 1) throw new SQLException("Gift code already used");
+                            }
+                            PlayerDAO.saveBag(con, player);
+                            if (gold > 0) text.append(gold).append(" vàng\n");
+                            if (gem > 0) text.append(gem).append(" ngọc xanh\n");
+                            if (ruby > 0) text.append(ruby).append(" hồng ngọc\n");
+                        }
+                    }
+                    con.commit(); committed = true;
+                } finally {
+                    if (!committed) con.rollback();
                 }
+            } catch (Exception error) {
+                Log.error(GiftService.class, error);
             } finally {
-                res.close();
-                stmt.close();
+                if (!committed) {
+                    synchronized (bag) { bag.clear(); bag.addAll(before); }
+                    player.inventory.gold = oldGold; player.inventory.gem = oldGem; player.inventory.ruby = oldRuby;
+                }
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return false;
-    }
-
-    private void addUsedGiftCode(int playerID, int giftCodeId, String code) {
-        try (java.sql.Connection con = DBService.gI().getConnectionForGame()) {
-            Timestamp timestamp = new Timestamp(System.currentTimeMillis());
-            PreparedStatement stmt = con.prepareStatement(
-                    "INSERT INTO `gift_code_histories`(`player_id`, `gift_code_id`, `code`, `created_at`) VALUES (?, ?, ?, ?)");
-            stmt.setInt(1, playerID);
-            stmt.setInt(2, giftCodeId);
-            stmt.setString(3, code);
-            stmt.setTimestamp(4, timestamp);
-            stmt.executeUpdate();
-            stmt.close();
-        } catch (SQLException e) {
-            e.printStackTrace();
+            // A client refresh failure must never roll back an already committed claim.
+            if (committed) try {
+                Service.gI().sendMoney(player); InventoryService.gI().sendItemBags(player);
+                Service.gI().sendThongBaoOK(player, text.toString());
+            } catch (RuntimeException error) { Log.error(GiftService.class, error); }
         }
     }
-
 }

@@ -19,6 +19,12 @@ public class IDMark {
     @Setter
     private Sale pendingSale;
 
+    public record ItemConfirmation(int where, int index, Item item, Item snapshot) { }
+    @Getter @Setter
+    private ItemConfirmation pendingItemUse;
+    @Getter @Setter
+    private ItemConfirmation pendingItemThrow;
+
     private int typeChangeMap; // capsule, ngọc rồng đen...
     private int indexMenu; // menu npc
     private int typeInput; // input

@@ -64,7 +64,7 @@ public final class GiftShopService {
                 || listing.gold != 0 || listing.gem != cost || listing.itemExchange >= 0
                 || listing.tabShop == null || listing.tabShop.shop == null
                 || listing.tabShop.shop.npcId != ConstNpc.SANTA || listing.tabShop.shop.shopOrder != 0) return Result.INVALID_LISTING;
-        synchronized (player.inventory.itemsBag) {
+        synchronized (player) {
             if (player.nPoint.power < listing.temp.strRequire) return Result.NO_POWER;
             if (InventoryService.gI().getCountEmptyBag(player) == 0) return Result.FULL;
             if (player.inventory.gem < cost) return Result.NO_GEMS;

@@ -17,7 +17,7 @@ public final class LuckyGiftService {
     public static boolean open(Player player, Item gift) {
         LuckyGiftRewards.Kind kind = LuckyGiftRewards.kind(gift.template);
         if (kind == null) return false;
-        synchronized (player.inventory.itemsBag) {
+        synchronized (player) {
             List<Item> bag = player.inventory.itemsBag;
             if (!owns(bag, gift)) return true;
             if (InventoryService.gI().getCountEmptyListItem(bag) == 0) {
