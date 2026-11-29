@@ -189,6 +189,94 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         } finally { executor.shutdownNow(); }
         assertEquals(1, t.commits); assertEquals(900, a.inventory.gold); assertEquals(1100, b.inventory.gold);
     }
+    @Test public void refreshFailureAfterCommitCannotReplayAGoldOnlyTrade() {
+        Player a=player(), b=player(); TestTrade t=new TestTrade(a,b); t.addItemTrade(a,(byte)-1,100);
+        boolean[] recipientRefreshed={false};
+        a.nPoint=new NPoint(a) {
+            @Override public void refreshEquipmentBonuses() { throw new IllegalStateException("Synthetic refresh failure"); }
+        };
+        a.nPoint.hp=1000;
+        b.nPoint=new NPoint(b) {
+            @Override public void refreshEquipmentBonuses() { recipientRefreshed[0]=true; }
+        };
+        b.nPoint.hp=1000;
+        for(int attempt=0;attempt<2;attempt++) {
+            try { confirm(t,a,b); } catch(IllegalStateException expected) { }
+        }
+        assertEquals(1,t.commits); assertEquals(900,a.inventory.gold); assertEquals(1100,b.inventory.gold);
+        assertTrue(recipientRefreshed[0]);
+        assertTrue(TransactionService.PLAYER_TRADE.isEmpty());
+    }
+    @Test public void changedProtectionOrLogoutStateCancelsBeforeSettlement() {
+        for(int mode=0;mode<4;mode++) {
+            Player a=player(), b=player(); TestTrade t=new TestTrade(a,b);
+            t.addItemTrade(a,(byte)-1,100); t.lockTran(a); t.lockTran(b); t.acceptTrade(a);
+            switch(mode) {
+                case 0 -> a.isUseMaBaoVe=true;
+                case 1 -> a.beforeDispose=true;
+                case 2 -> a.loaded=false;
+                case 3 -> a.setDisposed(true);
+            }
+            t.acceptTrade(b);
+            assertEquals("mode "+mode,0,t.commits); assertEquals(1000,a.inventory.gold); assertEquals(1000,b.inventory.gold);
+            assertTrue(TransactionService.PLAYER_TRADE.isEmpty());
+        }
+    }
+    @Test public void playerTickCancelsTradeWhenProtectionIsEnabled() {
+        Player a=player(), b=player(); TestTrade t=new TestTrade(a,b); b.isUseMaBaoVe=true;
+        TransactionService.gI().update(a); assertTrue(TransactionService.PLAYER_TRADE.isEmpty()); assertEquals(0,t.commits);
+    }
+    @Test public void cancelPacketWorksAfterProtectionWasEnabledEvenWithoutASession() {
+        Player a=player(), b=player(); TestTrade t=new TestTrade(a,b); a.isUseMaBaoVe=true;
+        nro.server.io.Message cancel=new nro.server.io.Message((byte)-86,new byte[]{3});
+        TransactionService.gI().controller(a,cancel);
+        assertTrue(TransactionService.PLAYER_TRADE.isEmpty()); assertEquals(0,t.commits);
+    }
+    @Test public void databaseCommitSurvivesARefreshFailureWithoutDuplicateHistoryOrPayment() throws Exception {
+        String url="jdbc:h2:mem:tradeRefreshFailure;DB_CLOSE_DELAY=-1";
+        Player a=player(), b=player();
+        try(Connection connection=DriverManager.getConnection(url)) { createTables(connection,true); }
+        TestTrade t=new TestTrade(a,b); t.database=url; t.addItemTrade(a,(byte)-1,100);
+        a.nPoint=new NPoint(a) {
+            @Override public void refreshEquipmentBonuses() { throw new IllegalStateException("Synthetic post-commit refresh failure"); }
+        };
+        a.nPoint.hp=1000;
+        confirm(t,a,b); confirm(t,a,b);
+        assertEquals(1,t.commits); assertEquals(900,a.inventory.gold); assertEquals(1100,b.inventory.gold);
+        assertTrue(TransactionService.PLAYER_TRADE.isEmpty());
+        try(Connection connection=DriverManager.getConnection(url);var sql=connection.createStatement()) {
+            try(var rows=sql.executeQuery("SELECT COUNT(*) FROM history_transaction")) {
+                assertTrue(rows.next()); assertEquals(1,rows.getInt(1));
+            }
+            try(var rows=sql.executeQuery("SELECT data_inventory FROM player ORDER BY id")) {
+                assertTrue(rows.next()); assertTrue(rows.getString(1).startsWith("[900,"));
+                assertTrue(rows.next()); assertTrue(rows.getString(1).startsWith("[1100,"));
+            }
+        }
+    }
+    @Test public void protectionChangedWhileWaitingForInventoryLocksCancelsBeforeCommit() throws Exception {
+        Player a=player(), b=player(); TestTrade t=new TestTrade(a,b); t.addItemTrade(a,(byte)-1,100);
+        t.lockTran(a); t.lockTran(b); t.acceptTrade(a);
+        var executor=Executors.newSingleThreadExecutor(); CountDownLatch entered=new CountDownLatch(1);
+        try {
+            java.util.concurrent.Future<?> confirmation;
+            synchronized(a) {
+                confirmation=executor.submit(()->{entered.countDown();t.acceptTrade(b);});
+                assertTrue(entered.await(5,TimeUnit.SECONDS)); a.isUseMaBaoVe=true;
+            }
+            confirmation.get(5,TimeUnit.SECONDS);
+        } finally { executor.shutdownNow(); }
+        assertEquals(0,t.commits); assertEquals(1000,a.inventory.gold); assertEquals(1000,b.inventory.gold);
+        assertTrue(TransactionService.PLAYER_TRADE.isEmpty());
+    }
+    @Test public void fullBagSwapConsumesEachOutgoingItemBeforeCheckingIncomingCapacity() {
+        Player a=player(), b=player();
+        a.inventory.itemsBag=new ArrayList<>(List.of(item(100,1)));
+        b.inventory.itemsBag=new ArrayList<>(List.of(item(101,1)));
+        TestTrade t=new TestTrade(a,b); t.addItemTrade(a,(byte)0,1); t.addItemTrade(b,(byte)0,1); confirm(t,a,b);
+        assertEquals(1,t.commits); assertEquals(0,count(a.inventory.itemsBag,100)); assertEquals(1,count(a.inventory.itemsBag,101));
+        assertEquals(1,count(b.inventory.itemsBag,100)); assertEquals(0,count(b.inventory.itemsBag,101));
+    }
     @Test public void chargedOptionItemTransfersOnceWithoutCloningRemainingCharges() {
         Player a = player(), b = player(); a.inventory.itemsBag.set(0, item(933, 1, 31, 100)); TestTrade t = new TestTrade(a, b);
         t.addItemTrade(a, (byte)0, 1); confirm(t, a, b);

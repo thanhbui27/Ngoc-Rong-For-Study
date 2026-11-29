@@ -42,25 +42,35 @@ public class TransactionService {
     }
 
     public void controller(Player pl, Message msg) {
-        if (pl.isUseMaBaoVe) {
-            Service.getInstance().sendThongBao(pl, "Chức năng bảo vệ đã được bật. Bạn vui lòng kiểm tra lại");
-            return;
-        }
-        if (!pl.getSession().actived) {
-            Service.getInstance().sendThongBao(pl, "Yêu cầu kích hoạt tài khoản để có thể mở khoá giao dịch");
-            return;
-        }
+        if (pl == null || msg == null) return;
         try {
             byte action = msg.reader().readByte();
+            Trade trade = PLAYER_TRADE.get(pl);
+            // Cancellation must remain available after account/protection state changes.
+            if (action == CANCEL_TRADE) {
+                if (trade != null) trade.cancelTrade();
+                pl.playerTradeId = -1;
+                return;
+            }
+            if (pl.isUseMaBaoVe) {
+                cancelTrade(pl);
+                Service.getInstance().sendThongBao(pl, "Chức năng bảo vệ đã được bật. Bạn vui lòng kiểm tra lại");
+                return;
+            }
+            if (pl.getSession() == null || !pl.getSession().actived) {
+                cancelTrade(pl);
+                Service.getInstance().sendThongBao(pl, "Yêu cầu kích hoạt tài khoản để có thể mở khoá giao dịch");
+                return;
+            }
+            if (!Trade.available(pl)) { cancelTrade(pl); return; }
             int playerId = -1;
             Player plMap = null;
-            Trade trade = PLAYER_TRADE.get(pl);
             switch (action) {
                 case SEND_INVITE_TRADE:
                 case ACCEPT_TRADE:
                     playerId = msg.reader().readInt();
                     plMap = pl.zone.getPlayerInMap(playerId);
-                    if (plMap != null && plMap != pl && plMap.getSession() != null && plMap.getSession().actived) {
+                    if (plMap != pl && Trade.available(plMap) && plMap.getSession() != null && plMap.getSession().actived) {
                         trade = PLAYER_TRADE.get(pl);
                         if (trade == null) {
                             trade = PLAYER_TRADE.get(plMap);
@@ -97,11 +107,6 @@ public class TransactionService {
                             break;
                         }
                         trade.addItemTrade(pl, index, quantity);
-                    }
-                    break;
-                case CANCEL_TRADE:
-                    if (trade != null) {
-                        trade.cancelTrade();
                     }
                     break;
                 case REMOVE_ITEM_TRADE:

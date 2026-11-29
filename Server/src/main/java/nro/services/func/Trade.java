@@ -45,7 +45,7 @@ public class Trade {
     private int goldTrade1;
     private int goldTrade2;
 
-    private boolean locked1, locked2, accepted1, accepted2, closed;
+    private boolean locked1, locked2, accepted1, accepted2, closed, settling;
 
     private long lastTimeStart;
     private boolean start;
@@ -98,7 +98,7 @@ public class Trade {
     }
 
     public synchronized void addItemTrade(Player pl, byte index, int quantity) {
-        if (!participant(pl) || (pl == player1 ? locked1 : locked2) || quantity < 0) return;
+        if (!activeParticipant(pl) || (pl == player1 ? locked1 : locked2) || quantity < 0) return;
         if (index == -1) {
             if (quantity > pl.inventory.gold) return;
             if (pl == player1) goldTrade1 = quantity; else goldTrade2 = quantity;
@@ -120,7 +120,25 @@ public class Trade {
     }
 
     private boolean participant(Player pl) {
-        return !closed && (pl == player1 || pl == player2);
+        return !closed && !settling && (pl == player1 || pl == player2);
+    }
+
+    static boolean available(Player player) {
+        if (player == null || !player.loaded || player.beforeDispose || player.isDisposed()
+                || player.isUseMaBaoVe || player.zone == null || player.isDie()) return false;
+        var session = player.getSession();
+        return session == null || (session.connected && session.actived);
+    }
+
+    private boolean validState() {
+        return available(player1) && available(player2) && player1.zone == player2.zone
+                && !Util.canDoWithTime(lastTimeStart, TIME_TRADE);
+    }
+
+    private boolean activeParticipant(Player pl) {
+        if (!participant(pl) || !start) return false;
+        if (!validState()) { cancelTrade(); return false; }
+        return true;
     }
 
     private void removeItemTrade(Player pl, byte index) {
@@ -137,7 +155,7 @@ public class Trade {
     }
 
     public synchronized void removeOfferedItem(Player pl, byte index) {
-        if (!participant(pl) || (pl == player1 ? locked1 : locked2)) return;
+        if (!activeParticipant(pl) || (pl == player1 ? locked1 : locked2)) return;
         List<Item> items = pl.equals(player1) ? itemsTrade1 : itemsTrade2;
         List<Byte> indexes = pl.equals(player1) ? itemTradeIndexes1 : itemTradeIndexes2;
         List<Item> bag = pl.equals(player1) ? itemsBag1 : itemsBag2;
@@ -222,7 +240,7 @@ public class Trade {
     }
 
     public synchronized void cancelTrade() {
-        if (closed) return;
+        if (closed || settling) return;
         String notifiText = "Giao dịch bị hủy bỏ";
         Service.getInstance().sendThongBao(player1, notifiText);
         Service.getInstance().sendThongBao(player2, notifiText);
@@ -260,7 +278,7 @@ public class Trade {
     }
 
     public synchronized void lockTran(Player pl) {
-        if (!participant(pl) || (pl == player1 ? locked1 : locked2)) return;
+        if (!activeParticipant(pl) || (pl == player1 ? locked1 : locked2)) return;
         if (pl == player1) locked1 = true; else locked2 = true;
         Message msg;
         try {
@@ -313,7 +331,7 @@ public class Trade {
     }
 
     public synchronized void acceptTrade(Player pl) {
-        if (!participant(pl) || !locked1 || !locked2) return;
+        if (!activeParticipant(pl) || !locked1 || !locked2) return;
         if (pl == player1) accepted1 = true; else accepted2 = true;
         if (!accepted1 || !accepted2) return;
         Player first = player1.id < player2.id ? player1 : player2;
@@ -338,9 +356,19 @@ public class Trade {
     }
 
     private void startTrade() {
+        settling = true;
+        try {
+            settleTrade();
+        } finally {
+            // Persistence may already have committed when a client refresh fails.
+            // Always retire the confirmation so it can never spend the offer twice.
+            try { closeTab(); } finally { dispose(); }
+        }
+    }
+
+    private void settleTrade() {
         byte status = SUCCESS;
-        if (player1.zone == null || player1.zone != player2.zone || player1.isDie() || player2.isDie()
-                || Util.canDoWithTime(lastTimeStart, TIME_TRADE)
+        if (!validState()
                 || !unchanged(player1.inventory.itemsBag, bag1Before)
                 || !unchanged(player2.inventory.itemsBag, bag2Before)
                 || goldTrade1 > player1.inventory.gold || goldTrade2 > player2.inventory.gold) status = FAIL_CHANGED;
@@ -375,12 +403,18 @@ public class Trade {
                 status = FAIL_SAVE;
                 Log.error(Trade.class, error);
             }
-            InventoryService.gI().sendItemBags(player1); InventoryService.gI().sendItemBags(player2);
-            PlayerService.gI().sendInfoHpMpMoney(player1); PlayerService.gI().sendInfoHpMpMoney(player2);
+            refreshPlayer(player1); refreshPlayer(player2);
         }
         sendNotifyTrade(status);
-        closeTab();
-        dispose();
+    }
+
+    private void refreshPlayer(Player player) {
+        try {
+            InventoryService.gI().sendItemBags(player);
+            PlayerService.gI().sendInfoHpMpMoney(player);
+        } catch (Exception error) {
+            Log.error(Trade.class, error);
+        }
     }
 
     void persistTrade() throws SQLException {
@@ -447,8 +481,7 @@ public class Trade {
     }
 
     public synchronized void update() {
-        if (!closed && this.start && (Util.canDoWithTime(lastTimeStart, TIME_TRADE)
-                || player1.zone == null || player1.zone != player2.zone || player1.isDie() || player2.isDie())) {
+        if (!closed && !settling && this.start && !validState()) {
             this.cancelTrade();
         }
     }
