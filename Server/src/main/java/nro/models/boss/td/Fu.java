@@ -57,9 +57,9 @@ public class Fu extends FutureBoss {
                 damage = 200_000;
             }
             // Áp dụng damage
-            this.nPoint.subHP(damage);
-            // Kiểm tra nếu chết
-            if (isDie()) {
+            Injury injury = applyInjury(damage);
+            damage = injury.damage();
+            if (injury.killed()) {
                 rewards(plAtt);
                 notifyPlayeKill(plAtt);
                 die();

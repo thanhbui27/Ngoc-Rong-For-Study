@@ -15,7 +15,7 @@ import java.util.List;
 public class DungeonManager implements Runnable {
 
     private final List<Dungeon> list = new ArrayList<>();
-    private boolean running;
+    private volatile boolean running;
     private int increasement;
 
     public DungeonManager() {
@@ -51,19 +51,21 @@ public class DungeonManager implements Runnable {
     }
 
     public void update() {
+        List<Dungeon> snapshot;
         synchronized (list) {
-            List<Dungeon> r = new ArrayList<>();
-            for (Dungeon dungeon : list) {
-                try {
-                    dungeon.update();
-                } catch (Exception e) {
-                    nro.utils.Log.error(DungeonManager.class, e);
-                }
-                if (dungeon.isClosed()) {
-                    r.add(dungeon);
-                }
+            snapshot = new ArrayList<>(list);
+        }
+        List<Dungeon> closed = new ArrayList<>();
+        for (Dungeon dungeon : snapshot) {
+            try {
+                dungeon.update();
+            } catch (Exception e) {
+                nro.utils.Log.error(DungeonManager.class, e);
             }
-            list.removeAll(r);
+            if (dungeon.isClosed()) closed.add(dungeon);
+        }
+        synchronized (list) {
+            list.removeAll(closed);
         }
     }
 

@@ -402,4 +402,87 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
         Pet pet = pet(player()); pet.status = Pet.PROTECT; Mob m = mob(arena, 250);
         pet.update(); assertEquals(900, m.point.hp); assertEquals(990, pet.nPoint.mp);
     }
+    @Test public void simultaneousLethalBossHitsOnlyRewardOneKiller() throws Exception {
+        var ready=new java.util.concurrent.CountDownLatch(2);
+        class ContendedBoss extends nro.models.boss.Boss {
+            final java.util.concurrent.atomic.AtomicInteger rewards=new java.util.concurrent.atomic.AtomicInteger();
+            final java.util.concurrent.atomic.AtomicInteger deaths=new java.util.concurrent.atomic.AtomicInteger();
+            ContendedBoss() {
+                super(-900998,nro.models.boss.BossData.builder().name("fixture").typeHp(HP_NORMAL)
+                        .typeDame(DAME_NORMAL).hp(new int[][]{{1000}}).dame(1)
+                        .outfit(new short[]{0,0,0}).skillTemp(new int[][]{}).build());
+            }
+            @Override protected int methodBeforeGetDamage(int damage,Player attacker) {
+                ready.countDown();try {assertTrue(ready.await(5,java.util.concurrent.TimeUnit.SECONDS));}
+                catch(InterruptedException error){Thread.currentThread().interrupt();throw new AssertionError(error);}
+                return damage;
+            }
+            @Override public void rewards(Player attacker){assertFalse(Thread.holdsLock(nPoint));rewards.incrementAndGet();}
+            @Override protected void notifyPlayeKill(Player attacker){}
+            @Override public void die(){deaths.incrementAndGet();super.die();}
+            @Override public void initTalk(){}
+            @Override public void idle(){}
+            @Override public void checkPlayerDie(Player attacker){}
+        }
+        ContendedBoss boss=new ContendedBoss();var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            initialize(boss,arena);boss.nPoint.hp=10;Player a=player(),b=player();
+            var first=pool.submit(()->boss.injured(a,100,true,false));
+            var second=pool.submit(()->boss.injured(b,100,true,false));
+            int damage=first.get(10,java.util.concurrent.TimeUnit.SECONDS)+second.get(10,java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(1,boss.rewards.get());assertEquals(1,boss.deaths.get());assertEquals(10,damage);
+        } finally {
+            pool.shutdownNow();assertTrue(pool.awaitTermination(5,java.util.concurrent.TimeUnit.SECONDS));
+            arena.removePlayer(boss);nro.models.boss.BossManager.gI().removeBoss(boss);
+        }
+    }
+    @Test public void bossPhaseRewardCannotRepeatWhileTheFirstLethalHitIsStillFinishing() throws Exception {
+        var rewarding=new java.util.concurrent.CountDownLatch(1);var release=new java.util.concurrent.CountDownLatch(1);
+        class PhaseBoss extends nro.models.boss.Boss {
+            final java.util.concurrent.atomic.AtomicInteger rewards=new java.util.concurrent.atomic.AtomicInteger();
+            PhaseBoss(){super(-900997,nro.models.boss.BossData.builder().name("fixture").typeHp(HP_NORMAL).typeDame(DAME_NORMAL).hp(new int[][]{{1000}}).dame(1).outfit(new short[]{0,0,0}).skillTemp(new int[][]{}).build());typeBosses=List.of(1,2);bossType=1;}
+            @Override public void rewards(Player p){if(rewards.incrementAndGet()==1){rewarding.countDown();try{assertTrue(release.await(10,java.util.concurrent.TimeUnit.SECONDS));}catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError(e);}}}
+            @Override protected void notifyPlayeKill(Player p){}
+            @Override public void initTalk(){} @Override public void idle(){} @Override public void checkPlayerDie(Player p){}
+        }
+        PhaseBoss boss=new PhaseBoss();var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            initialize(boss,arena);Player a=player(),b=player();
+            var first=pool.submit(()->boss.injured(a,10000,true,false));assertTrue(rewarding.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            var second=pool.submit(()->boss.injured(b,10000,true,false));assertEquals(0,(int)second.get(5,java.util.concurrent.TimeUnit.SECONDS));
+            release.countDown();assertEquals(999,(int)first.get(5,java.util.concurrent.TimeUnit.SECONDS));assertEquals(1,boss.rewards.get());assertEquals(1,boss.nPoint.hp);
+        } finally {release.countDown();pool.shutdownNow();assertTrue(pool.awaitTermination(5,java.util.concurrent.TimeUnit.SECONDS));arena.removePlayer(boss);nro.models.boss.BossManager.gI().removeBoss(boss);}
+    }
+
+    @Test public void simultaneousPlayerHitsOnlyRunOneDeathCallback() throws Exception {
+        CombatPlayer target=player();target.nPoint.hp=10;var ready=new java.util.concurrent.CountDownLatch(2);
+        target.nPoint=new FixedPoints(target){@Override public int subDameInjureWithDeff(int damage){ready.countDown();try{assertTrue(ready.await(5,java.util.concurrent.TimeUnit.SECONDS));}catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError(e);}return damage;}};
+        target.nPoint.hp=10;var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var a=pool.submit(()->target.injured(null,100,true,false));var b=pool.submit(()->target.injured(null,100,true,false));
+            assertEquals(10,a.get(10,java.util.concurrent.TimeUnit.SECONDS)+b.get(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals(1,target.deaths);
+        } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(5,java.util.concurrent.TimeUnit.SECONDS));}
+    }
+
+    @Test public void pendingBossPhaseCreatesOneWorkerAndRejectsFurtherDamage() throws Exception {
+        var changing=new java.util.concurrent.CountDownLatch(1);var release=new java.util.concurrent.CountDownLatch(1);var announced=new java.util.concurrent.CountDownLatch(1);
+        class PhaseBoss extends nro.models.boss.Boss {
+            final java.util.concurrent.atomic.AtomicInteger phases=new java.util.concurrent.atomic.AtomicInteger();
+            PhaseBoss(){super(-900996,nro.models.boss.BossData.builder().name("fixture").typeHp(HP_NORMAL).typeDame(DAME_NORMAL).hp(new int[][]{{1000}}).dame(1).outfit(new short[]{0,0,0}).skillTemp(new int[][]{}).build());typeBosses=List.of(1,2);bossType=1;TIME_LV_UP=1;}
+            void tickPhase(){changingBoss();}
+            @Override protected void changeBossAppear(){phases.incrementAndGet();changing.countDown();try{assertTrue(release.await(10,java.util.concurrent.TimeUnit.SECONDS));}catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError(e);}}
+            @Override protected void annouceBoss(){announced.countDown();}
+            @Override public void rewards(Player p){assertFalse(Thread.holdsLock(nPoint));}
+            @Override protected void notifyPlayeKill(Player p){}
+            @Override public void initTalk(){} @Override public void idle(){} @Override public void checkPlayerDie(Player p){}
+        }
+        PhaseBoss boss=new PhaseBoss();
+        try {
+            initialize(boss,arena);Player attacker=player();assertEquals(999,boss.injured(attacker,10000,true,false));
+            for(int attempt=0;attempt<20;attempt++)boss.tickPhase();assertTrue(changing.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(0,boss.injured(attacker,10000,true,false));assertEquals(1,boss.nPoint.hp);
+            for(int attempt=0;attempt<20;attempt++)boss.tickPhase();assertEquals(1,boss.phases.get());
+        } finally {release.countDown();assertTrue(announced.await(5,java.util.concurrent.TimeUnit.SECONDS));arena.removePlayer(boss);nro.models.boss.BossManager.gI().removeBoss(boss);}
+    }
+
 }

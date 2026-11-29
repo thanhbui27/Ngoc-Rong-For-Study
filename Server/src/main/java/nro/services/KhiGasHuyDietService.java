@@ -79,8 +79,8 @@ public class KhiGasHuyDietService {
                 }
                 if (khiGas != null) {
                     InventoryService.gI().subQuantityItemsBag(player, item, 1);
-                    InventoryService.gI().sendItemBags(player);
                     khiGas.openKhiGasHuyDiet(player, player.clan, level);
+                    InventoryService.gI().sendItemBags(player);
                 } else {
                     Service.getInstance().sendThongBao(player, "Đang quá tải, hãy quay lại sau 30 phút");
                 }

@@ -76,8 +76,8 @@ public class BanDoKhoBauService {
                     }
                     if (banDoKhoBau != null) {
                         InventoryService.gI().subQuantityItemsBag(player, item, 1);
-                        InventoryService.gI().sendItemBags(player);
                         banDoKhoBau.openBanDoKhoBau(player, player.clan, level);
+                        InventoryService.gI().sendItemBags(player);
                     } else {
                         Service.getInstance().sendThongBao(player, "Bản đồ kho báu đã đầy, vui lòng quay lại sau");
                     }
