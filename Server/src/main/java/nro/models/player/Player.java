@@ -998,17 +998,21 @@ public class Player {
 
     // --------------------------------------------------------------------------
     public int injured(Player plAtt, int damage, boolean piercing, boolean isMobAttack) {
+        return injuredResult(plAtt, damage, piercing, isMobAttack).damage();
+    }
+
+    protected Injury injuredResult(Player plAtt, int damage, boolean piercing, boolean isMobAttack) {
         if (damage <= 0) {
-            return 0;
+            return NO_INJURY;
         }
         int mstChuong = this.nPoint.mstChuong;
         int giamst = this.nPoint.tlGiamst;
         if (!this.isDie()) {
             if (this.isBatTu) {
-                return 0;
+                return NO_INJURY;
             }
             if (this.isMiniPet) {
-                return 0;
+                return NO_INJURY;
             }
             if (plAtt != null) {
                 if (this.pet != null && this.pet.status < 3) {
@@ -1026,11 +1030,11 @@ public class Player {
             }
             if (!SkillUtil.isUseSkillBoom(plAtt)) {
                 if (!piercing && Util.isTrue(this.nPoint.tlNeDon + EquipmentBonuses.nearbyDodge(this, System.currentTimeMillis()), 100)) {
-                    return 0;
+                    return NO_INJURY;
                 }
             }
             if (damage <= 0) {
-                return 0;
+                return NO_INJURY;
             }
             damage = this.nPoint.subDameInjureWithDeff(damage);
             if (!piercing && effectSkill.isShielding) {
@@ -1045,9 +1049,8 @@ public class Player {
             if (giamst > 0) {
                 damage -= nPoint.calPercent(damage, Math.min(100, giamst));
             }
-            damage = Math.max(0, Math.min(this.nPoint.hp, damage));
-            this.nPoint.subHP(damage);
-            if (isDie()) {
+            Injury injury = applyInjury(damage);
+            if (injury.killed()) {
                 if (plAtt != null && plAtt.zone != null) {
                     if (MapService.gI().isMapMabuWar(plAtt.zone.map.mapId)) {
                         plAtt.addPowerPoint(5);
@@ -1056,9 +1059,22 @@ public class Player {
                 }
                 setDie(plAtt);
             }
-            return damage;
+            return injury;
         } else {
-            return 0;
+            return NO_INJURY;
+        }
+    }
+
+    protected record Injury(int damage, boolean killed) { }
+    protected static final Injury NO_INJURY = new Injury(0, false);
+
+    /** Select the lethal hit atomically, without holding the HP lock during gameplay callbacks. */
+    protected final Injury applyInjury(int damage) {
+        synchronized (nPoint) {
+            if (damage <= 0 || isDie()) return NO_INJURY;
+            int applied = Math.min(nPoint.hp, damage);
+            nPoint.subHP(applied);
+            return new Injury(applied, isDie());
         }
     }
 

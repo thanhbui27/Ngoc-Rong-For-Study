@@ -1202,17 +1202,21 @@ public class InventoryService {
     }
 
     public int addPeaHarvest(Player player, byte level, int quantity) {
-        Item pea = ItemService.gI().createLegacyItem(MagicTree.PEA_TEMP[level - 1], quantity);
-        pea.itemOptions.add(new ItemOption(level - 1 > 1 ? 2 : 48, MagicTree.PEA_PARAM[level - 1]));
-        addItemBag(player, pea, 99);
-        if (pea.quantity > 0) {
-            addItemBox(player, pea, 99);
+        synchronized (player) {
+            if (level < 1 || level > MagicTree.PEA_TEMP.length || quantity <= 0) return quantity;
+            Item pea = ItemService.gI().createLegacyItem(MagicTree.PEA_TEMP[level - 1], 1);
+            pea.itemOptions.add(new ItemOption(level - 1 > 1 ? 2 : 48, MagicTree.PEA_PARAM[level - 1]));
+            int remaining = quantity;
+            // Inventory transfers remain all-or-nothing; harvest may leave uncollected peas on the tree.
+            while (remaining > 0) {
+                Item next = ItemService.gI().copyItem(pea);
+                if (!addItemBag(player, next, 99) && !addItemBox(player, next, 99)) break;
+                remaining--;
+            }
+            if (remaining < quantity) Service.gI().sendThongBao(player,
+                    "Bạn vừa thu hoạch được " + (quantity - remaining) + " hạt " + pea.template.name);
+            return remaining;
         }
-        if (pea.quantity < quantity) {
-            Service.getInstance().sendThongBao(player,
-                    "Bạn vừa thu hoạch được " + (quantity - pea.quantity) + " hạt " + pea.template.name);
-        }
-        return pea.quantity;
     }
 
     public Item getPeaBox(Player player) {

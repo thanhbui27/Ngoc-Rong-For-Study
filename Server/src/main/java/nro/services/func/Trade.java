@@ -417,8 +417,17 @@ public class Trade {
         }
     }
 
+    Connection openTradeConnection() throws SQLException {
+        return DBService.gI().getConnectionForSaveHistory();
+    }
+
     void persistTrade() throws SQLException {
-        try (Connection con = DBService.gI().getConnectionForSaveHistory()) { persistTrade(con); }
+        Connection con = openTradeConnection();
+        try { persistTrade(con); }
+        finally {
+            // Releasing a committed connection must not make settlement restore pre-trade memory.
+            try { con.close(); } catch (SQLException error) { Log.error(Trade.class, error); }
+        }
     }
 
     void persistTrade(Connection con) throws SQLException {

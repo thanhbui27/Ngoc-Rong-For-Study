@@ -105,75 +105,78 @@ public class LoginController {
 
     public void login(Message ms) {
         try {
-            int clientID = ms.reader().readInt();
-            Session session = Client.gI().getSession(clientID);
-            if (session != null) {
-                synchronized (session) {
-                if (session.closing || session.loginSuccess) return;
-                try {
-                    byte status = ms.reader().readByte();
-                    if (status == 0) {// thất bại
-                        int userID = ms.reader().readInt();
-                        boolean isAdmin = ms.reader().readBoolean();
-                        boolean actived = ms.reader().readBoolean();
-                        int goldBar = ms.reader().readInt();
-                        long lastTimeLogin = ms.reader().readLong();
-                        long lastTimeLogout = ms.reader().readLong();
-                        String rewards = ms.reader().readUTF();
-                        int ruby = ms.reader().readInt();
-                        int diemTichNap = ms.reader().readInt();
-                        int server = ms.reader().readInt();
-                        int isUseMaBaoVe = ms.reader().readInt();
-                        int MaBaoVe = ms.reader().readInt();
-                        int TongNap = ms.reader().readInt();
-                        int VND = ms.reader().readInt();
-                        session.userId = userID;
-                        Session se = Client.gI().getSession(session);
-                        if (se != null) {
-                            Client.gI().kickSession(se);
-                            Client.gI().kickSession(session);
-                            Service.getInstance().sendThongBaoOK(session, "Máy chủ tắt hoặc mất sóng");
-                            return;
-                        }
-                        session.isAdmin = isAdmin;
-                        // if (!session.isAdmin) {
-                        // Client.gI().kickSession(session);
-                        // Service.getInstance().sendThongBaoOK(session, "Hiện chỉ có admin mới có thể
-                        // đăng nhập");
-                        // return;
-                        // }
-                        session.actived = actived;
-                        session.goldBar = goldBar;
-                        session.lastTimeLogout = lastTimeLogout;
-                        session.dataReward = rewards;
-                        session.ruby = ruby;
-                        session.diemTichNap = diemTichNap;
-                        session.server = server;
-                        session.isUseMaBaoVe = isUseMaBaoVe;
-                        session.MaBaoVe = MaBaoVe;
-                        session.tongnap = TongNap;
-                        session.vndBar = VND;
-                        System.out.println("login userID: " + userID + " Succeslly");
-                        Resources.getInstance().sendSmallVersion(session);
-                        Resources.getInstance().sendBGVersion(session);
-                        session.timeWait = 0;
-                        session.loginSuccess = true;
-                        DataGame.sendVersionGame(session);
-                    } else {
-
-                        String text = ms.reader().readUTF();
-                        Service.getInstance().sendThongBaoOK(session, text);
-                    }
-                } finally {
-
-                    session.setLogging(false);
-                }
-                }
+            Session current = Client.gI().getSession(ms.reader().readInt());
+            if (current == null) return;
+            Session duplicate;
+            synchronized (current) {
+                if (current.closing || current.loginSuccess) return;
+                try { duplicate = applyLoginResponse(current, ms); }
+                finally { current.setLogging(false); }
+            }
+            // Each kick locks its target session. Never acquire a peer session while holding current.
+            if (duplicate != null) {
+                Client.gI().kickSession(current);
+                Client.gI().kickSession(duplicate);
+                Service.gI().sendThongBaoOK(current, "Máy chủ tắt hoặc mất sóng");
             }
         } catch (IOException ex) {
             ex.printStackTrace();
         }
+    }
 
+    private Session applyLoginResponse(Session session, Message ms) throws IOException {
+        byte status = ms.reader().readByte();
+        if (status == 0) {// thất bại
+            int userID = ms.reader().readInt();
+            boolean isAdmin = ms.reader().readBoolean();
+            boolean actived = ms.reader().readBoolean();
+            int goldBar = ms.reader().readInt();
+            long lastTimeLogin = ms.reader().readLong();
+            long lastTimeLogout = ms.reader().readLong();
+            String rewards = ms.reader().readUTF();
+            int ruby = ms.reader().readInt();
+            int diemTichNap = ms.reader().readInt();
+            int server = ms.reader().readInt();
+            int isUseMaBaoVe = ms.reader().readInt();
+            int MaBaoVe = ms.reader().readInt();
+            int TongNap = ms.reader().readInt();
+            int VND = ms.reader().readInt();
+            session.userId = userID;
+            Session se = Client.gI().getSession(session);
+            if (se != null) {
+                session.closing = true;
+                return se;
+            }
+            session.isAdmin = isAdmin;
+            // if (!session.isAdmin) {
+            // Client.gI().kickSession(session);
+            // Service.getInstance().sendThongBaoOK(session, "Hiện chỉ có admin mới có thể
+            // đăng nhập");
+            // return;
+            // }
+            session.actived = actived;
+            session.goldBar = goldBar;
+            session.lastTimeLogout = lastTimeLogout;
+            session.dataReward = rewards;
+            session.ruby = ruby;
+            session.diemTichNap = diemTichNap;
+            session.server = server;
+            session.isUseMaBaoVe = isUseMaBaoVe;
+            session.MaBaoVe = MaBaoVe;
+            session.tongnap = TongNap;
+            session.vndBar = VND;
+            System.out.println("login userID: " + userID + " Succeslly");
+            Resources.getInstance().sendSmallVersion(session);
+            Resources.getInstance().sendBGVersion(session);
+            session.timeWait = 0;
+            session.loginSuccess = true;
+            DataGame.sendVersionGame(session);
+        } else {
+
+            String text = ms.reader().readUTF();
+            Service.getInstance().sendThongBaoOK(session, text);
+        }
+        return null;
     }
 
     public void onConnectionFail() {

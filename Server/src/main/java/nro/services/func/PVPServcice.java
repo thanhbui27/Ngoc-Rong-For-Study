@@ -48,10 +48,12 @@ public class PVPServcice implements Runnable {
         }
     }
 
-    public static PVPServcice gI() {
+    public static synchronized PVPServcice gI() {
         if (i == null) {
             i = new PVPServcice();
-            new Thread(i).start();
+            Thread worker = new Thread(i, "PvP update");
+            worker.setDaemon(true);
+            worker.start();
         }
         return i;
     }

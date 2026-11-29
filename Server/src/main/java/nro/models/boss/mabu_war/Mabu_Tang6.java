@@ -85,8 +85,9 @@ public class Mabu_Tang6 extends BossMabuWar {
                     Service.getInstance().chat(this, "Xí hụt..");
                 }
             }
-            int dame = super.injuredNotCheckDie(plAtt, damage, piercing);
-            if (this.isDie() && plAtt != null) {
+            Injury injury = injuredWithoutBossDeath(plAtt, damage, piercing);
+            int dame = injury.damage();
+            if (injury.killed() && plAtt != null) {
                 rewards(plAtt);
             }
             return dame;

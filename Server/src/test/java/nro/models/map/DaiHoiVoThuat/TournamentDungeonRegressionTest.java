@@ -26,6 +26,7 @@ import nro.models.map.Map;
 import nro.models.map.MapTemplate;
 import nro.models.map.Zone;
 import nro.models.map.dungeon.Dungeon;
+import nro.models.map.dungeon.DungeonManager;
 import nro.models.map.dungeon.SnakeRoad;
 import nro.models.map.dungeon.zones.ZDungeon;
 import nro.models.map.dungeon.zones.ZSnakeRoad;
@@ -131,8 +132,11 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         tournament = new DaiHoiVoThuatService() {
             @Override Player findPlayer(long id) { return online.get(id); }
             @Override void move(Player player, Zone target, int x) {
-                if (player.zone != null) player.zone.getPlayers().remove(player);
+                Zone old=player.zone;
+                if (old != null) old.getPlayers().remove(player);
                 player.zone = target; player.location.x = x; target.getPlayers().add(player);
+                // Production MapService.exitMap calls this hook when leaving arena 51.
+                if (old != null && old.map.mapId == 51) leaveArena(player,old);
             }
         };
         registration = ZonedDateTime.of(2026, 11, 29, 8, 0, 0, 0, ZoneId.systemDefault()).toInstant().toEpochMilli();
@@ -523,4 +527,143 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
     }
 
     @Test(expected = IllegalArgumentException.class) public void snakeRoadRejectsInvalidLevel() { new SnakeRoad(0); }
+    @Test public void mabuAdvanceCancelsTradeBeforeTakingThePlayerLock() {
+        Player p=player(1,zone(114),null),other=player(2,zone(114),null);
+        p.sendMenuGotoNextFloorMabuWar=true;p.addPercentPowerPoint(20);
+        int[] cancellations={0};
+        var trade=new nro.services.func.Trade(p,other) {
+            @Override public synchronized void cancelTrade() {
+                assertFalse("Taking trade lock while holding player lock can deadlock settlement",Thread.holdsLock(p));
+                cancellations[0]++;super.cancelTrade();
+            }
+        };
+        try { MabuWar.gI().advanceFloor(p);assertEquals(1,cancellations[0]);assertSame(zone(115),p.zone); }
+        finally { trade.dispose(); }
+    }
+
+    @Test public void hourRolloverCancelsLiveMatchesWithoutAwardingForfeitRewards() {
+        for(int id=1;id<=4;id++)entrant(id);
+        tournament.update(start);assertEquals(4,DaiHoiVoThuatManager.gI().lstIDPlayers2.size());
+        tournament.update(registration+TimeUnit.HOURS.toMillis(1));
+        for(Player player:online.values()) {
+            assertEquals(52,player.zone.map.mapId);assertEquals(998,player.inventory.gem);
+            assertFalse(player.lockPK);assertNull(player._friendGiaoDich);
+        }
+        assertTrue(DaiHoiVoThuatManager.gI().lstIDPlayers.isEmpty());
+        assertTrue(DaiHoiVoThuatManager.gI().lstIDPlayers2.isEmpty());
+    }
+
+    @Test public void dungeonUpdateDoesNotBlockRegistrationBehindGameplayCallbacks() throws Exception {
+        DungeonManager manager=new DungeonManager();var callback=new CountDownLatch(1);var release=new CountDownLatch(1);
+        Dungeon blocked=new Dungeon(1) {
+            @Override protected void init(){}
+            @Override public void finish(){}
+            @Override public void join(Player player){}
+            @Override public void update(){callback.countDown();try{assertTrue(release.await(10,TimeUnit.SECONDS));}catch(InterruptedException error){Thread.currentThread().interrupt();throw new AssertionError(error);}}
+        };
+        Dungeon added=new Dungeon(1){@Override protected void init(){} @Override public void finish(){} @Override public void join(Player player){}};
+        manager.addDungeon(blocked);var pool=Executors.newFixedThreadPool(2);
+        try {
+            var update=pool.submit(manager::update);assertTrue(callback.await(5,TimeUnit.SECONDS));
+            var register=pool.submit(()->manager.addDungeon(added));register.get(2,TimeUnit.SECONDS);
+            assertSame(added,manager.find(added.getId()));release.countDown();update.get(5,TimeUnit.SECONDS);
+        } finally {release.countDown();pool.shutdownNow();assertTrue(pool.awaitTermination(5,TimeUnit.SECONDS));manager.shutdown();}
+    }
+    private static void runTogether(Runnable... actions) throws Exception {
+        var pool=Executors.newFixedThreadPool(actions.length);var gate=new CountDownLatch(1);
+        try {
+            List<java.util.concurrent.Future<?>> tasks=new ArrayList<>();
+            for(Runnable action:actions)tasks.add(pool.submit(()->{gate.await();action.run();return null;}));
+            gate.countDown();for(var task:tasks)task.get(10,TimeUnit.SECONDS);
+        } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(5,TimeUnit.SECONDS));}
+    }
+
+    @Test public void treasureAndGasCannotLoseTicketsBeforeOpeningWhenBagRefreshFails() {
+        Clan owner=new Clan();Player p=player(1,zone(27),owner);p.nPoint.power=Long.MAX_VALUE;
+        p.nPoint=new nro.models.player.NPoint(p){@Override public void refreshEquipmentBonuses(){throw new IllegalStateException("Synthetic dungeon refresh failure");}};
+        p.nPoint.hp=100;p.nPoint.power=Long.MAX_VALUE;
+        p.inventory.itemsBag.add(ItemService.gI().createLegacyItem((short)611,2));
+        BanDoKhoBau oldTreasure=BanDoKhoBau.BAN_DO_KHO_BAUS.get(0);KhiGas oldGas=KhiGas.KHI_GAS.get(0);
+        BanDoKhoBau treasure=new BanDoKhoBau(0){@Override public synchronized void openBanDoKhoBau(Player opener,Clan clan,byte level){isOpened=true;this.clan=clan;clan.banDoKhoBau=this;}};
+        KhiGas gas=new KhiGas(0){@Override public void openKhiGasHuyDiet(Player opener,Clan clan,byte level){isOpened=true;this.clan=clan;clan.khiGas=this;}};
+        BanDoKhoBau.BAN_DO_KHO_BAUS.set(0,treasure);KhiGas.KHI_GAS.set(0,gas);
+        try {
+            assertThrows(IllegalStateException.class,()->BanDoKhoBauService.gI().openBanDoKhoBau(p,(byte)1));
+            assertSame(treasure,owner.banDoKhoBau);assertEquals(1,p.inventory.itemsBag.get(0).quantity);
+            assertThrows(IllegalStateException.class,()->KhiGasHuyDietService.gI().openKhiGas(p,(byte)1));
+            assertSame(gas,owner.khiGas);assertFalse(p.inventory.itemsBag.get(0).isNotNullItem());
+        } finally {BanDoKhoBau.BAN_DO_KHO_BAUS.set(0,oldTreasure);KhiGas.KHI_GAS.set(0,oldGas);}
+    }
+
+    @Test public void simultaneousClanDungeonRequestsOpenAndSpendOnlyOnce() throws Exception {
+        Clan owner=new Clan();List<Player> members=new ArrayList<>();
+        for(int id=1;id<=5;id++) {
+            Player p=player(id,zone(27),owner);p.location.x=1400;p.nPoint.power=Long.MAX_VALUE;
+            p.clanMember=new ClanMember();p.clanMember.joinTime=(int)(System.currentTimeMillis()/1000-3*86400);
+            owner.members.add(p.clanMember);zone(27).getPlayers().add(p);p.inventory.itemsBag.add(ItemService.gI().createLegacyItem((short)611,2));members.add(p);
+        }
+        var opens=new java.util.concurrent.atomic.AtomicInteger();
+        DoanhTrai oldDojo=DoanhTrai.DOANH_TRAIS.get(0);BanDoKhoBau oldTreasure=BanDoKhoBau.BAN_DO_KHO_BAUS.get(0);KhiGas oldGas=KhiGas.KHI_GAS.get(0);
+        DoanhTrai dojo=new DoanhTrai(0){@Override public synchronized void openDoanhTrai(Player p,Clan clan){opens.incrementAndGet();isOpened=true;this.clan=clan;clan.doanhTrai=this;}};
+        BanDoKhoBau treasure=new BanDoKhoBau(0){@Override public synchronized void openBanDoKhoBau(Player p,Clan clan,byte level){opens.incrementAndGet();isOpened=true;this.clan=clan;clan.banDoKhoBau=this;}};
+        KhiGas gas=new KhiGas(0){@Override public void openKhiGasHuyDiet(Player p,Clan clan,byte level){opens.incrementAndGet();isOpened=true;this.clan=clan;clan.khiGas=this;}};
+        DoanhTrai.DOANH_TRAIS.set(0,dojo);BanDoKhoBau.BAN_DO_KHO_BAUS.set(0,treasure);KhiGas.KHI_GAS.set(0,gas);
+        try {
+            runTogether(members.stream().<Runnable>map(p->()->DoanhTraiService.gI().openDoanhTrai(p)).toArray(Runnable[]::new));assertSame(dojo,owner.doanhTrai);
+            runTogether(members.stream().<Runnable>map(p->()->BanDoKhoBauService.gI().openBanDoKhoBau(p,(byte)1)).toArray(Runnable[]::new));assertSame(treasure,owner.banDoKhoBau);
+            runTogether(members.stream().<Runnable>map(p->()->KhiGasHuyDietService.gI().openKhiGas(p,(byte)1)).toArray(Runnable[]::new));assertSame(gas,owner.khiGas);
+            assertEquals(3,opens.get());
+            assertEquals(8,members.stream().flatMap(p->p.inventory.itemsBag.stream()).filter(Item::isNotNullItem).mapToInt(it->it.quantity).sum());
+        } finally {DoanhTrai.DOANH_TRAIS.set(0,oldDojo);BanDoKhoBau.BAN_DO_KHO_BAUS.set(0,oldTreasure);KhiGas.KHI_GAS.set(0,oldGas);}
+    }
+
+    @Test public void concurrentCompletionAndExpiryDoNotDuplicateDungeonRewards() throws Exception {
+        Clan owner=new Clan();DoanhTrai dojo=new DoanhTrai(0);dojo.clan=owner;dojo.isOpened=true;owner.doanhTrai=dojo;
+        for(int id:new int[]{53,58,59,60,61,62,55,57}) {if(MapService.gI().getMapById(id)==null)map(id);dojo.zones.add(zone(id));}
+        Player p=player(1,zone(57),owner);
+        runTogether(()->dojo.complete(p),()->dojo.complete(p),()->dojo.complete(p),()->dojo.complete(p));
+        assertTrue(dojo.isHaveDoneDoanhTrai);
+        assertEquals(7,dojo.zones.stream().mapToInt(z->z.getItemMapsForPlayer(p).size()).sum());
+        dojo.lastTimeDoneDoanhTrai=1;runTogether(dojo::update,dojo::update,dojo::update,dojo::update);
+        assertFalse(dojo.isOpened);assertNull(owner.doanhTrai);
+        BanDoKhoBau treasure=new BanDoKhoBau(0);treasure.clan=owner;treasure.isOpened=true;owner.banDoKhoBau=treasure;
+        KhiGas gas=new KhiGas(0);gas.clan=owner;gas.isOpened=true;owner.khiGas=gas;
+        runTogether(treasure::doneBDKB_byAdmin,treasure::doneBDKB_byAdmin,gas::doneKG_byAdmin,gas::doneKG_byAdmin);
+        assertNull(owner.banDoKhoBau);assertNull(owner.khiGas);assertFalse(treasure.isOpened);assertFalse(gas.isOpened);
+        SnakeRoad road=new SnakeRoad(1);owner.snakeRoad=road;List<ZDungeon> zones=new ArrayList<>(road.getZones());
+        runTogether(road::finish,road::close,road::finish,road::close);
+        assertTrue(road.isClosed());assertTrue(road.getBosses().isEmpty());
+        for(ZDungeon zone:zones)assertFalse(zone.map.zones.contains(zone));
+    }
+
+    @Test public void simultaneousMabuFloorRequestsSpendAndRewardOnlyOnce() throws Exception {
+        Player p=player(1,zone(114),null);p.addPercentPowerPoint(20);p.sendMenuGotoNextFloorMabuWar=true;
+        int before=p.inventory.ruby;MabuWar war=MabuWar.gI();
+        runTogether(()->war.advanceFloor(p),()->war.advanceFloor(p),()->war.advanceFloor(p),()->war.advanceFloor(p));
+        assertEquals(115,p.zone.map.mapId);assertTrue(p.inventory.ruby>=before && p.inventory.ruby<=before+1);
+        assertEquals(0,p.getPercentPowerPont());assertFalse(p.sendMenuGotoNextFloorMabuWar);
+    }
+
+    @Test public void oneTicketCannotOpenTreasureAndGasAtTheSameTime() throws Exception {
+        Clan owner=new Clan();Player p=player(1,zone(27),owner);p.nPoint.power=Long.MAX_VALUE;
+        p.inventory.itemsBag.add(ItemService.gI().createLegacyItem((short)611,1));var opens=new java.util.concurrent.atomic.AtomicInteger();
+        BanDoKhoBau oldTreasure=BanDoKhoBau.BAN_DO_KHO_BAUS.get(0);KhiGas oldGas=KhiGas.KHI_GAS.get(0);
+        BanDoKhoBau treasure=new BanDoKhoBau(0){@Override public synchronized void openBanDoKhoBau(Player opener,Clan clan,byte level){opens.incrementAndGet();isOpened=true;clan.banDoKhoBau=this;}};
+        KhiGas gas=new KhiGas(0){@Override public void openKhiGasHuyDiet(Player opener,Clan clan,byte level){opens.incrementAndGet();isOpened=true;clan.khiGas=this;}};
+        BanDoKhoBau.BAN_DO_KHO_BAUS.set(0,treasure);KhiGas.KHI_GAS.set(0,gas);
+        var error=new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        Thread a=new Thread(()->{try{BanDoKhoBauService.gI().openBanDoKhoBau(p,(byte)1);}catch(Throwable failure){error.compareAndSet(null,failure);}},"test-treasure-entry");
+        Thread b=new Thread(()->{try{KhiGasHuyDietService.gI().openKhiGas(p,(byte)1);}catch(Throwable failure){error.compareAndSet(null,failure);}},"test-gas-entry");
+        try {
+            synchronized(p) {
+                a.start();b.start();long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+                while((a.getState()!=Thread.State.BLOCKED || b.getState()!=Thread.State.BLOCKED) && System.nanoTime()<deadline)Thread.sleep(1);
+                assertEquals(Thread.State.BLOCKED,a.getState());assertEquals(Thread.State.BLOCKED,b.getState());
+            }
+            a.join(5000);b.join(5000);assertFalse(a.isAlive());assertFalse(b.isAlive());
+            if(error.get()!=null)throw new AssertionError(error.get());
+            assertEquals(1,opens.get());assertFalse(p.inventory.itemsBag.get(0).isNotNullItem());
+        } finally {a.join(5000);b.join(5000);BanDoKhoBau.BAN_DO_KHO_BAUS.set(0,oldTreasure);KhiGas.KHI_GAS.set(0,oldGas);}
+    }
+
 }

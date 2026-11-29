@@ -170,9 +170,12 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         confirm(t, a, b); assertEquals(0, t.commits); assertEquals(5, count(a.inventory.itemsBag, 100)); assertEquals(0, count(b.inventory.itemsBag, 100));
     }
     @Test public void saveFailureRestoresOriginalReferencesAndBalances() {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Synthetic save failure")) {
         Player a = player(), b = player(); a.inventory.itemsBag.set(0, item(100, 5)); List<Item> original = a.inventory.itemsBag;
         TestTrade t = new TestTrade(a, b); t.fail = true; t.addItemTrade(a, (byte)0, 5); t.addItemTrade(b, (byte)-1, 100);
         confirm(t, a, b); assertSame(original, a.inventory.itemsBag); assertEquals(5, count(original, 100)); assertEquals(1000, a.inventory.gold); assertEquals(1000, b.inventory.gold);
+
+        }
     }
     @Test public void expiredTradeCleansRegistryFromPlayerTickWithoutWorkerThread() throws Exception {
         Player a = player(), b = player(); TestTrade t = new TestTrade(a, b);
@@ -190,6 +193,7 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         assertEquals(1, t.commits); assertEquals(900, a.inventory.gold); assertEquals(1100, b.inventory.gold);
     }
     @Test public void refreshFailureAfterCommitCannotReplayAGoldOnlyTrade() {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Synthetic refresh failure")) {
         Player a=player(), b=player(); TestTrade t=new TestTrade(a,b); t.addItemTrade(a,(byte)-1,100);
         boolean[] recipientRefreshed={false};
         a.nPoint=new NPoint(a) {
@@ -206,6 +210,8 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         assertEquals(1,t.commits); assertEquals(900,a.inventory.gold); assertEquals(1100,b.inventory.gold);
         assertTrue(recipientRefreshed[0]);
         assertTrue(TransactionService.PLAYER_TRADE.isEmpty());
+
+        }
     }
     @Test public void changedProtectionOrLogoutStateCancelsBeforeSettlement() {
         for(int mode=0;mode<4;mode++) {
@@ -233,6 +239,7 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         assertTrue(TransactionService.PLAYER_TRADE.isEmpty()); assertEquals(0,t.commits);
     }
     @Test public void databaseCommitSurvivesARefreshFailureWithoutDuplicateHistoryOrPayment() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Synthetic post-commit refresh failure")) {
         String url="jdbc:h2:mem:tradeRefreshFailure;DB_CLOSE_DELAY=-1";
         Player a=player(), b=player();
         try(Connection connection=DriverManager.getConnection(url)) { createTables(connection,true); }
@@ -252,6 +259,8 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
                 assertTrue(rows.next()); assertTrue(rows.getString(1).startsWith("[900,"));
                 assertTrue(rows.next()); assertTrue(rows.getString(1).startsWith("[1100,"));
             }
+        }
+
         }
     }
     @Test public void protectionChangedWhileWaitingForInventoryLocksCancelsBeforeCommit() throws Exception {
@@ -297,12 +306,15 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         }
     }
     @Test public void auditFailureRollsBackBothDatabaseWritesAndMemory() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("HISTORY_TRANSACTION")) {
         String url = "jdbc:h2:mem:tradeRollback;DB_CLOSE_DELAY=-1"; Player a = player(), b = player();
         try (Connection c = DriverManager.getConnection(url)) { createTables(c, false); }
         TestTrade t = new TestTrade(a, b); t.database = url; t.addItemTrade(a, (byte)-1, 100); confirm(t, a, b);
         assertEquals(1000, a.inventory.gold); assertEquals(1000, b.inventory.gold);
         try (Connection c = DriverManager.getConnection(url); var st = c.createStatement(); var rs = st.executeQuery("select data_inventory from player order by id")) {
             while (rs.next()) assertEquals("original", rs.getString(1));
+        }
+
         }
     }
     private static void createTables(Connection c, boolean history) throws SQLException {
@@ -514,4 +526,139 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         p.inventory.itemsBoxCrackBall.clear(); p.inventory.itemsBoxCrackBall.add(new Item()); p.inventory.itemsBoxCrackBall.add(item(100, 5));
         ShopService.gI().buyItem(p, (byte)2, 0); assertEquals(5, count(p.inventory.itemsBag, 100)); assertFalse(p.inventory.itemsBoxCrackBall.get(1).isNotNullItem());
     }
+    @Test public void peaHarvestStillFillsAvailableSpaceAcrossBagAndBox() {
+        Player p=player(); Manager.ITEM_TEMPLATES.get(13).type=6;
+        p.inventory.itemsBag=new ArrayList<>(List.of(item(13,98,48,nro.models.npc.specialnpc.MagicTree.PEA_PARAM[0])));
+        p.inventory.itemsBox=new ArrayList<>(List.of(item(13,98,48,nro.models.npc.specialnpc.MagicTree.PEA_PARAM[0])));
+        int remainder=inventory.addPeaHarvest(p,(byte)1,2);
+        assertEquals(0,remainder);assertEquals(99,count(p.inventory.itemsBag,13));assertEquals(99,count(p.inventory.itemsBox,13));
+    }
+    @Test public void partiallyFullPeaStorageLeavesOnlyUncollectedPeasOnTree() {
+        Player p=player(); Manager.ITEM_TEMPLATES.get(13).type=6;
+        p.inventory.itemsBag=new ArrayList<>(List.of(item(13,99,48,nro.models.npc.specialnpc.MagicTree.PEA_PARAM[0])));
+        p.inventory.itemsBox=new ArrayList<>(List.of(item(13,98,48,nro.models.npc.specialnpc.MagicTree.PEA_PARAM[0])));
+        assertEquals(4,inventory.addPeaHarvest(p,(byte)1,5));assertEquals(99,count(p.inventory.itemsBox,13));
+    }
+
+    @Test public void poolReleaseFailureAfterTradeCommitCannotRestoreOldBalances() throws Exception {
+        String url="jdbc:h2:mem:tradePoolRelease_"+java.util.UUID.randomUUID()+";DB_CLOSE_DELAY=-1";
+        Player a=player(),b=player();
+        a.inventory.itemsBag.set(0,item(100,3));b.inventory.itemsBag.set(0,item(101,2));
+        try(Connection con=DriverManager.getConnection(url)) {createTables(con,true);}
+        Trade trade=new Trade(a,b) {
+            @Override Connection openTradeConnection() throws SQLException {
+                Connection real=DriverManager.getConnection(url);
+                return (Connection)java.lang.reflect.Proxy.newProxyInstance(Connection.class.getClassLoader(),new Class[]{Connection.class},(proxy,method,args)->{
+                    if(method.getName().equals("close")) {real.close();throw new SQLException("Synthetic trade pool release failure");}
+                    try {return method.invoke(real,args);}catch(java.lang.reflect.InvocationTargetException error){throw error.getCause();}
+                });
+            }
+        };
+        trade.openTabTrade();trade.addItemTrade(a,(byte)-1,100);
+        trade.addItemTrade(a,(byte)0,2);trade.addItemTrade(b,(byte)0,1);
+        try(var expectedLog=new nro.support.ExpectedErrorLog("Synthetic trade pool release failure")) {confirm(trade,a,b);}
+        assertEquals(900,a.inventory.gold);assertEquals(1100,b.inventory.gold);
+        assertEquals(1,count(a.inventory.itemsBag,100));assertEquals(1,count(a.inventory.itemsBag,101));
+        assertEquals(2,count(b.inventory.itemsBag,100));assertEquals(1,count(b.inventory.itemsBag,101));
+        confirm(trade,a,b);
+        assertTrue(TransactionService.PLAYER_TRADE.isEmpty());
+        try(Connection con=DriverManager.getConnection(url);var sql=con.createStatement();var rows=sql.executeQuery("SELECT data_inventory,items_bag FROM player ORDER BY id")) {
+            for(Player player:List.of(a,b)) {
+                assertTrue(rows.next());assertTrue(rows.getString(1).startsWith("["+player.inventory.gold+","));
+                var saved=com.google.gson.JsonParser.parseString(rows.getString(2)).getAsJsonArray();
+                assertEquals(player.inventory.itemsBag.size(),saved.size());
+                for(int slot=0;slot<saved.size();slot++) {
+                    var data=saved.get(slot).getAsJsonObject();Item item=player.inventory.itemsBag.get(slot);
+                    assertEquals(item.isNotNullItem()?item.template.id:-1,data.get("temp_id").getAsInt());
+                    assertEquals(item.isNotNullItem()?item.quantity:0,data.get("quantity").getAsInt());
+                }
+            }
+            assertFalse(rows.next());
+        }
+        try(Connection con=DriverManager.getConnection(url);var sql=con.createStatement();var rows=sql.executeQuery("SELECT COUNT(*) FROM history_transaction")) {
+            assertTrue(rows.next());assertEquals(1,rows.getInt(1));
+        }
+    }
+
+    @Test public void simultaneousTradesAndRepeatedConfirmationsUseRealMySqlTransactions() throws Exception {
+        try(var db=new nro.support.MySqlTestDatabase()) {
+            try(var con=db.connect();var sql=con.createStatement()) {
+                sql.execute("CREATE TABLE player(id INT PRIMARY KEY,items_bag TEXT,data_inventory TEXT) ENGINE=InnoDB");
+                sql.execute("CREATE TABLE history_transaction(p1 TEXT,p2 TEXT,t1 TEXT,t2 TEXT,before1 TEXT,before2 TEXT,after1 TEXT,after2 TEXT,at TIMESTAMP) ENGINE=InnoDB");
+            }
+            var pool=Executors.newFixedThreadPool(8);
+            try {
+                for(int round=0;round<6;round++) {
+                    List<Player> participants=new ArrayList<>();List<Trade> trades=new ArrayList<>();
+                    try(var con=db.connect();var insert=con.prepareStatement("INSERT INTO player VALUES(?,'original','original')")) {
+                        for(int pair=0;pair<4;pair++) {
+                            Player a=player(),b=player();participants.add(a);participants.add(b);
+                            a.inventory.itemsBag.set(0,item(100,3));b.inventory.itemsBag.set(0,item(101,2));
+                            for(Player p:List.of(a,b)){insert.setLong(1,p.id);insert.executeUpdate();}
+                            Trade trade=new Trade(a,b){@Override Connection openTradeConnection() throws SQLException{return db.connect();}};
+                            trade.openTabTrade();trade.addItemTrade(a,(byte)-1,100);
+                            trade.addItemTrade(a,(byte)0,2);trade.addItemTrade(b,(byte)0,1);
+                            trade.lockTran(a);trade.lockTran(b);trades.add(trade);
+                        }
+                    }
+                    var gate=new CountDownLatch(1);List<java.util.concurrent.Future<?>> tasks=new ArrayList<>();
+                    for(int index=0;index<participants.size();index++) {
+                        Player p=participants.get(index);Trade trade=trades.get(index/2);
+                        tasks.add(pool.submit(()->{gate.await();for(int replay=0;replay<20;replay++)trade.acceptTrade(p);return null;}));
+                    }
+                    gate.countDown();for(var task:tasks)task.get(45,TimeUnit.SECONDS);
+                    for(int index=0;index<participants.size();index++) {
+                        Player p=participants.get(index);boolean sender=index%2==0;
+                        assertEquals(sender?900:1100,p.inventory.gold);
+                        assertEquals(sender?1:2,count(p.inventory.itemsBag,100));assertEquals(1,count(p.inventory.itemsBag,101));
+                        try(var con=db.connect();var sql=con.createStatement();var rows=sql.executeQuery("SELECT data_inventory,items_bag FROM player WHERE id="+p.id)) {
+                            assertTrue(rows.next());assertTrue(rows.getString(1).startsWith("["+p.inventory.gold+","));
+                            var bag=new org.json.JSONArray(rows.getString(2));int first=0,second=0;
+                            for(int slot=0;slot<bag.length();slot++) {
+                                var it=bag.getJSONObject(slot);if(it.getInt("temp_id")==100)first+=it.getInt("quantity");
+                                if(it.getInt("temp_id")==101)second+=it.getInt("quantity");
+                            }
+                            assertEquals(count(p.inventory.itemsBag,100),first);assertEquals(count(p.inventory.itemsBag,101),second);
+                        }
+                    }
+                    assertTrue(TransactionService.PLAYER_TRADE.isEmpty());
+                }
+                try(var con=db.connect();var sql=con.createStatement();var rows=sql.executeQuery("SELECT COUNT(*) FROM history_transaction")) {
+                    assertTrue(rows.next());assertEquals(24,rows.getInt(1));
+                }
+                // Real SQL failure after both bag writes must roll back RAM and the database.
+                Player a=player(),b=player();a.inventory.itemsBag.set(0,item(100,3));
+                try(var con=db.connect();var sql=con.createStatement()) {
+                    sql.execute("INSERT INTO player VALUES("+a.id+",'original','original'),("+b.id+",'original','original')");
+                    sql.execute("DROP TABLE history_transaction");
+                }
+                Trade failed=new Trade(a,b){@Override Connection openTradeConnection() throws SQLException{return db.connect();}};
+                failed.openTabTrade();failed.addItemTrade(a,(byte)-1,100);failed.addItemTrade(a,(byte)0,2);
+                try(var expected=new nro.support.ExpectedErrorLog("history_transaction")){confirm(failed,a,b);}
+                assertEquals(1000,a.inventory.gold);assertEquals(1000,b.inventory.gold);
+                assertEquals(3,count(a.inventory.itemsBag,100));assertEquals(0,count(b.inventory.itemsBag,100));
+                try(var con=db.connect();var sql=con.createStatement();var rows=sql.executeQuery("SELECT items_bag,data_inventory FROM player WHERE id IN ("+a.id+","+b.id+")")) {
+                    int count=0;while(rows.next()){assertEquals("original",rows.getString(1));assertEquals("original",rows.getString(2));count++;}assertEquals(2,count);
+                }
+            } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(5,TimeUnit.SECONDS));}
+        }
+    }
+    @Test public void concurrentPvpInitializationStartsOneDaemonWorker() throws Exception {
+        var pool=Executors.newFixedThreadPool(8);var gate=new CountDownLatch(1);
+        try {
+            List<java.util.concurrent.Future<PVPServcice>> calls=new ArrayList<>();
+            for(int attempt=0;attempt<8;attempt++)calls.add(pool.submit(()->{gate.await();return PVPServcice.gI();}));
+            gate.countDown();var instances=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<PVPServcice,Boolean>());
+            for(var call:calls)instances.add(call.get(5,TimeUnit.SECONDS));assertEquals(1,instances.size());
+            List<Thread> workers=List.of();
+            for(int attempt=0;attempt<100 && workers.isEmpty();attempt++) {
+                workers=Thread.getAllStackTraces().entrySet().stream().filter(entry->java.util.Arrays.stream(entry.getValue())
+                        .anyMatch(frame->frame.getClassName().equals(PVPServcice.class.getName()) && frame.getMethodName().equals("run")))
+                        .map(java.util.Map.Entry::getKey).toList();
+                if(workers.isEmpty())Thread.sleep(1);
+            }
+            assertEquals(1,workers.size());assertTrue("PvP worker must not keep a stopped JVM alive",workers.get(0).isDaemon());
+        } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(5,TimeUnit.SECONDS));}
+    }
+
 }

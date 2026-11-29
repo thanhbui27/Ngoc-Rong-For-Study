@@ -61,9 +61,12 @@ public class UseItemRegressionTest extends nro.support.ItemTestCase {
         assertEquals(1,count(p,570));assertEquals(0,p.inventory.gold);assertEquals(0,p.inventory.ruby);assertTrue(p.textRuongGo.isEmpty());
     }
     @Test public void woodChestRefreshFailureCannotAwardWithoutConsumingTheChest() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("synthetic refresh failure")) {
         Player p=player();Item chest=item(570,1,72,1);chest.createTime-=86400001L;p.inventory.itemsBag.set(0,chest);
         p.nPoint=new NPoint(p) {@Override public void refreshEquipmentBonuses(){throw new IllegalStateException("synthetic refresh failure");}};
         use(p,0,1,0);assertEquals(0,count(p,570));assertEquals(100000,p.inventory.gold);
+
+        }
     }
     @Test public void starterGiftContainsTheLastCrystalColorToo() {
         Player p=player();Item gift=item(1312,1);p.inventory.itemsBag.set(0,gift);UseItem.gI().hopQuaTanThu(p,gift);
@@ -185,9 +188,12 @@ public class UseItemRegressionTest extends nro.support.ItemTestCase {
         assertEquals(1,count(p,ConstItem.VE_TINH_TRI_LUC));
     }
     @Test public void buffPointRefreshFailureCannotLeaveTheConsumedBuffInTheBag() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("synthetic point failure")) {
         Player p=player();p.inventory.itemsBag.set(0,item(381,1));
         p.nPoint=new NPoint(p) {@Override public void calPoint(){throw new IllegalStateException("synthetic point failure");}};
         use(p,0,1,0);assertTrue(p.itemTime.isUseCuongNo);assertEquals(0,count(p,381));
+
+        }
     }
     @Test public void fourthPetSkillPotionRerollsTheFourthSkillAndKeepsTheThird() throws Exception {
         Player p=player();int[] calls=new int[2];

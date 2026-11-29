@@ -151,16 +151,14 @@ public class Broly extends Boss {
     }
 
     @Override
-    protected int nextLevel(int damage, Player plAtt) {
-        if (damage >= this.nPoint.hp && isNotLastTypeBoss() && this.nPoint.hpMax >= 1500000) {
-            canUpLevel = true;
-            playersAttack.clear();
-            rewards(plAtt);
-            notifyPlayeKill(plAtt);
-            this.changeToIdle();
-            return this.nPoint.hp - 1;
-        }
-        return damage;
+    protected boolean canAdvancePhase() {
+        return super.canAdvancePhase() && nPoint.hpMax >= 1500000;
+    }
+
+    @Override
+    protected void rewardNextPhase(Player attacker) {
+        playersAttack.clear();
+        super.rewardNextPhase(attacker);
     }
 
     @Override

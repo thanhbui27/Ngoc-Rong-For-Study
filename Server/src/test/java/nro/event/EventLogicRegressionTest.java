@@ -466,4 +466,17 @@ public class EventLogicRegressionTest extends nro.support.ItemTestCase {
         } finally { thread.interrupt(); thread.join(2000); }
         assertFalse(thread.isAlive()); assertFalse(dragon.isAppear());
     }
+    @Test public void blackRewardRefreshFailureCannotGrantTheGoldBarsAgain() {
+        Player player=player(Manager.MAPS.get(0).zones.get(0),null);
+        player.inventory.itemsBag.add(new Item());
+        player.nPoint=new nro.models.player.NPoint(player) {
+            @Override public void refreshEquipmentBonuses() {throw new IllegalStateException("Synthetic black reward refresh failure");}
+        };
+        player.rewardBlackBall.timeOutOfDateReward[6]=System.currentTimeMillis()+60000;
+        assertThrows(IllegalStateException.class,()->player.rewardBlackBall.getRewardSelect((byte)0));
+        assertTrue(player.rewardBlackBall.lastTimeGetReward[6]>0);
+        player.rewardBlackBall.getRewardSelect((byte)0);
+        assertEquals(2,player.inventory.itemsBag.stream().filter(i->i.isNotNullItem()&&i.template.behaviorId()==457).mapToInt(i->i.quantity).sum());
+    }
+
 }

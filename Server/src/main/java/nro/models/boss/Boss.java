@@ -110,7 +110,8 @@ public abstract class Boss extends Player implements BossInterface {
     public long lastTimeUpdate;
     public int TIME_RESEND_LOCATION = 15;
     protected List<Integer> typeBosses;
-    protected boolean canUpLevel;
+    protected volatile boolean canUpLevel;
+    private boolean phaseChangeScheduled;
     protected HashMap<Integer, BossData> nextLevel;
     public int bossType;
     private boolean canUpdate;
@@ -337,7 +338,6 @@ public abstract class Boss extends Player implements BossInterface {
     protected int methodBeforeGetDamage(int damage, Player plAtt) {
         damage = handleDamageForSpecialBoss(damage, plAtt);
         damage = useSkillWhenDie(damage);
-        damage = nextLevel(damage, plAtt);
         return damage;
     }
 
@@ -349,17 +349,38 @@ public abstract class Boss extends Player implements BossInterface {
         return damage;
     }
 
-    protected int nextLevel(int damage, Player plAtt) {
-        if (damage >= this.nPoint.hp && isNotLastTypeBoss()) {
-            canUpLevel = true;
-            if (plAtt != null) {
-                rewards(plAtt);
-                notifyPlayeKill(plAtt);
-            }
-            this.changeToIdle();
-            return this.nPoint.hp - 1;
+    protected boolean canAdvancePhase() {
+        return isNotLastTypeBoss();
+    }
+
+    protected void rewardNextPhase(Player attacker) {
+        if (attacker != null) {
+            rewards(attacker);
+            notifyPlayeKill(attacker);
         }
-        return damage;
+    }
+
+    private Injury applyBossInjury(int damage, Player attacker) {
+        Injury injury;
+        boolean advance;
+        synchronized (nPoint) {
+            if (damage <= 0 || isDie() || canUpLevel) return NO_INJURY;
+            advance = damage >= nPoint.hp && canAdvancePhase();
+            if (advance) {
+                canUpLevel = true;
+                injury = applyInjury(Math.max(0, nPoint.hp - 1));
+            } else {
+                injury = applyInjury(damage);
+            }
+        }
+        if (advance) {
+            try {
+                rewardNextPhase(attacker);
+            } finally {
+                changeToIdle();
+            }
+        }
+        return injury;
     }
 
     protected boolean isNotLastTypeBoss() {
@@ -429,8 +450,9 @@ public abstract class Boss extends Player implements BossInterface {
                 damage = 1;
             }
             damage = methodBeforeGetDamage(damage, plAtt);
-            this.nPoint.subHP(damage);
-            if (isDie()) {
+            Injury injury = applyBossInjury(damage, plAtt);
+            damage = injury.damage();
+            if (injury.killed()) {
                 try {
                     if (plAtt != null) {
                         rewards(plAtt);
@@ -453,12 +475,11 @@ public abstract class Boss extends Player implements BossInterface {
     }
 
     public int injuredNotCheckDie(Player plAtt, int damage, boolean piercing) {
-        if (this.isDie()) {
-            return 0;
-        } else {
-            int dame = super.injured(plAtt, damage, piercing, false);
-            return dame;
-        }
+        return injuredWithoutBossDeath(plAtt, damage, piercing).damage();
+    }
+
+    protected Injury injuredWithoutBossDeath(Player plAtt, int damage, boolean piercing) {
+        return super.injuredResult(plAtt, damage, piercing, false);
     }
 
     protected Skill getSkillAttack() {
@@ -621,13 +642,21 @@ public abstract class Boss extends Player implements BossInterface {
     }
 
     protected void changingBoss() {
-        if (typeBosses != null && canUpLevel && isNotLastTypeBoss()) {
-            canUpLevel = false;
-            Util.setTimeout(() -> {
+        synchronized (nPoint) {
+            if (typeBosses == null || !canUpLevel || !isNotLastTypeBoss() || phaseChangeScheduled) return;
+            phaseChangeScheduled = true;
+        }
+        Util.setTimeout(() -> {
+            try {
                 changeBossAppear();
                 annouceBoss();
-            }, TIME_LV_UP, "Time doi boss");
-        }
+            } finally {
+                synchronized (nPoint) {
+                    canUpLevel = false;
+                    phaseChangeScheduled = false;
+                }
+            }
+        }, TIME_LV_UP, "Time doi boss");
     }
 
     @Override

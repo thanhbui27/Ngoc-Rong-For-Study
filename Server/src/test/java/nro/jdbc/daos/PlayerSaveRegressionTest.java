@@ -50,17 +50,26 @@ public class PlayerSaveRegressionTest extends nro.support.ItemTestCase {
     }
     private String value(String sql) throws Exception {try(var s=database.createStatement();var r=s.executeQuery(sql)){assertTrue(r.next());return r.getString(1);}}
     @Test public void serializationFailureMustNotBeReportedAsSuccess() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("magicTree")) {
         player.magicTree=null;
         assertFalse(PlayerDAO.updatePlayer(player,database));assertFalse(player.isSaving());
         assertEquals("original",value("SELECT data_inventory FROM player"));
+
+        }
     }
     @Test public void sqlFailureMustNotBeReportedAsSuccess() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("data_task")) {
         try(var s=database.createStatement()){s.execute("ALTER TABLE player DROP COLUMN data_task");}
         assertFalse(PlayerDAO.updatePlayer(player,database));assertFalse(player.isSaving());
+
+        }
     }
     @Test public void missingPlayerRowMustNotCountAsASave() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Missing player 1")) {
         try(var s=database.createStatement()){s.execute("DELETE FROM player");}
         assertFalse(PlayerDAO.updatePlayer(player,database));
+
+        }
     }
     @Test public void successfulSavePersistsMoneyAndCanBeReadBack() throws Exception {
         assertTrue(PlayerDAO.updatePlayer(player,database));
@@ -75,8 +84,11 @@ public class PlayerSaveRegressionTest extends nro.support.ItemTestCase {
         assertFalse(value("SELECT last_time_logout FROM account").startsWith("2000-01-01"));assertTrue(database.getAutoCommit());
     }
     @Test public void failedLogoutWriteRollsBackTheCharacterSaveAsWell() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Missing logout account")) {
         try(var s=database.createStatement()){s.execute("DELETE FROM account");}
         assertFalse(PlayerDAO.updatePlayer(player,database,true));assertEquals("original",value("SELECT data_inventory FROM player"));assertTrue(database.getAutoCommit());
+
+        }
     }
     @Test public void autosaveNeverUnlocksAnOnlineAccount() throws Exception {
         assertTrue(PlayerDAO.updatePlayer(player,database,false));assertTrue(value("SELECT last_time_logout FROM account").startsWith("2000-01-01"));
@@ -86,9 +98,12 @@ public class PlayerSaveRegressionTest extends nro.support.ItemTestCase {
         assertEquals("original",value("SELECT data_inventory FROM player"));assertTrue(value("SELECT last_time_logout FROM account").startsWith("2000-01-01"));assertFalse(database.getAutoCommit());
     }
     @Test public void externalTransactionFailureRollsBackOnlyToTheSaveCheckpoint() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Missing logout account")) {
         database.setAutoCommit(false);try(var s=database.createStatement()){s.execute("DELETE FROM account");}
         assertFalse(PlayerDAO.updatePlayer(player,database,true));database.commit();assertEquals("original",value("SELECT data_inventory FROM player"));
         try(var s=database.createStatement();var r=s.executeQuery("SELECT COUNT(*) FROM account")){r.next();assertEquals(0,r.getInt(1));}
+
+        }
     }
     private void pendingRuby(int amount) throws Exception {
         // Optional legacy top-up schema; the shipped account table has no ruby column.
@@ -119,9 +134,12 @@ public class PlayerSaveRegressionTest extends nro.support.ItemTestCase {
         assertEquals(Integer.MAX_VALUE,player.inventory.ruby);assertEquals("100",value("SELECT ruby FROM account"));
     }
     @Test public void saveServicePropagatesSqlFailureInsteadOfReportingSuccess() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("data_task")) {
         String url=database.getMetaData().getURL();var service=new nro.services.PlayerService(){@Override protected Connection openSaveConnection() throws SQLException{return DriverManager.getConnection(url);}};
         try(var s=database.createStatement()){s.execute("ALTER TABLE player DROP COLUMN data_task");}
         assertFalse(service.savePlayer(player));assertEquals("original",value("SELECT data_inventory FROM player"));
+
+        }
     }
     @Test public void fullSaveKeepsBagBoxBindingAndItemExpiryTogether() throws Exception {
         Item gear=new Item();gear.template=new ItemTemplate();gear.template.id=100;gear.quantity=1;gear.createTime=123456789;
@@ -174,6 +192,91 @@ public class PlayerSaveRegressionTest extends nro.support.ItemTestCase {
         database.setAutoCommit(false); player.getSession().ruby=-1;
         assertEquals(0,PlayerDAO.transferLoginRuby(database,player,player.getSession()));
         assertEquals(456,player.inventory.ruby); assertEquals("original",value("SELECT data_inventory FROM player"));
+    }
+
+    private java.util.Map<String,Object> serializedPlayerValues() throws Exception {
+        assertTrue(PlayerDAO.updatePlayer(player,database));
+        java.util.Map<String,Object> values=new java.util.LinkedHashMap<>();
+        try(var query=database.createStatement();var row=query.executeQuery("SELECT * FROM player WHERE id=1")) {
+            assertTrue(row.next());var meta=row.getMetaData();
+            for(int i=1;i<=meta.getColumnCount();i++)values.put(meta.getColumnName(i).toLowerCase(java.util.Locale.ROOT),row.getObject(i));
+        }
+        values.put("have_tennis_space_ship",player.haveTennisSpaceShip?1:0);
+        values.put("name","fixture");values.put("gender",0);values.put("account_id",7);
+        values.put("lastimelogin",new Timestamp(System.currentTimeMillis()));
+        return values;
+    }
+
+    private static void seedPlayerTable(Connection con,String file,java.util.Map<String,Object> values) throws Exception {
+        String schema=java.nio.file.Files.readString(java.nio.file.Path.of("..",file));
+        var table=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote("CREATE TABLE `player` (")+"(.*?)"+java.util.regex.Pattern.quote(") ENGINE"),java.util.regex.Pattern.DOTALL).matcher(schema);
+        assertTrue(file,table.find());
+        // Both dumps add the primary key in a later ALTER TABLE statement.
+        try(var sql=con.createStatement()) {sql.execute("DROP TABLE IF EXISTS player");sql.execute("CREATE TABLE `player` ("+table.group(1)+",PRIMARY KEY(id))");}
+        String columns=values.keySet().stream().map(column->"`"+column+"`").collect(java.util.stream.Collectors.joining(","));
+        try(var insert=con.prepareStatement("INSERT INTO player("+columns+") VALUES("+String.join(",",Collections.nCopies(values.size(),"?"))+")")) {
+            int index=1;for(Object value:values.values())insert.setObject(index++,value);insert.executeUpdate();
+        }
+    }
+
+    @Test public void fullCharacterSaveFitsTheActualPlayerTablesInBothSqlSeeds() throws Exception {
+        var values=serializedPlayerValues();
+        for(String file:List.of("ngocrong.sql","ngocrong-clean.sql")) {
+            seedPlayerTable(database,file,values);
+            assertTrue(file,PlayerDAO.updatePlayer(player,database,true));
+            assertEquals("[12345,123,456,0]",value("SELECT data_inventory FROM player"));
+            assertEquals(21,new org.json.JSONArray(value("SELECT data_location FROM player")).getInt(2));
+            player.haveTennisSpaceShip=true;
+            nro.models.npc.specialnpc.MabuEgg.createMabuEgg(player);
+            PlayerDAO.saveGiftRewardState(database,player);
+            assertEquals(player.mabuEgg.lastTimeCreate,new org.json.JSONObject(value("SELECT data_mabu_egg FROM player")).getLong("create_time"));
+            assertEquals("1",value("SELECT have_tennis_space_ship FROM player"));
+        }
+    }
+
+    @Test public void realMySqlSerializesTheShippedSchemasAndLocksConcurrentLoginCredits() throws Exception {
+        try(var db=new nro.support.MySqlTestDatabase()) {
+            var values=serializedPlayerValues();
+            for(String file:List.of("ngocrong.sql","ngocrong-clean.sql")) {
+                try(var con=db.connect();var sql=con.createStatement()) {
+                    seedPlayerTable(con,file,values);
+                    assertTrue(file,PlayerDAO.updatePlayer(player,con));
+                    try(var row=sql.executeQuery("SELECT data_inventory,data_location FROM player WHERE id=1")) {
+                        assertTrue(row.next());assertEquals("[12345,123,456,0]",row.getString(1));
+                        assertEquals(21,new org.json.JSONArray(row.getString(2)).getInt(2));
+                    }
+                }
+                var pool=java.util.concurrent.Executors.newFixedThreadPool(4);var gate=new java.util.concurrent.CountDownLatch(1);
+                try {
+                    List<java.util.concurrent.Future<Boolean>> saves=new ArrayList<>();
+                    for(int attempt=0;attempt<8;attempt++)saves.add(pool.submit(()->{gate.await();try(var con=db.connect()){return PlayerDAO.updatePlayer(player,con);}}));
+                    gate.countDown();for(var save:saves)assertTrue(save.get(40,java.util.concurrent.TimeUnit.SECONDS));
+                } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(5,java.util.concurrent.TimeUnit.SECONDS));}
+            }
+            try(var con=db.connect();var sql=con.createStatement()) {
+                sql.execute("CREATE TABLE account(id INT PRIMARY KEY,last_time_logout TIMESTAMP NULL) ENGINE=InnoDB");
+                sql.execute("INSERT INTO account(id) VALUES(7)");
+                con.setAutoCommit(false);assertEquals(0,PlayerDAO.transferLoginRuby(con,player,player.getSession()));con.rollback();
+                // Also exercise optional legacy credits, whose row lock must permit only one claimant.
+                sql.execute("ALTER TABLE account ADD ruby INT NOT NULL DEFAULT 0");sql.execute("UPDATE account SET ruby=100 WHERE id=7");con.commit();
+            }
+            var pool=java.util.concurrent.Executors.newFixedThreadPool(4);var gate=new java.util.concurrent.CountDownLatch(1);
+            try {
+                List<java.util.concurrent.Future<Integer>> claims=new ArrayList<>();
+                for(int attempt=0;attempt<8;attempt++)claims.add(pool.submit(()->{
+                    Player claimant=new Player();claimant.id=1;claimant.loaded=true;
+                    claimant.inventory.gold=12345;claimant.inventory.gem=123;claimant.inventory.ruby=456;
+                    Session session=allocate(Session.class);session.userId=7;session.ruby=100;
+                    gate.await();try(var con=db.connect()) {
+                        con.setAutoCommit(false);int credit=PlayerDAO.transferLoginRuby(con,claimant,session);con.commit();return credit;
+                    }
+                }));
+                gate.countDown();int total=0;for(var claim:claims)total+=claim.get(40,java.util.concurrent.TimeUnit.SECONDS);assertEquals(100,total);
+                try(var con=db.connect();var sql=con.createStatement();var row=sql.executeQuery("SELECT p.data_inventory,a.ruby FROM player p JOIN account a ON p.account_id=a.id WHERE p.id=1")) {
+                    assertTrue(row.next());assertEquals(556,new org.json.JSONArray(row.getString(1)).getInt(2));assertEquals(0,row.getInt(2));
+                }
+            } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(5,java.util.concurrent.TimeUnit.SECONDS));}
+        }
     }
 
 }

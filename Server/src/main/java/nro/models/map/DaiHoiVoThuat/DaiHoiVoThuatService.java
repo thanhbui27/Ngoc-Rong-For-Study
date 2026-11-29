@@ -44,11 +44,14 @@ public class DaiHoiVoThuatService {
         var time = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault());
         LocalDateTime hour = time.toLocalDateTime().truncatedTo(ChronoUnit.HOURS);
         if (!hour.equals(eventHour)) {
-            for (Match match : matches) {
+            List<Match> previousMatches = new ArrayList<>(matches);
+            // Exits trigger leaveArena. Retire the old round before moving anyone out.
+            matches.clear();
+            for (Match match : previousMatches) {
                 resetFighter(match.first, match.arena);
                 resetFighter(match.second, match.arena);
             }
-            matches.clear(); state.lstIDPlayers.clear(); state.lstIDPlayers2.clear();
+            state.lstIDPlayers.clear(); state.lstIDPlayers2.clear();
             eventHour = hour; started = false; contested = false; state.roundNow = 0;
             state.typeDHVT = hourToTypeDHVT(time.getHour());
             state.hourDHVT = time.getHour();

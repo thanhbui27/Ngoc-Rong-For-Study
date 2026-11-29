@@ -86,10 +86,11 @@ public class Drabula_Tang6 extends BossMabuWar {
                     Service.getInstance().chat(this, "Xí hụt..");
                 }
             }
-            int dame = super.injuredNotCheckDie(plAtt, damage, piercing);
+            Injury injury = injuredWithoutBossDeath(plAtt, damage, piercing);
+            int dame = injury.damage();
             int percent = (100 - this.nPoint.getCurrPercentHP()) * 2;
             this.zone.percentMabuEgg = (byte) Math.min(100, percent);
-            if (this.isDie() && plAtt != null) {
+            if (injury.killed() && plAtt != null) {
                 rewards(plAtt);
             }
             if (this.zone.percentMabuEgg == 100) {

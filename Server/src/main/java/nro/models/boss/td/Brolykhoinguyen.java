@@ -27,8 +27,9 @@ public class Brolykhoinguyen extends FutureBoss {
             if (damage > 20_000_000) {
                 damage = 20_000_000;
             }
-            this.nPoint.subHP(damage);
-            if (isDie()) {
+            Injury injury = applyInjury(damage);
+            damage = injury.damage();
+            if (injury.killed()) {
                 rewards(plAtt);
                 notifyPlayeKill(plAtt);
                 die();

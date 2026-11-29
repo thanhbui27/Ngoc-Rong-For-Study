@@ -78,9 +78,12 @@ public class KhiGasHuyDietService {
                     }
                 }
                 if (khiGas != null) {
-                    InventoryService.gI().subQuantityItemsBag(player, item, 1);
-                    InventoryService.gI().sendItemBags(player);
+                    synchronized (player) {
+                        if (!player.inventory.itemsBag.contains(item) || !item.isNotNullItem() || item.quantity <= 0) return;
+                        InventoryService.gI().subQuantityItemsBag(player, item, 1);
+                    }
                     khiGas.openKhiGasHuyDiet(player, player.clan, level);
+                    InventoryService.gI().sendItemBags(player);
                 } else {
                     Service.getInstance().sendThongBao(player, "Đang quá tải, hãy quay lại sau 30 phút");
                 }

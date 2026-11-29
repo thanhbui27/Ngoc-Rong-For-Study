@@ -24,8 +24,9 @@ public class Bujin extends FutureBoss {
         }
         if (!this.isDie()) {
             damage = 1;
-            this.nPoint.subHP(damage);
-            if (isDie()) {
+            Injury injury = applyInjury(damage);
+            damage = injury.damage();
+            if (injury.killed()) {
                 rewards(plAtt);
                 notifyPlayeKill(plAtt);
                 die();
