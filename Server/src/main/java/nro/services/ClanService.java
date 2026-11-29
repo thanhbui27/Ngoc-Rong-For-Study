@@ -61,7 +61,7 @@ public class ClanService {
 
     private static ClanService i;
 
-    private ClanService() {
+    ClanService() {
     }
 
     public static ClanService gI() {
@@ -925,13 +925,26 @@ public class ClanService {
     }
 
     private boolean removeClan(int clanId) {
-        try (Connection con = DBService.gI().getConnectionForClan()) {
+        Connection con = null;
+        try {
+            con = openClanConnection();
             removeClan(con, clanId);
             return true;
-        } catch (Exception e) {
-            Log.error(ClanService.class, e);
+        } catch (Exception error) {
+            Log.error(ClanService.class, error);
             return false;
+        } finally {
+            closeClanConnection(con);
         }
+    }
+
+    Connection openClanConnection() throws java.sql.SQLException {
+        return DBService.gI().getConnectionForClan();
+    }
+
+    private void closeClanConnection(Connection con) {
+        // A pool release failure cannot undo a committed membership change.
+        if (con != null) try { con.close(); } catch (java.sql.SQLException error) { Log.error(ClanService.class, error); }
     }
 
     void removeClan(Connection con, int clanId) throws java.sql.SQLException {
@@ -939,34 +952,49 @@ public class ClanService {
         java.sql.Savepoint savepoint = null;
         if (ownTransaction) con.setAutoCommit(false);
         else savepoint = con.setSavepoint();
-        try (PreparedStatement members = con.prepareStatement("UPDATE player SET clan_id_sv" + Manager.SERVER
-                + " = -1 WHERE clan_id_sv" + Manager.SERVER + " = ?");
-             PreparedStatement clan = con.prepareStatement("DELETE FROM clan_sv" + Manager.SERVER + " WHERE id = ?")) {
-            members.setInt(1, clanId);
-            members.executeUpdate();
-            clan.setInt(1, clanId);
-            if (clan.executeUpdate() != 1) throw new java.sql.SQLException("Missing clan " + clanId);
+        try {
+            // Close statements before committing; a close failure can still roll back all writes.
+            try (PreparedStatement members = con.prepareStatement("UPDATE player SET clan_id_sv" + Manager.SERVER
+                    + " = -1 WHERE clan_id_sv" + Manager.SERVER + " = ?");
+                 PreparedStatement clan = con.prepareStatement("DELETE FROM clan_sv" + Manager.SERVER + " WHERE id = ?")) {
+                members.setInt(1, clanId);
+                members.executeUpdate();
+                clan.setInt(1, clanId);
+                if (clan.executeUpdate() != 1) throw new java.sql.SQLException("Missing clan " + clanId);
+            }
             if (ownTransaction) con.commit();
             else con.releaseSavepoint(savepoint);
-        } catch (java.sql.SQLException e) {
-            if (ownTransaction) con.rollback();
-            else con.rollback(savepoint);
-            throw e;
+        } catch (java.sql.SQLException error) {
+            try {
+                if (ownTransaction) con.rollback();
+                else con.rollback(savepoint);
+            } catch (java.sql.SQLException rollback) { error.addSuppressed(rollback); }
+            throw error;
         } finally {
-            if (ownTransaction) con.setAutoCommit(true);
+            if (ownTransaction) try { con.setAutoCommit(true); } catch (java.sql.SQLException error) { Log.error(ClanService.class, error); }
         }
     }
 
     private boolean removeClanPlayer(int playerId, int clanId) {
-        try (Connection con = DBService.gI().getConnectionForClan();
-             PreparedStatement ps = con.prepareStatement("UPDATE player SET clan_id_sv" + Manager.SERVER
-                     + " = -1 WHERE id = ? AND clan_id_sv" + Manager.SERVER + " = ?")) {
-            ps.setInt(1, playerId);
-            ps.setInt(2, clanId);
-            return ps.executeUpdate() == 1;
-        } catch (Exception e) {
-            Log.error(ClanService.class, e);
+        Connection con = null;
+        try {
+            con = openClanConnection();
+            con.setAutoCommit(false);
+            boolean changed;
+            try (PreparedStatement ps = con.prepareStatement("UPDATE player SET clan_id_sv" + Manager.SERVER
+                    + " = -1 WHERE id = ? AND clan_id_sv" + Manager.SERVER + " = ?")) {
+                ps.setInt(1, playerId);
+                ps.setInt(2, clanId);
+                changed = ps.executeUpdate() == 1;
+            }
+            con.commit();
+            return changed;
+        } catch (Exception error) {
+            if (con != null) try { con.rollback(); } catch (java.sql.SQLException rollback) { error.addSuppressed(rollback); }
+            Log.error(ClanService.class, error);
             return false;
+        } finally {
+            closeClanConnection(con);
         }
     }
 
@@ -1000,9 +1028,15 @@ public class ClanService {
                 if (player.clan != clan || !clan.isLeader(player) || clan.level >= 5 || clan.level < 0
                         || clan.maxMember >= Byte.MAX_VALUE) return false;
                 if (useCapsuleItem) {
-                    Item capsule = InventoryService.gI().findItemBagByTemp(player, 2137);
-                    if (capsule == null || capsule.quantity < 100) return false;
-                    InventoryService.gI().subQuantityItemsBag(player, capsule, 100);
+                    List<Item> capsules = InventoryService.gI().getListItem(player, 2137);
+                    if (capsules.stream().mapToLong(item -> Math.max(0, item.quantity)).sum() < 100) return false;
+                    int remaining = 100;
+                    for (Item capsule : capsules) {
+                        int used = Math.min(remaining, Math.max(0, capsule.quantity));
+                        InventoryService.gI().subQuantityItemsBag(player, capsule, used);
+                        remaining -= used;
+                        if (remaining == 0) break;
+                    }
                 } else {
                     if (clan.clanPoint < 1000) return false;
                     clan.clanPoint -= 1000;
@@ -1117,41 +1151,43 @@ public class ClanService {
     public void close() {
         PreparedStatement ps = null;
 
-        try (Connection con = DBService.gI().getConnectionForClan()) {
+        try (Connection con = openClanConnection()) {
             ps = con.prepareStatement("update clan_sv" + Manager.SERVER
                     + " set slogan = ?, img_id = ?, power_point = ?, max_member = ?, clan_point = ?, "
                     + "level = ?, members = ? where id = ? limit 1");
             for (Clan clan : Manager.CLANS) {
-                JSONArray dataArray = new JSONArray();
-                JSONObject dataObject = new JSONObject();
-                for (ClanMember cm : clan.members) {
-                    dataObject.put("id", cm.id);
-                    dataObject.put("power", cm.powerPoint);
-                    dataObject.put("name", cm.name);
-                    dataObject.put("head", cm.head);
-                    dataObject.put("body", cm.body);
-                    dataObject.put("leg", cm.leg);
-                    dataObject.put("role", cm.role);
-                    dataObject.put("donate", cm.donate);
-                    dataObject.put("receive_donate", cm.receiveDonate);
-                    dataObject.put("member_point", cm.memberPoint);
-                    dataObject.put("clan_point", cm.clanPoint);
-                    dataObject.put("join_time", cm.joinTime);
-                    dataObject.put("ask_pea_time", cm.timeAskPea);
-                    dataArray.add(dataObject.toJSONString());
-                    dataObject.clear();
-                }
-                String member = dataArray.toJSONString();
+                synchronized (clan) {
+                    JSONArray dataArray = new JSONArray();
+                    JSONObject dataObject = new JSONObject();
+                    for (ClanMember cm : clan.members) {
+                        dataObject.put("id", cm.id);
+                        dataObject.put("power", cm.powerPoint);
+                        dataObject.put("name", cm.name);
+                        dataObject.put("head", cm.head);
+                        dataObject.put("body", cm.body);
+                        dataObject.put("leg", cm.leg);
+                        dataObject.put("role", cm.role);
+                        dataObject.put("donate", cm.donate);
+                        dataObject.put("receive_donate", cm.receiveDonate);
+                        dataObject.put("member_point", cm.memberPoint);
+                        dataObject.put("clan_point", cm.clanPoint);
+                        dataObject.put("join_time", cm.joinTime);
+                        dataObject.put("ask_pea_time", cm.timeAskPea);
+                        dataArray.add(dataObject.toJSONString());
+                        dataObject.clear();
+                    }
+                    String member = dataArray.toJSONString();
 
-                ps.setString(1, clan.slogan);
-                ps.setInt(2, clan.imgId);
-                ps.setLong(3, clan.powerPoint);
-                ps.setByte(4, clan.maxMember);
-                ps.setInt(5, clan.clanPoint);
-                ps.setInt(6, clan.level);
-                ps.setString(7, member);
-                ps.setInt(8, clan.id);
-                ps.addBatch();
+                    ps.setString(1, clan.slogan);
+                    ps.setInt(2, clan.imgId);
+                    ps.setLong(3, clan.powerPoint);
+                    ps.setByte(4, clan.maxMember);
+                    ps.setInt(5, clan.clanPoint);
+                    ps.setInt(6, clan.level);
+                    ps.setString(7, member);
+                    ps.setInt(8, clan.id);
+                    ps.addBatch();
+                }
                 Log.log("SAVE CLAN: " + clan.name + " (" + clan.id + ")");
             }
             ps.executeBatch();

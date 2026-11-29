@@ -350,9 +350,15 @@ public class EffectSkillService {
     // Biến khỉ *****************************************************************
     // Bắt đầu biến khỉ
     public void setIsMonkey(Player player) {
-        int skillLevel = player.playerSkill.skillSelect.point;
-        nro.models.map.Zone castZone = player.zone;
-        long sequence = player.effectSkill.transformationSequence.incrementAndGet();
+        int skillLevel;
+        nro.models.map.Zone castZone;
+        long sequence;
+        synchronized (player) {
+            if (player.beforeDispose || player.isDisposed() || player.isDie() || player.zone == null) return;
+            skillLevel = player.playerSkill.skillSelect.point;
+            castZone = player.zone;
+            sequence = player.effectSkill.transformationSequence.incrementAndGet();
+        }
         Util.setTimeout(() -> {
             synchronized (player) {
                 if (player.beforeDispose || player.isDisposed() || castZone == null || player.zone != castZone

@@ -17,7 +17,7 @@ import nro.server.io.*;
 import org.junit.*;
 import static org.junit.Assert.*;
 
-/** Isolated world-state regressions; no live database or network. */
+/** Offline players/maps; H2 by default, opt-in MariaDB in a disposable schema. */
 public class WorldLogicRegressionTest extends nro.support.ItemTestCase {
     private List<ItemTemplate> templates;
     private List<ItemOptionTemplate> options;
@@ -109,7 +109,7 @@ public class WorldLogicRegressionTest extends nro.support.ItemTestCase {
             Future<?> a = pool.submit(() -> { await(start); first.run(); });
             Future<?> b = pool.submit(() -> { await(start); second.run(); }); start.countDown();
             a.get(10, TimeUnit.SECONDS); b.get(10, TimeUnit.SECONDS);
-        } finally { pool.shutdownNow(); }
+        } finally { pool.shutdownNow(); assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS)); }
     }
     private static void await(CountDownLatch latch) { try { latch.await(); } catch (InterruptedException e) { throw new RuntimeException(e); } }
     private void give(Player p, ClanMessage r) { try { donate(p, r); } catch (Exception e) { throw new RuntimeException(e); } }
@@ -368,9 +368,10 @@ public class WorldLogicRegressionTest extends nro.support.ItemTestCase {
             }
             insert.invoke(c, con);
             assertEquals(1, scalar(con, "SELECT COUNT(*) FROM clan_sv" + Manager.SERVER));
-            try (var sql = con.createStatement(); var rs = sql.executeQuery("SELECT members FROM clan_sv" + Manager.SERVER)) {
+            try (var sql = con.createStatement(); var rs = sql.executeQuery("SELECT members,thongTinLeader FROM clan_sv" + Manager.SERVER)) {
                 rs.next(); var members = (org.json.simple.JSONArray)org.json.simple.JSONValue.parse(rs.getString(1));
                 var leader = (org.json.simple.JSONObject)members.get(0); assertEquals(p.id, ((Number)leader.get("id")).longValue()); assertEquals(0, ((Number)leader.get("role")).intValue());
+                var info=(org.json.simple.JSONArray)org.json.simple.JSONValue.parse(rs.getString(2));assertNotNull(info);assertEquals(p.name,info.get(1));
             }
             try { insert.invoke(c, con); fail("Duplicate clan must not be reported as saved"); }
             catch (InvocationTargetException expected) { assertTrue(expected.getCause() instanceof java.sql.SQLException); }
@@ -422,6 +423,177 @@ public class WorldLogicRegressionTest extends nro.support.ItemTestCase {
         }
         race(() -> players[0].effectSkill.update(), () -> players[1].effectSkill.update());
         assertEquals(2, damageCalls.get());
+    }
+
+    private static java.sql.Connection failOnClose(java.sql.Connection real) {
+        return (java.sql.Connection)Proxy.newProxyInstance(java.sql.Connection.class.getClassLoader(),new Class[]{java.sql.Connection.class},(proxy,method,args)->{
+            if(method.getName().equals("close")){real.close();throw new java.sql.SQLException("Synthetic clan pool release failure");}
+            try{return method.invoke(real,args);}catch(InvocationTargetException error){throw error.getCause();}
+        });
+    }
+    @Test public void committedClanInsertSurvivesPoolReleaseFailure() throws Exception {
+        String url="jdbc:h2:mem:clan_release_"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1";
+        Clan c=new Clan(){@Override protected java.sql.Connection openClanConnection() throws java.sql.SQLException{return failOnClose(java.sql.DriverManager.getConnection(url));}};
+        Player p=player();c.name="fixture";p.clan=c;c.addClanMember(p,Clan.LEADER);
+        try(var con=java.sql.DriverManager.getConnection(url);var sql=con.createStatement()) {
+            sql.execute("CREATE TABLE clan_sv"+Manager.SERVER+"(id INT PRIMARY KEY,name VARCHAR(100),slogan VARCHAR(100),img_id INT,power_point BIGINT,max_member INT,clan_point INT,level INT,members VARCHAR(10000),thanhTichBDKB VARCHAR(1000),thongTinLeader VARCHAR(1000))");
+        }
+        try(var expected=new nro.support.ExpectedErrorLog("Synthetic clan pool release failure")){assertTrue(c.insert());}
+        try(var con=java.sql.DriverManager.getConnection(url)){assertEquals(1,scalar(con,"SELECT COUNT(*) FROM clan_sv"+Manager.SERVER));}
+    }
+    @Test public void committedDisbandSurvivesPoolReleaseFailureAndClearsMemory() throws Exception {
+        try(var con=clanDatabase(false)) {
+            ClanService service=new ClanService(){@Override java.sql.Connection openClanConnection(){return failOnClose(con);}};
+            Player leader=player();leader.id=1;Clan c=clan(leader);c.id=17;
+            try(var expected=new nro.support.ExpectedErrorLog("Synthetic clan pool release failure")){service.RemoveClanAll(leader);}
+            assertNull(leader.clan);assertTrue(c.members.isEmpty());
+        }
+    }
+    @Test public void committedDisbandSurvivesAutoCommitResetFailure() throws Exception {
+        try(var con=clanDatabase(false)) {
+            var wrapped=(java.sql.Connection)Proxy.newProxyInstance(java.sql.Connection.class.getClassLoader(),new Class[]{java.sql.Connection.class},(proxy,method,args)->{
+                if(method.getName().equals("setAutoCommit") && Boolean.TRUE.equals(args[0]))throw new java.sql.SQLException("Synthetic clan reset failure");
+                try{return method.invoke(con,args);}catch(InvocationTargetException error){throw error.getCause();}
+            });
+            try(var expected=new nro.support.ExpectedErrorLog("Synthetic clan reset failure")){clans.removeClan(wrapped,17);}
+            assertEquals(0,scalar(con,"SELECT COUNT(*) FROM clan_sv"+Manager.SERVER));
+            assertEquals(-1,scalar(con,"SELECT clan_id_sv"+Manager.SERVER+" FROM player WHERE id=1"));
+        }
+    }
+
+    private static java.sql.Connection failOnStatementClose(java.sql.Connection real) {
+        var fail=new java.util.concurrent.atomic.AtomicBoolean(true);
+        return (java.sql.Connection)Proxy.newProxyInstance(java.sql.Connection.class.getClassLoader(),new Class[]{java.sql.Connection.class},(proxy,method,args)->{
+            try {
+                Object result=method.invoke(real,args);
+                if(method.getName().equals("prepareStatement")) {
+                    var statement=(java.sql.PreparedStatement)result;
+                    return Proxy.newProxyInstance(java.sql.PreparedStatement.class.getClassLoader(),new Class[]{java.sql.PreparedStatement.class},(p,m,a)->{
+                        try {
+                            Object value=m.invoke(statement,a);
+                            if(m.getName().equals("close") && fail.getAndSet(false))throw new java.sql.SQLException("Synthetic clan statement close failure");
+                            return value;
+                        }catch(InvocationTargetException error){throw error.getCause();}
+                    });
+                }
+                return result;
+            }catch(InvocationTargetException error){throw error.getCause();}
+        });
+    }
+    @Test public void failedStatementCloseRollsBackDisbandBeforeCommit() throws Exception {
+        try(var con=clanDatabase(false)) {
+            assertThrows(java.sql.SQLException.class,()->clans.removeClan(failOnStatementClose(con),17));
+            assertEquals(1,scalar(con,"SELECT COUNT(*) FROM clan_sv"+Manager.SERVER));
+            assertEquals(17,scalar(con,"SELECT clan_id_sv"+Manager.SERVER+" FROM player WHERE id=1"));
+        }
+    }
+    @Test public void offlineKickStillRemovesMembershipAfterPoolReleaseFailure() throws Exception {
+        try(var con=clanDatabase(false);var observer=java.sql.DriverManager.getConnection(con.getMetaData().getURL())) {
+            try(var sql=con.createStatement()){sql.execute("INSERT INTO player VALUES(3,17)");}
+            ClanService service=new ClanService(){@Override java.sql.Connection openClanConnection(){return failOnClose(con);}};
+            Player leader=player(),member=player();leader.id=1;member.id=3;
+            Clan c=clan(leader,member);c.id=17;c.membersInGame.remove(member);
+            try(var expected=new nro.support.ExpectedErrorLog("Synthetic clan pool release failure")){service.kickOut(leader,3);}
+            assertNull(c.getClanMember(3));assertEquals(1,c.members.size());
+            assertEquals(-1,scalar(observer,"SELECT clan_id_sv"+Manager.SERVER+" FROM player WHERE id=3"));
+        }
+    }
+    @Test public void realMySqlClanResourcesPersistAndDisbandClearsOnlyOwnedMembers() throws Exception {
+        try(var db=new nro.support.MySqlTestDatabase();var con=db.connect()) {
+            String table="clan_sv"+Manager.SERVER;
+            String seed=java.nio.file.Files.readString(java.nio.file.Path.of("..","ngocrong-clean.sql"));
+            var ddl=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote("CREATE TABLE `"+table+"` (")+"(.*?)"+java.util.regex.Pattern.quote(") ENGINE"),java.util.regex.Pattern.DOTALL).matcher(seed);
+            assertTrue(ddl.find());
+            try(var sql=con.createStatement()) {
+                sql.execute("CREATE TABLE `"+table+"` ("+ddl.group(1)+",PRIMARY KEY(id)) ENGINE=InnoDB");
+                sql.execute("CREATE TABLE player(id INT PRIMARY KEY,clan_id_sv"+Manager.SERVER+" INT NOT NULL) ENGINE=InnoDB");
+            }
+            Clan c=new Clan(){@Override protected java.sql.Connection openClanConnection() throws java.sql.SQLException{return db.connect();}};
+            c.name="Bang thử";Player leader=player(),member=player();leader.clan=c;member.clan=c;
+            c.addClanMember(leader,Clan.LEADER);c.addClanMember(member,Clan.MEMBER);c.addMemberOnline(leader);c.addMemberOnline(member);
+            assertTrue(c.insert());
+            try(var sql=con.createStatement()) {
+                sql.execute("INSERT INTO player VALUES("+leader.id+","+c.id+"),("+member.id+","+c.id+"),(1,"+(c.id+1)+")");
+                try(var row=sql.executeQuery("SELECT name,thongTinLeader FROM "+table)) {
+                    assertTrue(row.next());assertEquals(c.name,row.getString(1));
+                    var info=(org.json.simple.JSONArray)org.json.simple.JSONValue.parse(row.getString(2));assertNotNull(info);assertEquals(leader.name,info.get(1));
+                }
+            }
+            ClanService service=new ClanService(){@Override java.sql.Connection openClanConnection() throws java.sql.SQLException{return db.connect();}};
+            leader.clanMember.memberPoint=400;member.clanMember.memberPoint=600;
+            race(()->service.contributeCapsules(leader),()->service.contributeCapsules(member));
+            assertEquals(1000,c.clanPoint);assertTrue(service.upgradeClan(leader));
+            var existing=new ArrayList<>(Manager.CLANS);
+            try {
+                Manager.CLANS.clear();Manager.CLANS.add(c);service.close();
+                assertEquals(1,scalar(con,"SELECT level FROM "+table));assertEquals(0,scalar(con,"SELECT clan_point FROM "+table));
+                assertEquals(16,scalar(con,"SELECT max_member FROM "+table));
+                service.RemoveClanAll(leader);assertNull(leader.clan);assertNull(member.clan);
+                assertEquals(0,scalar(con,"SELECT COUNT(*) FROM "+table));
+                assertEquals(2,scalar(con,"SELECT COUNT(*) FROM player WHERE clan_id_sv"+Manager.SERVER+"=-1"));
+                assertEquals(c.id+1,scalar(con,"SELECT clan_id_sv"+Manager.SERVER+" FROM player WHERE id=1"));
+            }finally{Manager.CLANS.clear();Manager.CLANS.addAll(existing);}
+        }
+    }
+
+    @Test public void physicalCapsuleUpgradeConsumesAcrossSeparateStacksWithoutReplaying() {
+        Player leader=player();Clan c=clan(leader);
+        leader.inventory.itemsBag.set(0,item(2137,50));leader.inventory.itemsBag.set(1,item(2137,60));
+        leader.inventory.itemsBag.get(1).itemOptions.add(new ItemOption(30,0));
+        assertTrue(clans.upgradeClan(leader,true));assertEquals(1,c.level);assertEquals(10,count(leader,2137));
+        assertFalse(clans.upgradeClan(leader,true));assertEquals(1,c.level);assertEquals(10,count(leader,2137));
+    }
+    @Test public void insufficientSplitCapsulesNeverConsumeEitherStack() {
+        Player leader=player();Clan c=clan(leader);
+        leader.inventory.itemsBag.set(0,item(2137,50));leader.inventory.itemsBag.set(1,item(2137,49));
+        assertFalse(clans.upgradeClan(leader,true));assertEquals(0,c.level);assertEquals(99,count(leader,2137));
+    }
+    @Test public void clanSaveCannotCaptureTwoLeadersAcrossAConcurrentTransfer() throws Exception {
+        try(var con=java.sql.DriverManager.getConnection("jdbc:h2:mem:clan_snapshot_"+UUID.randomUUID()+";MODE=MySQL");
+            var observer=java.sql.DriverManager.getConnection(con.getMetaData().getURL())) {
+            try(var sql=con.createStatement()) {
+                sql.execute("CREATE TABLE clan_sv" + Manager.SERVER + "(id INT PRIMARY KEY, name VARCHAR(100), slogan VARCHAR(100), img_id INT, power_point BIGINT, max_member INT, clan_point INT, level INT, members VARCHAR(10000), thanhTichBDKB VARCHAR(1000), thongTinLeader VARCHAR(1000))");
+            }
+            Player leader=player(),next=player();Clan c=clan(leader,next);
+            Method insert=Clan.class.getDeclaredMethod("insert",java.sql.Connection.class);insert.setAccessible(true);insert.invoke(c,con);
+            var paused=new CountDownLatch(1);var resume=new CountDownLatch(1);
+            Field memberList=Clan.class.getDeclaredField("members");memberList.setAccessible(true);
+            memberList.set(c,new java.util.concurrent.CopyOnWriteArrayList<>(c.members){
+                @Override public Iterator<ClanMember> iterator(){var base=super.iterator();return new Iterator<>(){
+                    int index;
+                    @Override public boolean hasNext(){return base.hasNext();}
+                    @Override public ClanMember next(){if(++index==2 && Thread.currentThread().getName().equals("test-clan-save")){paused.countDown();await(resume);}return base.next();}
+                };}
+            });
+            ClanService service=new ClanService(){@Override java.sql.Connection openClanConnection(){return con;}};
+            var existing=new ArrayList<>(Manager.CLANS);Manager.CLANS.clear();Manager.CLANS.add(c);
+            Thread writer=new Thread(service::close,"test-clan-save");Thread transfer=new Thread(()->clans.phongPc(leader,(int)next.id),"test-clan-transfer");
+            try {
+                writer.start();assertTrue(paused.await(5,TimeUnit.SECONDS));transfer.start();
+                long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+                while(transfer.isAlive() && System.nanoTime()<deadline) {
+                    var info=java.lang.management.ManagementFactory.getThreadMXBean().getThreadInfo(transfer.getId());
+                    if(info!=null && info.getLockOwnerId()==writer.getId())break;
+                    Thread.sleep(1);
+                }
+                resume.countDown();writer.join(5000);transfer.join(5000);assertFalse(writer.isAlive());assertFalse(transfer.isAlive());
+                try(var sql=observer.createStatement();var row=sql.executeQuery("SELECT members FROM clan_sv"+Manager.SERVER)) {
+                    assertTrue(row.next());var members=(org.json.simple.JSONArray)org.json.simple.JSONValue.parse(row.getString(1));int leaders=0;
+                    for(Object member:members){var data=(org.json.simple.JSONObject)org.json.simple.JSONValue.parse(member.toString());if(((Number)data.get("role")).intValue()==Clan.LEADER)leaders++;}
+                    assertEquals(1,leaders);
+                }
+            }finally{resume.countDown();writer.join(5000);transfer.join(5000);Manager.CLANS.clear();Manager.CLANS.addAll(existing);}
+        }
+    }
+
+    @Test public void invalidMonkeyCastsDoNotCreatePendingTransformations() {
+        for(int invalid=0;invalid<3;invalid++) {
+            Player p=player();p.playerSkill.skillSelect=new Skill();p.playerSkill.skillSelect.point=1;
+            if(invalid==0)p.nPoint.hp=0;else if(invalid==1)p.beforeDispose=true;else p.zone=null;
+            long before=p.effectSkill.transformationSequence.get();
+            EffectSkillService.gI().setIsMonkey(p);
+            assertEquals(before,p.effectSkill.transformationSequence.get());assertFalse(p.effectSkill.isMonkey);
+        }
     }
 
 }

@@ -359,13 +359,35 @@ public class Clan {
     }
 
     public boolean insert() {
-        try (Connection con = DBService.gI().getConnectionForClan()) {
+        Connection con = null;
+        try {
+            con = openClanConnection();
+            con.setAutoCommit(false);
             insert(con);
+            con.commit();
             return true;
-        } catch (Exception e) {
-            Log.error(Clan.class, e, "Có lỗi khi insert clan vào db");
+        } catch (Exception error) {
+            if (con != null) try { con.rollback(); } catch (java.sql.SQLException rollback) { error.addSuppressed(rollback); }
+            Log.error(Clan.class, error, "Có lỗi khi insert clan vào db");
             return false;
+        } finally {
+            if (con != null) try { con.close(); } catch (java.sql.SQLException error) { Log.error(Clan.class, error); }
         }
+    }
+
+    protected Connection openClanConnection() throws java.sql.SQLException {
+        return DBService.gI().getConnectionForClan();
+    }
+
+    private synchronized String serializeLeader() {
+        ClanMember leader = getLeader();
+        JSONArray data = new JSONArray();
+        data.add(leader.id);
+        data.add(leader.name);
+        data.add(leader.head);
+        data.add(leader.body);
+        data.add(leader.leg);
+        return data.toJSONString();
     }
 
     private void insert(Connection con) throws java.sql.SQLException {
@@ -391,8 +413,7 @@ public class Clan {
 
         String topBanDoKhoBau = "[" + levelDoneBanDoKhoBau + "," + thoiGianHoanThanhBDKB + "]";
 
-        String thongTinLeader = "[" + getLeader().id + "," + getLeader().name + "," + getLeader().head + ","
-                + getLeader().body + "," + getLeader().leg + "]";
+        String thongTinLeader = serializeLeader();
 
         try (PreparedStatement ps = con.prepareStatement("insert into clan_sv" + Manager.SERVER
                     + "(id, name, slogan, img_id, power_point, max_member, clan_point, level, members, thanhTichBDKB, thongTinLeader) "
@@ -435,8 +456,7 @@ public class Clan {
 
         String topBanDoKhoBau = "[" + levelDoneBanDoKhoBau + "," + thoiGianHoanThanhBDKB + "]";
 
-        String thongTinLeader = "[" + getLeader().id + "," + getLeader().name + "," + getLeader().head + ","
-                + getLeader().body + "," + getLeader().leg + "]";
+        String thongTinLeader = serializeLeader();
 
         Connection con = null;
         PreparedStatement ps = null;
@@ -532,11 +552,7 @@ public class Clan {
     }
 
     public void updateThongTinLeader(int clanId) {
-
-        JSONArray dataArray = new JSONArray();
-
-        String thongTinLeader = "[" + getLeader().id + "," + getLeader().name + "," + getLeader().head + ","
-                + getLeader().body + "," + getLeader().leg + "]";
+        String thongTinLeader = serializeLeader();
 
         Connection con = null;
         PreparedStatement ps = null;
