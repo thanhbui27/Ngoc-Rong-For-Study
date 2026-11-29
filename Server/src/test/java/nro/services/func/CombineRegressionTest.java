@@ -519,4 +519,124 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
         ready(p,NANG_CAP_DO_THIEN_SU,0,1); service.startCombine(p,0); assertSame(gear,p.inventory.itemsBag.get(0)); assertEquals(1,p.inventory.itemsBag.get(1).quantity);
         assertEquals(19500000000L,p.inventory.gold); assertEquals(150,service.total); assertEquals(20f,service.chance,0);
     }
+
+    @Test public void washingBookFindsItsStatWithoutRemovingLeadingBindingOrExpiry() {
+        Player p=player(); Item book=item(1285,1,30,1,93,7,231,1000,50,10,230,3);
+        book.createTime=123; p.inventory.itemsBag.set(0,book); ready(p,TAY_SACH,0); service.startCombine(p,0);
+        Item result=find(p,1285); assertEquals(1,stat(result,30)); assertEquals(7,stat(result,93));
+        assertEquals(1000,stat(result,231)); assertEquals(123,result.createTime);
+        assertEquals(0,options(result,50)); assertEquals(1,options(result,229)); assertEquals(2,stat(result,230));
+    }
+
+    @Test public void appraisalFindsTheMarkerAfterMetadataAndPreservesAllOtherOptions() {
+        Player p=player(); Item book=item(1285,1,30,1,93,7,229,0,230,3,231,1000);
+        book.createTime=123; p.inventory.itemsBag.set(0,book); p.inventory.itemsBag.set(1,item(1283,2));
+        ready(p,GIAM_DINH_SACH,0,1); service.startCombine(p,0); Item result=find(p,1285);
+        assertEquals(0,options(result,229)); assertEquals(1,stat(result,30)); assertEquals(7,stat(result,93));
+        assertEquals(123,result.createTime); assertEquals(1,find(p,1283).quantity);
+        assertEquals(1,options(result,50)+options(result,77)+options(result,103));
+    }
+
+    @Test public void unidentifiedBookCannotUpgradeWhenItsMarkerIsAfterMetadata() {
+        Player p=player(); Item book=item(1285,1,30,1,229,0,230,3,231,1000);
+        p.inventory.itemsBag.set(0,book); p.inventory.itemsBag.set(1,item(1282,10));
+        ready(p,NANG_CAP_SACH_TUYET_KY,0,1); service.success=true; service.startCombine(p,0);
+        assertSame(book,p.inventory.itemsBag.get(0)); assertEquals(10,find(p,1282).quantity);
+        assertNull(find(p,1286)); assertEquals(0,service.calls);
+    }
+
+    @Test public void unidentifiedBookAndNegativeWashCountCannotBeWashed() {
+        for (Item book : List.of(item(1285,1,30,1,229,0,230,3),item(1285,1,50,10,230,-1))) {
+            Player p=player(); p.inventory.itemsBag.set(0,book); ready(p,TAY_SACH,0); service.startCombine(p,0);
+            assertSame(book,p.inventory.itemsBag.get(0));
+        }
+    }
+
+    @Test public void transferKeepsTheSourceExpirationClockInsteadOfRestartingIt() {
+        Player p=player(); Item source=item(241,1,47,100,72,4,93,7);
+        source.createTime=System.currentTimeMillis()-2*86400000L;
+        p.inventory.itemsBag.set(0,source); p.inventory.itemsBag.set(1,item(555,1,47,1000));
+        ready(p,CHUYEN_HOA_BANG_VANG,0,1); service.startCombine(p,0);
+        assertEquals(7,stat(find(p,555),93)); assertEquals(source.createTime,find(p,555).createTime);
+    }
+
+    @Test public void transferCannotReplaceAShorterTargetExpiryWithALongerSourceExpiry() {
+        Player p=player(); Item source=item(241,1,47,100,72,4,93,10,196,2000000000);
+        Item target=item(555,1,47,1000,93,2,196,1900000000);
+        source.createTime=target.createTime-86400000L;
+        p.inventory.itemsBag.set(0,source); p.inventory.itemsBag.set(1,target);
+        ready(p,CHUYEN_HOA_BANG_VANG,0,1); service.startCombine(p,0); Item result=find(p,555);
+        assertEquals(2,stat(result,93)); assertEquals(target.createTime,result.createTime);
+        assertEquals(1900000000,stat(result,196));
+    }
+
+    @Test public void destroyTicketExchangeCanReuseTheConsumedEquipmentSlot() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(555,1,47,1000)));
+        ready(p,DOI_VE_HUY_DIET,0); service.startCombine(p,0);
+        assertNull(find(p,555)); assertNotNull(find(p,2001)); assertEquals(19500000000L,p.inventory.gold);
+    }
+
+    @Test public void activationConversionSucceedsInAFullBagUsingItsConsumedSlots() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(650,1),item(555,1)));
+        ready(p,DAP_SET_KICH_HOAT,0,1); service.success=true; service.startCombine(p,0);
+        assertNull(find(p,650)); assertNull(find(p,555)); assertEquals(19500000000L,p.inventory.gold);
+        assertEquals(1,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).count());
+    }
+
+    @Test public void activationFailureInAFullBagConsumesTheAdvertisedAttempt() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(650,1)));
+        ready(p,DAP_SET_KICH_HOAT,0); service.startCombine(p,0);
+        assertNull(find(p,650)); assertEquals(19500000000L,p.inventory.gold); assertEquals(1,service.calls);
+    }
+
+    @Test public void extendingCostumeInPlaceDoesNotRequireAnEmptyBagSlot() {
+        type(200,5); Player p=player(); Item costume=item(200,1,93,7,30,1); costume.createTime=123;
+        p.inventory.itemsBag=new ArrayList<>(List.of(costume,item(2022,2)));
+        ready(p,GIA_HAN_CAI_TRANG,0,1); service.startCombine(p,0);
+        assertEquals(8,stat(find(p,200),93)); assertEquals(123,find(p,200).createTime);
+        assertEquals(1,find(p,2022).quantity); assertEquals(19500000000L,p.inventory.gold);
+    }
+
+    @Test public void refreshFailureStillFinalizesTheConsumedQuoteAndCooldown() {
+        Player p=upgrade(0,false); p.nPoint=new NPoint(p) {
+            @Override public void refreshEquipmentBonuses() { throw new IllegalStateException("synthetic refresh failure"); }
+        };
+        assertThrows(IllegalStateException.class,()->service.startCombine(p,0));
+        assertEquals(-1,p.combineNew.preparedType); assertTrue(p.combineNew.preparedItems.isEmpty());
+        assertEquals(ConstNpc.IGNORE_MENU,p.iDMark.getIndexMenu()); assertEquals(0,p.combineNew.goldCombine);
+        assertTrue(p.combineNew.lastTimeCombine>0); assertEquals(19999990000L,p.inventory.gold);
+    }
+
+    @Test public void earringUpgradeAndRerollCannotRemoveAnAbsoluteExpiration() {
+        Player p=player(); Item earring=item(454,1,72,1,196,1900000000,30,1);
+        p.inventory.itemsBag.set(0,earring); p.inventory.itemsBag.set(1,item(933,1,31,9999));
+        ready(p,NANG_CAP_BONG_TAI,0,1); assertTrue(menu.text.contains("50%"));
+        service.success=true; service.startCombine(p,0); assertEquals(1900000000,stat(earring,196));
+        p.combineNew.lastTimeCombine=0;
+        p.inventory.itemsBag.set(1,item(934,99)); p.inventory.itemsBag.set(2,item(935,1));
+        ready(p,MO_CHI_SO_BONG_TAI,0,1,2); assertTrue(menu.text.contains("22%"));
+        service.startCombine(p,0); assertEquals(1900000000,stat(earring,196));
+        assertEquals(22f,service.chance,0); assertEquals(1,stat(earring,30));
+    }
+
+    @Test public void transferredEarlierExpiryIsChosenByDeadlineRatherThanDayCount() {
+        Player p=player(); Item source=item(241,1,47,100,72,4,93,7);
+        Item target=item(555,1,47,1000,93,2); source.createTime=target.createTime-6*86400000L;
+        p.inventory.itemsBag.set(0,source); p.inventory.itemsBag.set(1,target);
+        ready(p,CHUYEN_HOA_BANG_NGOC,0,1); service.startCombine(p,0); Item result=find(p,555);
+        assertEquals(7,stat(result,93)); assertEquals(source.createTime,result.createTime);
+        assertEquals(95000,p.inventory.gem);
+    }
+
+    @Test public void fullBagActivationDoesNotRepeatAfterItsInventoryRefreshFails() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(650,1),item(555,1)));
+        ready(p,DAP_SET_KICH_HOAT,0,1); service.success=true;
+        p.nPoint=new NPoint(p) {
+            @Override public void refreshEquipmentBonuses() { throw new IllegalStateException("synthetic refresh failure"); }
+        };
+        assertThrows(IllegalStateException.class,()->service.startCombine(p,0));
+        service.startCombine(p,0);
+        assertNull(find(p,650)); assertNull(find(p,555)); assertEquals(19500000000L,p.inventory.gold);
+        assertEquals(1,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).count());
+    }
 }

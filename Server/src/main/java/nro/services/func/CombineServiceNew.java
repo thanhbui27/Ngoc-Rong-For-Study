@@ -629,7 +629,7 @@ public class CombineServiceNew {
 
                         npcSay += "\n";
 
-                        npcSay += "Tỉ lệ thành công: 50%" + "\n";
+                        npcSay += "Tỉ lệ thành công: " + RATIO_NANG_CAP + "%\n";
                         if (manhHon.quantity < 99) {
                             npcSay += "|7|Cần 99 Mảnh hồn bông tai\n";
                         } else {
@@ -1123,7 +1123,7 @@ public class CombineServiceNew {
                         if (canBeExtend) {
                             if (expiredDate > 0) {
                                 String npcSay = "|2|" + caitrang.template.name + "\n"
-                                        + "Sau khi gia hạn +1 ngày \n Tỷ lệ thành công: 101% \n" + "|7|Cần 500tr vàng";
+                                        + "Sau khi gia hạn +1 ngày \n Tỷ lệ thành công: 100% \n" + "|7|Cần 500tr vàng";
                                 if (player.inventory.gold >= COST_GIA_HAN_CAI_TRANG) {
                                     this.baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, npcSay,
                                             "Gia hạn");
@@ -1260,7 +1260,13 @@ public class CombineServiceNew {
             }
             if (!Util.canDoWithTime(combine.lastTimeCombine, TIME_COMBINE)) return;
             combine.preparedType = -1; combine.preparedItems.clear();
-            executeCombine(player, select);
+            try {
+                executeCombine(player, select);
+            } finally {
+                player.iDMark.setIndexMenu(ConstNpc.IGNORE_MENU);
+                combine.clearParamCombine();
+                combine.lastTimeCombine = System.currentTimeMillis();
+            }
         }
     }
 
@@ -1354,9 +1360,6 @@ public class CombineServiceNew {
                     break;
                 // END _ SÁCH TUYỆT KỸ //
             }
-            player.iDMark.setIndexMenu(ConstNpc.IGNORE_MENU);
-            player.combineNew.clearParamCombine();
-            player.combineNew.lastTimeCombine = System.currentTimeMillis();
         }
     }
 
@@ -1636,20 +1639,21 @@ public class CombineServiceNew {
                 }
             }
             if (sachTuyetKy != null && buaGiamDinh != null) {
-                Item sachTuyetKy_2 = ItemService.gI().createNewItem((short) sachTuyetKy.template.id);
-                sachTuyetKy_2.createTime = sachTuyetKy.createTime;
-                if (checkHaveOption(sachTuyetKy, 0, 229)) {
+                ItemOption marker = option(sachTuyetKy, 229);
+                if (marker != null && marker.param == 0
+                        && sachTuyetKy.itemOptions.stream().filter(io -> io.optionTemplate.id == 229).count() == 1
+                        && sachTuyetKy.itemOptions.stream().noneMatch(io -> io.optionTemplate.id == 50
+                                || io.optionTemplate.id == 77 || io.optionTemplate.id == 103)) {
+                    Item sachTuyetKy_2 = ItemService.gI().copyItem(sachTuyetKy);
+                    sachTuyetKy_2.quantity = 1;
+                    int markerIndex = sachTuyetKy.itemOptions.indexOf(marker);
                     int tyle = new Random().nextInt(100);
                     if (tyle >= 0 && tyle <= 33) {
-                        sachTuyetKy_2.itemOptions.add(new ItemOption(50, new Random().nextInt(5, 10)));
+                        sachTuyetKy_2.itemOptions.set(markerIndex, new ItemOption(50, new Random().nextInt(5, 10)));
                     } else if (tyle > 33 && tyle <= 66) {
-                        sachTuyetKy_2.itemOptions.add(new ItemOption(77, new Random().nextInt(10, 15)));
+                        sachTuyetKy_2.itemOptions.set(markerIndex, new ItemOption(77, new Random().nextInt(10, 15)));
                     } else {
-                        sachTuyetKy_2.itemOptions.add(new ItemOption(103, new Random().nextInt(10, 15)));
-                    }
-                    for (int i = 1; i < sachTuyetKy.itemOptions.size(); i++) {
-                        sachTuyetKy_2.itemOptions.add(new ItemOption(sachTuyetKy.itemOptions.get(i).optionTemplate.id,
-                                sachTuyetKy.itemOptions.get(i).param));
+                        sachTuyetKy_2.itemOptions.set(markerIndex, new ItemOption(103, new Random().nextInt(10, 15)));
                     }
                     if (!replaceItems(player, sachTuyetKy_2, new int[]{1,1}, sachTuyetKy, buaGiamDinh)) return;
                     sendEffectSuccessCombine(player);
@@ -1683,7 +1687,7 @@ public class CombineServiceNew {
                     Service.getInstance().sendThongBao(player, "Không đủ Kìm bấm giấy mà đòi nâng cấp");
                     return;
                 }
-                if (checkHaveOption(sachTuyetKy, 0, 229)) {
+                if (bookStat(sachTuyetKy) == null) {
                     Service.getInstance().sendThongBao(player, "Chưa giám định mà đòi nâng cấp");
                     return;
                 }
@@ -1692,8 +1696,7 @@ public class CombineServiceNew {
                     sendEffectFailCombine(player); InventoryService.gI().sendItemBags(player); reOpenItemCombine(player); return;
                 }
                 for (int i = 0; i < sachTuyetKy.itemOptions.size(); i++) {
-                    sachTuyetKy_2.itemOptions.add(new ItemOption(sachTuyetKy.itemOptions.get(i).optionTemplate.id,
-                            sachTuyetKy.itemOptions.get(i).param));
+                    sachTuyetKy_2.itemOptions.add(new ItemOption(sachTuyetKy.itemOptions.get(i)));
                 }
                 if (!replaceItems(player, sachTuyetKy_2, new int[]{1,10}, sachTuyetKy, kimBamGiay)) return;
                 sendEffectSuccessCombine(player);
@@ -1816,21 +1819,19 @@ public class CombineServiceNew {
                         break;
                     }
                 }
-                if (luotTay == 0) {
+                if (luotTay <= 0 || counter(sachTuyetKy, 230, Integer.MAX_VALUE) < 0) {
                     Service.getInstance().sendThongBao(player, "Còn cái nịt mà tẩy");
                     return;
                 }
-                Item sachTuyetKy_2 = ItemService.gI().createNewItem((short) sachTuyetKy.template.id);
-                sachTuyetKy_2.createTime = sachTuyetKy.createTime;
-                if (checkHaveOption(sachTuyetKy, 0, 229)) {
+                ItemOption stat = bookStat(sachTuyetKy);
+                if (stat == null) {
                     Service.getInstance().sendThongBao(player, "Còn cái nịt mà tẩy");
                     return;
                 }
-                sachTuyetKy_2.itemOptions.add(new ItemOption(229, 0));
-                for (int i = 1; i < sachTuyetKy.itemOptions.size(); i++) {
-                    sachTuyetKy_2.itemOptions.add(new ItemOption(sachTuyetKy.itemOptions.get(i).optionTemplate.id,
-                            sachTuyetKy.itemOptions.get(i).param - (sachTuyetKy.itemOptions.get(i).optionTemplate.id == 230 ? 1 : 0)));
-                }
+                Item sachTuyetKy_2 = ItemService.gI().copyItem(sachTuyetKy);
+                sachTuyetKy_2.quantity = 1;
+                sachTuyetKy_2.itemOptions.set(sachTuyetKy.itemOptions.indexOf(stat), new ItemOption(229, 0));
+                option(sachTuyetKy_2, 230).param--;
                 if (!replaceItems(player, sachTuyetKy_2, new int[]{1}, sachTuyetKy)) return;
                 sendEffectSuccessCombine(player);
                 InventoryService.gI().sendItemBags(player);
@@ -1840,6 +1841,13 @@ public class CombineServiceNew {
     }
 
     // END _ SÁCH TUYỆT KỸ
+    private ItemOption bookStat(Item book) {
+        if (option(book, 229) != null) return null;
+        List<ItemOption> stats = book.itemOptions.stream().filter(io -> io.optionTemplate.id == 50
+                || io.optionTemplate.id == 77 || io.optionTemplate.id == 103).toList();
+        return stats.size() == 1 && stats.get(0).param > 0 ? stats.get(0) : null;
+    }
+
     private short getidbtsaukhilencap(int lvbtcu) {
         switch (lvbtcu) {
             case 1:
@@ -1852,7 +1860,7 @@ public class CombineServiceNew {
 
     private void clearEarringStats(Item item) {
         item.itemOptions.removeIf(option -> switch (option.optionTemplate.id) {
-            case 30, 93, 199, 86, 87 -> false;
+            case 30, 93, 196, 199, 86, 87 -> false;
             default -> true;
         });
     }
@@ -2046,6 +2054,20 @@ public class CombineServiceNew {
                 || counter(target, 107, MAX_STAR_ITEM) != 0 || counter(source, 102, MAX_STAR_ITEM) < 0
                 || counter(source, 107, MAX_STAR_ITEM) < 0) return null;
         Item result = ItemService.gI().copyItem(target);
+        // Transferring options must not restart or extend either item's lifetime.
+        for (int id : new int[]{93, 196}) {
+            if (counter(source, id, Integer.MAX_VALUE) < 0 || counter(target, id, Integer.MAX_VALUE) < 0) return null;
+            ItemOption sourceExpiry = option(source, id), targetExpiry = option(target, id);
+            if (sourceExpiry == null) continue;
+            boolean useSource = targetExpiry == null || (id == 93
+                    ? source.createTime + sourceExpiry.param * 86400000L < target.createTime + targetExpiry.param * 86400000L
+                    : sourceExpiry.param < targetExpiry.param);
+            if (useSource) {
+                result.itemOptions.removeIf(existing -> existing.optionTemplate.id == id);
+                result.itemOptions.add(new ItemOption(sourceExpiry));
+                if (id == 93) result.createTime = source.createTime;
+            }
+        }
         ItemOption stat = upgradeStat(result);
         if (stat == null || stat.param < 0) return null;
         int targetLevel = gems ? level - 1 : level;
@@ -2056,7 +2078,7 @@ public class CombineServiceNew {
         stat.param = (int)Math.min(Integer.MAX_VALUE, Math.max(0L, value));
         for (ItemOption option : source.itemOptions) {
             int id = option.optionTemplate.id;
-            if (id == 72 || id == 73 || id == 0 || id == 47 || id == 6 || id == 7 || id == 14 || id == 22 || id == 23) continue;
+            if (id == 72 || id == 73 || id == 93 || id == 196 || id == 0 || id == 47 || id == 6 || id == 7 || id == 14 || id == 22 || id == 23) continue;
             result.itemOptions.removeIf(existing -> existing.optionTemplate.id == id);
             result.itemOptions.add(new ItemOption(option));
         }
@@ -2088,8 +2110,7 @@ public class CombineServiceNew {
                 }
             }
             if (caitrang != null && vegiahan != null) {
-                if (InventoryService.gI().getCountEmptyBag(player) > 0
-                        && player.inventory.gold >= COST_GIA_HAN_CAI_TRANG) {
+                if (player.inventory.gold >= COST_GIA_HAN_CAI_TRANG) {
                     ItemOption expiredDate = null;
                     boolean canBeExtend = true;
                     for (ItemOption io : caitrang.itemOptions) {
@@ -2264,66 +2285,41 @@ public class CombineServiceNew {
     }
 
     private void dapDoKichHoat(Player player) {
-        if (player.combineNew.itemsCombine.size() == 1 || player.combineNew.itemsCombine.size() == 2) {
-            Item dhd = null, dtl = null;
-            for (Item item : player.combineNew.itemsCombine) {
-                if (item.isNotNullItem()) {
-                    if (item.template.behaviorId() >= 650 && item.template.behaviorId() <= 662) {
-                        dhd = item;
-                    } else if (item.template.behaviorId() >= 555 && item.template.behaviorId() <= 567) {
-                        dtl = item;
-                    }
-                }
+        List<Item> items = player.combineNew.itemsCombine;
+        if (items.size() < 1 || items.size() > 2 || player.inventory.gold < COST_DAP_DO_KICH_HOAT) return;
+        Item dhd = items.stream().filter(this::isHuyDiet).findFirst().orElse(null);
+        Item dtl = items.stream().filter(Item::isDTL).findFirst().orElse(null);
+        if (dhd == null || dhd.quantity != 1 || (items.size() == 2 && (dtl == null || dtl.quantity != 1))) return;
+        Item[] materials = dtl == null ? new Item[]{dhd} : new Item[]{dhd, dtl};
+        int[] quantities = dtl == null ? new int[]{1} : new int[]{1, 1};
+        int gender = dhd.template.gender < 3 ? dhd.template.gender : player.gender;
+        if (gender < 0 || gender > 2 || dhd.template.type < 0 || dhd.template.type > 4) return;
+        Item reward = ItemService.gI().createLegacyItem((short)getTempIdItemC0(gender, dhd.template.type));
+        RewardService.gI().initBaseOptionClothes(reward.template.id, reward.template.type, reward.itemOptions);
+        RewardService.gI().initActivationOption(gender, reward.template.type, reward.itemOptions);
+        List<Item> staged = stageExchange(player, reward, quantities, materials);
+        if (staged == null) return;
+        boolean success = roll(dtl == null ? 40 : 100, 100);
+        if (success) {
+            synchronized (player.inventory.itemsBag) {
+                player.inventory.itemsBag.clear(); player.inventory.itemsBag.addAll(staged);
             }
-            if (dhd != null) {
-                if (InventoryService.gI().getCountEmptyBag(player) > 0
-                        && player.inventory.gold >= COST_DAP_DO_KICH_HOAT) {
-                    player.inventory.gold -= COST_DAP_DO_KICH_HOAT;
-                    int tiLe = dtl != null ? 100 : 40;
-                    if (Util.isTrue(tiLe, 100)) {
-                        sendEffectSuccessCombine(player);
-                        Item item = ItemService.gI()
-                                .createLegacyItem((short) getTempIdItemC0(dhd.template.gender, dhd.template.type));
-                        RewardService.gI().initBaseOptionClothes(item.template.id, item.template.type,
-                                item.itemOptions);
-                        RewardService.gI().initActivationOption(
-                                item.template.gender < 3 ? item.template.gender : player.gender, item.template.type,
-                                item.itemOptions);
-                        InventoryService.gI().addItemBag(player, item, 0);
-                    } else {
-                        sendEffectFailCombine(player);
-                    }
-                    InventoryService.gI().subQuantityItemsBag(player, dhd, 1);
-                    if (dtl != null) {
-                        InventoryService.gI().subQuantityItemsBag(player, dtl, 1);
-                    }
-                    InventoryService.gI().sendItemBags(player);
-                    Service.getInstance().sendMoney(player);
-                    reOpenItemCombine(player);
-                }
-            }
-        }
+        } else if (!exchangeItems(player, null, quantities, materials)) return;
+        player.inventory.gold -= COST_DAP_DO_KICH_HOAT;
+        if (success) sendEffectSuccessCombine(player); else sendEffectFailCombine(player);
+        InventoryService.gI().sendItemBags(player); Service.getInstance().sendMoney(player); reOpenItemCombine(player);
     }
 
     private void doiVeHuyDiet(Player player) {
-        if (player.combineNew.itemsCombine.size() == 1) {
-            Item item = player.combineNew.itemsCombine.get(0);
-            if (item.isNotNullItem() && item.template.behaviorId() >= 555 && item.template.behaviorId() <= 567) {
-                if (InventoryService.gI().getCountEmptyBag(player) > 0
-                        && player.inventory.gold >= COST_DOI_VE_DOI_DO_HUY_DIET) {
-                    player.inventory.gold -= COST_DOI_VE_DOI_DO_HUY_DIET;
-                    Item ticket = ItemService.gI().createLegacyItem((short) (2001 + item.template.type));
-                    ticket.itemOptions.add(new ItemOption(30, 0));
-                    InventoryService.gI().subQuantityItemsBag(player, item, 1);
-                    InventoryService.gI().addItemBag(player, ticket, 99);
-                    sendEffectOpenItem(player, item.template.iconID, ticket.template.iconID);
-
-                    InventoryService.gI().sendItemBags(player);
-                    Service.getInstance().sendMoney(player);
-                    reOpenItemCombine(player);
-                }
-            }
-        }
+        if (player.combineNew.itemsCombine.size() != 1 || player.inventory.gold < COST_DOI_VE_DOI_DO_HUY_DIET) return;
+        Item item = player.combineNew.itemsCombine.get(0);
+        if (!item.isDTL() || item.quantity != 1 || item.template.type < 0 || item.template.type > 4) return;
+        Item ticket = ItemService.gI().createLegacyItem((short)(2001 + item.template.type));
+        ticket.itemOptions.add(new ItemOption(30, 0));
+        if (!replaceItems(player, ticket, new int[]{1}, item)) return;
+        player.inventory.gold -= COST_DOI_VE_DOI_DO_HUY_DIET;
+        sendEffectOpenItem(player, item.template.iconID, ticket.template.iconID);
+        InventoryService.gI().sendItemBags(player); Service.getInstance().sendMoney(player); reOpenItemCombine(player);
     }
 
     private void epSaoTrangBi(Player player) {
