@@ -11,7 +11,7 @@ Apply migrations in order. No historical migration or reference JSON is modified
 | 3093 | Cân Đẩu Vân Thơ Mộng | 14203 | 24 / 3 |
 | 3094 | Khủng Long Thơ Mộng | 14242 | 11 / 3 |
 
-Shop prices and shop placement are not configured by this migration.
+V43 sells the flower and egg at Santa's main mystery tab for 100 green gems each.
 Existing icon images at zoom 1–4 are reused.
 
 ## Flower rewards
@@ -62,9 +62,9 @@ is invented and no neighbouring dinosaur/pet model is substituted. Occupied new
 item IDs, flag 144 or the mount-44 asset names abort V42 rather than overwriting
 an existing visual identity. The migration runner rolls back this DML transaction.
 
-The pre-existing Pan/Gohan combination description is unchanged; this change does
-not add a Pan-specific Gohan combination bonus. General Gohan set bonuses remain
-handled by the existing set logic.
+V43 enables the Pan/Gohan combination: wearing Pan and five active Gohan-set
+pieces adds 20% attack and 50% drop luck. The ordinary Gohan set bonuses remain
+unchanged. See [mystery-gifts.md](mystery-gifts.md) for all conditional bonuses.
 
 Materials choose equally among three families: angel equipment shards 1066–1070
 (20–50 pieces), upgrade stones 220–224 (3–8), crystal stars 441–447 (1–3).
@@ -102,9 +102,9 @@ with other reduction options by existing NPoint logic. V42 corrects its old
 behaviour. Other custom labels are preserved. The screenshots' different day
 counts do not override the explicitly requested seven-day egg duration.
 
-Historical descriptions about owning all seven dragons or combining dream
-accessories are preserved as descriptions; those collection/pair bonuses are not
-introduced here, just as the existing Pan/Gohan description is not a new bonus.
+V43 enables the seven-dragon ownership bonus and the dream-accessory pairs:
+see [mystery-gifts.md](mystery-gifts.md). Expired items and duplicate stars do not
+complete the dragon set; missing/expired participants turn pair bonuses off.
 
 **Never pass 1813–1819 to createLegacyItem.** In the reviewed V40 plan those
 legacy numbers point to preserved unrelated items at 3051–3057. The pet rewards

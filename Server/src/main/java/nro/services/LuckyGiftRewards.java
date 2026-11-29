@@ -14,7 +14,7 @@ public final class LuckyGiftRewards {
     public static final int DREAM_CLOUD_ID = 3093;
     public static final int DREAM_DINO_ID = 3094;
 
-    public enum Kind { FLOWER, EGG }
+    public enum Kind { FLOWER, EGG, GOKU_NORMAL, CADIC_NORMAL, VIP, BLACK }
     public enum Namespace { CURRENT, LEGACY }
     public record Bonus(int optionId, int value) { }
     public record Reward(int templateId, Namespace namespace, int quantity, List<Bonus> bonuses) {
@@ -27,11 +27,23 @@ public final class LuckyGiftRewards {
         if (template == null || template.type != 27) return null;
         if (template.id == FLOWER_ID && template.iconID == 16144) return Kind.FLOWER;
         if (template.id == EGG_ID && template.iconID == 15127) return Kind.EGG;
+        if (template.id >= 3000 && template.id <= 3004 && template.iconID == 14518 + template.id - 3000) {
+            return switch (template.id) {
+                case 3000 -> Kind.GOKU_NORMAL;
+                case 3002 -> Kind.CADIC_NORMAL;
+                case 3001, 3003 -> Kind.VIP;
+                default -> Kind.BLACK;
+            };
+        }
         return null;
     }
 
     public static Reward roll(Kind kind, RandomGenerator random) {
-        return kind == Kind.EGG ? dragon(random.nextInt(7)) : flower(random.nextInt(10_000), random);
+        return switch (kind) {
+            case EGG -> dragon(random.nextInt(7));
+            case FLOWER -> flower(random.nextInt(10_000), random);
+            default -> MysteryGiftRewards.roll(kind, random);
+        };
     }
 
     // Pan 60%, Chi Chi 10%, dinosaur 7%, cloud 6%, otter 7%, materials 10%.

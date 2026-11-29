@@ -12,7 +12,7 @@ import nro.server.Manager;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
-public class LuckyGiftServiceTest {
+public class LuckyGiftServiceTest extends nro.support.ItemTestCase {
     private static Item item(int id, int type, int quantity) {
         Item result = new Item();
         result.template = new ItemTemplate();

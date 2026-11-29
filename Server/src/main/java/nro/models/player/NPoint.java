@@ -145,6 +145,8 @@ public class NPoint {
      */
     public List<Integer> tlSDDep;
     public int cuteDamagePercent;
+    private EquipmentBonuses.State equipmentBonuses = EquipmentBonuses.State.NONE;
+    private long lastEquipmentBonusCheck;
 
     /**
      * Tỉ lệ giảm sức đánh
@@ -397,7 +399,7 @@ public class NPoint {
         boolean hadChargedDameChuong = this.xDameChuong;
         resetPoint();
         for (Item item : this.player.inventory.itemsBody) {
-            if (item.isNotNullItem()) {
+            if (EquipmentBonuses.active(item, System.currentTimeMillis())) {
                 int tempID = nro.models.item.ItemIdAliases.behaviorId(item.template.id);
                 if (tempID >= 592 && tempID <= 594) {
                     teleport = true;
@@ -506,6 +508,14 @@ public class NPoint {
             this.player.effectSkin.lastTimeDrabula = System.currentTimeMillis();
         }
         this.xDameChuong = this.tlDameChuong > 0 && hadChargedDameChuong;
+        equipmentBonuses = EquipmentBonuses.evaluate(player, System.currentTimeMillis());
+        this.tlDame.add(equipmentBonuses.attack());
+        this.tlHp.add(equipmentBonuses.hp());
+        this.tlMp.add(equipmentBonuses.ki());
+        this.tlMayMan += equipmentBonuses.luck();
+        this.critAdd += equipmentBonuses.criticalChance();
+        this.tlDameCrit.add(equipmentBonuses.criticalDamage());
+        this.tlDef.add(equipmentBonuses.reduction());
         setDameTrainArmor();
         setBasePoint();
     }
@@ -1274,8 +1284,9 @@ public class NPoint {
     }
 
     private int combatDame() {
+        if (player == null || player.isBoss || player.isMiniPet) return this.dame;
         int strongest = CuteDamageAura.strongestBonus(player);
-        return strongest > cuteDamagePercent ? calculateDame(strongest) : this.dame;
+        return strongest != cuteDamagePercent ? calculateDame(strongest) : this.dame;
     }
 
     public int applyChampaBossDamage(int damage) {
@@ -1547,7 +1558,19 @@ public class NPoint {
     private long lastTimeHoiPhuc;
     private long lastTimeHoiStamina;
 
+    public void refreshEquipmentBonuses() {
+        if (player != null && player.inventory != null && player.inventory.itemsBody.size() >= 6
+                && !equipmentBonuses.equals(EquipmentBonuses.evaluate(player, System.currentTimeMillis()))) {
+            Service.getInstance().point(player);
+        }
+    }
+
     public void update() {
+        long bonusNow = System.currentTimeMillis();
+        if (bonusNow - lastEquipmentBonusCheck >= 1000) {
+            lastEquipmentBonusCheck = bonusNow;
+            refreshEquipmentBonuses();
+        }
         if (player != null && player.effectSkill != null) {
             if (player.effectSkill.isCharging && player.effectSkill.countCharging < 10) {
                 int tiLeHoiPhuc = SkillUtil.getPercentCharge(player.playerSkill.skillSelect.point);

@@ -17,6 +17,7 @@ import nro.models.shop.TabShop;
 import nro.server.Manager;
 import nro.server.io.Message;
 import nro.services.InventoryService;
+import nro.services.GiftShopService;
 import nro.services.ItemService;
 import nro.services.PlayerService;
 import nro.services.Service;
@@ -310,8 +311,10 @@ public class ShopService {
                         msg.writer().writeShort(itemShop.temp.id);
                         msg.writer().writeInt(itemShop.gold);
                         msg.writer().writeInt(itemShop.gem);
-                        msg.writer().writeByte(itemShop.options.size());
-                        for (ItemOption option : itemShop.options) {
+                        List<ItemOption> displayedOptions = itemShop.temp.id == 1697
+                                && shopId == ConstNpc.SHOP_SANTA_0 ? GiftShopService.preview(player) : itemShop.options;
+                        msg.writer().writeByte(displayedOptions.size());
+                        for (ItemOption option : displayedOptions) {
                             msg.writer().writeShort(option.optionTemplate.id);
                             msg.writer().writeShort(option.param);
                         }
@@ -376,6 +379,7 @@ public class ShopService {
     }
 
     private void buyItemShopNormal(Player player, ItemShop is) {
+        if (GiftShopService.buy(player, is)) return;
         if (is != null) {
             int itemShopID = is.temp.behaviorId();
             if (player.iDMark.getShopId() == ConstNpc.SHOP_SANTA_0

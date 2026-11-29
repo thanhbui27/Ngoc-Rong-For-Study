@@ -8,7 +8,7 @@ import nro.models.map.Zone;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
-public class CuteDamageAuraTest {
+public class CuteDamageAuraTest extends nro.support.ItemTestCase {
     private static Player wearer(Zone zone, int x, int percent) {
         Player player = new Player();
         player.zone = zone;
@@ -20,6 +20,7 @@ public class CuteDamageAuraTest {
             Item costume = new Item();
             costume.template = new ItemTemplate();
             costume.template.type = 5;
+            costume.quantity = 1;
             ItemOption option = new ItemOption();
             option.optionTemplate = new ItemOptionTemplate(244, "Cute +#%", 0);
             option.param = percent;
@@ -45,6 +46,13 @@ public class CuteDamageAuraTest {
         assertEquals(0, CuteDamageAura.strongestBonus(recipient));
         source.zone = zone;
         source.inventory.itemsBody.set(5, new Item());
+        assertEquals(0, CuteDamageAura.strongestBonus(recipient));
+        Player timed = wearer(zone, 10, 21);
+        Item costume = timed.inventory.itemsBody.get(5);
+        ItemOption expiry = new ItemOption();
+        expiry.optionTemplate = new ItemOptionTemplate(93, "HSD # ngày", 0); expiry.param = 1;
+        costume.itemOptions.add(expiry); costume.createTime = System.currentTimeMillis() - 86_400_000L;
+        assertEquals(0, CuteDamageAura.strongestBonus(timed));
         assertEquals(0, CuteDamageAura.strongestBonus(recipient));
     }
 
@@ -100,6 +108,7 @@ public class CuteDamageAuraTest {
             Item accessory = new Item();
             accessory.template = new ItemTemplate();
             accessory.template.type = (byte) (slot == 8 ? 11 : 24);
+            accessory.quantity = 1;
             ItemOption option = new ItemOption();
             option.optionTemplate = new ItemOptionTemplate(244, "Cute +#%", 0);
             option.param = slot == 8 ? 3 : 5;

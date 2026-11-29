@@ -34,7 +34,7 @@ public final class CuteDamageAura {
         if (player.inventory == null) return 0;
         long result = 0;
         for (Item equipped : player.inventory.itemsBody) {
-            if (!equipped.isNotNullItem()) continue;
+            if (!EquipmentBonuses.active(equipped, System.currentTimeMillis())) continue;
             for (ItemOption option : equipped.itemOptions) {
                 if (option.optionTemplate != null && option.optionTemplate.id == 244) {
                     result += Math.max(0, option.param);

@@ -48,7 +48,7 @@ public final class LuckyGiftService {
         return true;
     }
 
-    private static boolean visualReady(ItemTemplate template) {
+    static boolean visualReady(ItemTemplate template) {
         return switch (template.type) {
             case 5 -> CostumeAppearance.isReady(template);
             case 18, 21 -> InventoryService.usesMiniPet(template);
@@ -84,7 +84,9 @@ public final class LuckyGiftService {
             case LuckyGiftRewards.OTTER_ID -> (template.type == 18 || template.type == 21) && template.iconID == 13877;
             case LuckyGiftRewards.DREAM_DINO_ID -> template.type == 11 && template.iconID == 14242 && template.part == 144;
             case LuckyGiftRewards.DREAM_CLOUD_ID -> template.type == 24 && template.iconID == 14203 && template.part == 44;
-            default -> spec.templateId() >= 1813 && spec.templateId() <= 1819
+            default -> template.type == 5 && MysteryGiftRewards.icon(spec.templateId()) >= 0
+                    && template.iconID == MysteryGiftRewards.icon(spec.templateId())
+                    || spec.templateId() >= 1813 && spec.templateId() <= 1819
                     && (template.type == 18 || template.type == 21)
                     && template.iconID == 15125 - (spec.templateId() - 1813) * 8;
         };
@@ -98,6 +100,13 @@ public final class LuckyGiftService {
     /** Add first, consume only after success. Reject stale and repeated use of an empty gift. */
     static boolean grant(List<Item> bag, Item gift, Item reward) {
         if (!owns(bag, gift) || InventoryService.gI().getCountEmptyListItem(bag) == 0) return false;
+        if (!addReward(bag, reward)) return false;
+        InventoryService.gI().subQuantityItem(bag, gift, 1);
+        return true;
+    }
+
+    static boolean addReward(List<Item> bag, Item reward) {
+        if (InventoryService.gI().getCountEmptyListItem(bag) == 0) return false;
         if (!InventoryService.gI().addItemList(bag, reward, 9999)) {
             // The generic adder rejects the first full matching stack before
             // considering empty slots. Still deliver this roll to an empty slot
@@ -111,7 +120,6 @@ public final class LuckyGiftService {
             }
             if (reward.quantity != 0) return false;
         }
-        InventoryService.gI().subQuantityItem(bag, gift, 1);
         return true;
     }
 }

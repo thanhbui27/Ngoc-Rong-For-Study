@@ -783,6 +783,11 @@ public class Player {
         return false;
     }
 
+    private int[] mysteryFusionAppearance() {
+        if (!EquipmentBonuses.ssj4Fusion(this, System.currentTimeMillis())) return null;
+        return CostumeAppearance.forPlayer(this, ItemService.gI().getTemplate(1697));
+    }
+
     public short getHead() {
         if (this.id == 1000000) {
             return 412;
@@ -805,6 +810,8 @@ public class Player {
         } else if (effectSkin != null && effectSkin.isHoaDa) {
             return 454;
         } else if (fusion != null && fusion.typeFusion != ConstPlayer.NON_FUSION) {
+            int[] mysteryParts = mysteryFusionAppearance();
+            if (mysteryParts != null) return (short) mysteryParts[0];
             if (checkSkinFusionNew()) {
                 return 1398;
             } else if (checkSkinFusion()) {
@@ -849,6 +856,8 @@ public class Player {
         } else if (effectSkin != null && effectSkin.isHoaDa) {
             return 455;
         } else if (fusion != null && fusion.typeFusion != ConstPlayer.NON_FUSION) {
+            int[] mysteryParts = mysteryFusionAppearance();
+            if (mysteryParts != null) return (short) mysteryParts[1];
             if (checkSkinFusionNew()) {
                 return 1402;
             } else if (checkSkinFusion()) {
@@ -918,6 +927,8 @@ public class Player {
         } else if (effectSkin != null && effectSkin.isHoaDa) {
             return 456;
         } else if (fusion != null && fusion.typeFusion != ConstPlayer.NON_FUSION) {
+            int[] mysteryParts = mysteryFusionAppearance();
+            if (mysteryParts != null) return (short) mysteryParts[2];
             if (checkSkinFusionNew()) {
                 return 1403;
             } else if (checkSkinFusion()) {
@@ -1015,7 +1026,7 @@ public class Player {
                 }
             }
             if (!SkillUtil.isUseSkillBoom(plAtt)) {
-                if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 100)) {
+                if (!piercing && Util.isTrue(this.nPoint.tlNeDon + EquipmentBonuses.nearbyDodge(this, System.currentTimeMillis()), 100)) {
                     return 0;
                 }
             }

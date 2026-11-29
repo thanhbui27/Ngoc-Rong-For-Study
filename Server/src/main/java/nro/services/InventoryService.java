@@ -1002,6 +1002,7 @@ public class InventoryService {
     // --------------------------------------------------------------------------
     public void sendItemBags(Player player) {
         arrangeItems(player.inventory.itemsBag);
+        if (player.nPoint != null) player.nPoint.refreshEquipmentBonuses();
         Message msg;
         try {
             msg = new Message(-36);
@@ -1062,6 +1063,7 @@ public class InventoryService {
     }
 
     public void sendItemBox(Player player) {
+        if (player.nPoint != null) player.nPoint.refreshEquipmentBonuses();
         Message msg;
         try {
             msg = new Message(-35);

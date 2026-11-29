@@ -272,6 +272,12 @@ public class UseItem {
             Service.getInstance().sendThongBao(pl, "Chức năng bảo vệ đã được bật. Bạn vui lòng kiểm tra lại");
             return;
         }
+        // Current costume IDs can collide with old consumable constants (e.g.
+        // Goku 2020 / capsule 20-10). Equip before either legacy event dispatch.
+        if (item.template.type == 5) {
+            InventoryService.gI().itemBagToBody(pl, indexBag);
+            return;
+        }
         if (Event.isEvent() && Event.getInstance().useItem(pl, item)) {
             return;
         }
