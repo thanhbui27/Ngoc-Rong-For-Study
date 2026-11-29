@@ -644,4 +644,26 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         assertEquals(0,p.getPercentPowerPont());assertFalse(p.sendMenuGotoNextFloorMabuWar);
     }
 
+    @Test public void oneTicketCannotOpenTreasureAndGasAtTheSameTime() throws Exception {
+        Clan owner=new Clan();Player p=player(1,zone(27),owner);p.nPoint.power=Long.MAX_VALUE;
+        p.inventory.itemsBag.add(ItemService.gI().createLegacyItem((short)611,1));var opens=new java.util.concurrent.atomic.AtomicInteger();
+        BanDoKhoBau oldTreasure=BanDoKhoBau.BAN_DO_KHO_BAUS.get(0);KhiGas oldGas=KhiGas.KHI_GAS.get(0);
+        BanDoKhoBau treasure=new BanDoKhoBau(0){@Override public synchronized void openBanDoKhoBau(Player opener,Clan clan,byte level){opens.incrementAndGet();isOpened=true;clan.banDoKhoBau=this;}};
+        KhiGas gas=new KhiGas(0){@Override public void openKhiGasHuyDiet(Player opener,Clan clan,byte level){opens.incrementAndGet();isOpened=true;clan.khiGas=this;}};
+        BanDoKhoBau.BAN_DO_KHO_BAUS.set(0,treasure);KhiGas.KHI_GAS.set(0,gas);
+        var error=new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        Thread a=new Thread(()->{try{BanDoKhoBauService.gI().openBanDoKhoBau(p,(byte)1);}catch(Throwable failure){error.compareAndSet(null,failure);}},"test-treasure-entry");
+        Thread b=new Thread(()->{try{KhiGasHuyDietService.gI().openKhiGas(p,(byte)1);}catch(Throwable failure){error.compareAndSet(null,failure);}},"test-gas-entry");
+        try {
+            synchronized(p) {
+                a.start();b.start();long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+                while((a.getState()!=Thread.State.BLOCKED || b.getState()!=Thread.State.BLOCKED) && System.nanoTime()<deadline)Thread.sleep(1);
+                assertEquals(Thread.State.BLOCKED,a.getState());assertEquals(Thread.State.BLOCKED,b.getState());
+            }
+            a.join(5000);b.join(5000);assertFalse(a.isAlive());assertFalse(b.isAlive());
+            if(error.get()!=null)throw new AssertionError(error.get());
+            assertEquals(1,opens.get());assertFalse(p.inventory.itemsBag.get(0).isNotNullItem());
+        } finally {a.join(5000);b.join(5000);BanDoKhoBau.BAN_DO_KHO_BAUS.set(0,oldTreasure);KhiGas.KHI_GAS.set(0,oldGas);}
+    }
+
 }

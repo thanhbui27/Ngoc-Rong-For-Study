@@ -78,7 +78,10 @@ public class KhiGasHuyDietService {
                     }
                 }
                 if (khiGas != null) {
-                    InventoryService.gI().subQuantityItemsBag(player, item, 1);
+                    synchronized (player) {
+                        if (!player.inventory.itemsBag.contains(item) || !item.isNotNullItem() || item.quantity <= 0) return;
+                        InventoryService.gI().subQuantityItemsBag(player, item, 1);
+                    }
                     khiGas.openKhiGasHuyDiet(player, player.clan, level);
                     InventoryService.gI().sendItemBags(player);
                 } else {

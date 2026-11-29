@@ -75,7 +75,10 @@ public class BanDoKhoBauService {
                         }
                     }
                     if (banDoKhoBau != null) {
-                        InventoryService.gI().subQuantityItemsBag(player, item, 1);
+                        synchronized (player) {
+                            if (!player.inventory.itemsBag.contains(item) || !item.isNotNullItem() || item.quantity <= 0) return;
+                            InventoryService.gI().subQuantityItemsBag(player, item, 1);
+                        }
                         banDoKhoBau.openBanDoKhoBau(player, player.clan, level);
                         InventoryService.gI().sendItemBags(player);
                     } else {
