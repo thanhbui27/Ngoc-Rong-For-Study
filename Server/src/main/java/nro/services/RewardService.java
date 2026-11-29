@@ -153,7 +153,7 @@ public class RewardService {
                             list.add(itemMap);
                             ServerNotify.gI().notify(player.name + " vừa nhặt được " + itemMap.itemTemplate.name
                                     + " Set Kích Hoạt");
-                        } else if (isRewardSuccessful(player, ir.ratio, ir.typeRatio)) {
+                        } else if (isItemRewardSuccessful(player, ir)) {
                             ItemMap itemMap = new ItemMap(mob.zone, ir.tempId, 1, x, yEnd, player.id);
                             // init option
                             switch (itemMap.itemTemplate.type) {
@@ -193,7 +193,7 @@ public class RewardService {
                 if (cskbSize > 0) {
                     if (player.itemTime.isUseMayDo) {
                         ItemReward cskb = mobReward.capsuleKyBi.get(Util.nextInt(0, cskbSize - 1));
-                        if (isRewardSuccessful(player, cskb.ratio, cskb.typeRatio)) {
+                        if (Util.isTrue(cskb.ratio, cskb.typeRatio)) {
                             ItemMap itemMap = new ItemMap(mob.zone, cskb.tempId, 1, x, yEnd, player.id);
                             list.add(itemMap);
                         }
@@ -202,7 +202,7 @@ public class RewardService {
                 if (foodSize > 0) {
                     if (player.setClothes.godClothes) {
                         ItemReward food = mobReward.foods.get(Util.nextInt(0, foodSize - 1));
-                        if (isRewardSuccessful(player, food.ratio, food.typeRatio)) {
+                        if (Util.isTrue(food.ratio, food.typeRatio)) {
                             ItemMap itemMap = new ItemMap(mob.zone, food.tempId, 1, x, yEnd, player.id);
                             list.add(itemMap);
                         }
@@ -211,7 +211,7 @@ public class RewardService {
                 if (biKiepSize > 0) {
                     if (player.cFlag > 0) {
                         ItemReward biKiep = mobReward.biKieps.get(Util.nextInt(0, biKiepSize - 1));
-                        if (isRewardSuccessful(player, biKiep.ratio, biKiep.typeRatio)) {
+                        if (Util.isTrue(biKiep.ratio, biKiep.typeRatio)) {
                             ItemMap itemMap = new ItemMap(mob.zone, biKiep.tempId, 1, x, yEnd, player.id);
                             list.add(itemMap);
                         }
@@ -222,7 +222,7 @@ public class RewardService {
                     if (isRewardSuccessful(player, gr.ratio, gr.typeRatio)) {
                         ItemMap itemMap = new ItemMap(mob.zone, gr.tempId, 1, x, yEnd, player.id);
                         initQuantityGold(itemMap);
-                        applyGohanGoldBonus(player, itemMap);
+                        itemMap.quantity = applyGoldBonus(player, itemMap.quantity);
                         list.add(itemMap);
                     }
                 }
@@ -232,7 +232,7 @@ public class RewardService {
                     rd.add(20, 861);
                     rd.add(5, 15);
                     rd.add(10, 17);
-                    if (isRewardSuccessful(player, 39, 100)) {
+                    if (Util.isTrue(39, 100)) {
                         ItemMap trungMabu = new ItemMap(mob.zone, (short) 568, 1, x, yEnd, player.id);
                         list.add(trungMabu);
                     }
@@ -248,7 +248,7 @@ public class RewardService {
                             ItemMap itemMap = new ItemMap(mob.zone, gr.tempId, 1, x + Util.nextInt(-50, 50), yEnd,
                                     player.id);
                             initQuantityGold(itemMap);
-                            applyGohanGoldBonus(player, itemMap);
+                            itemMap.quantity = applyGoldBonus(player, itemMap.quantity);
                             list.add(itemMap);
                         }
                     }
@@ -256,12 +256,12 @@ public class RewardService {
 
                 if (mapid >= 169 && mapid <= 171) {
                     // Up Hồng Ngọc
-                    if (isRewardSuccessful(player, 1, 10)) {
+                    if (Util.isTrue(1, 10)) {
                         Item HONG_NGOC = ItemService.gI().createLegacyItem((short) ConstItem.HONG_NGOC);
                         InventoryService.gI().addItemBag(player, HONG_NGOC, 1);
                         InventoryService.gI().sendItemBags(player);
                     }
-                    if (isRewardSuccessful(player, 1, 10)) {
+                    if (Util.isTrue(1, 10)) {
                         Item THOI_VANG = ItemService.gI().createLegacyItem((short) ConstItem.THOI_VANG);
                         InventoryService.gI().addItemBag(player, THOI_VANG, 1);
                         InventoryService.gI().sendItemBags(player);
@@ -277,24 +277,24 @@ public class RewardService {
 
                 // sk ngu hanh son
                 if (MapService.gI().isMapNguHanhSon(mapid)) {
-                    if (isRewardSuccessful(player, 1, 500)) {
+                    if (Util.isTrue(1, 500)) {
                         ItemMap itemMap = new ItemMap(mob.zone, ConstItem.QUA_HONG_DAO, 1, x, yEnd, player.id);
                         itemMap.options.add(new ItemOption(74, 0));
                         list.add(itemMap);
                     }
-                    if (isRewardSuccessful(player, 1, 1000)) {
+                    if (Util.isTrue(1, 1000)) {
                         ItemMap itemMap = new ItemMap(mob.zone, ConstItem.CHU_AN, 1, x, yEnd, player.id);
                         itemMap.options.add(new ItemOption(74, 0));
                         list.add(itemMap);
                     }
                 } else if (MapService.gI().isMapDoanhTrai(mapid)) {
-                    if (isRewardSuccessful(player, 1, 30)) {
+                    if (Util.isTrue(1, 30)) {
                         ItemMap itemMap = new ItemMap(mob.zone, ConstItem.CHU_KHAI, 1, x, yEnd, player.id);
                         itemMap.options.add(new ItemOption(74, 0));
                         list.add(itemMap);
                     }
                 } else if (MapService.gI().isMapBanDoKhoBau(mapid)) {
-                    if (isRewardSuccessful(player, 1, 30)) {
+                    if (Util.isTrue(1, 30)) {
                         ItemMap itemMap = new ItemMap(mob.zone, ConstItem.CHU_PHONG, 1, x, yEnd, player.id);
                         itemMap.options.add(new ItemOption(74, 0));
                         list.add(itemMap);
@@ -302,7 +302,7 @@ public class RewardService {
                 }
                 // rừng nguyên thủy
                 if (mapid >= 160 && mapid <= 163) {
-                    if (isRewardSuccessful(player, 1, 1000)) {
+                    if (Util.isTrue(1, 1000)) {
                         ItemMap itemMap = new ItemMap(mob.zone,
                                 Util.nextInt(ConstItem.MANH_AO, ConstItem.MANH_GANG_TAY), 1,
                                 x, yEnd, player.id);
@@ -315,18 +315,18 @@ public class RewardService {
                 if (mapid == 153) {// map bang
                     int numMenber = player.zone.getPlayersSameClan(player.clan.id).size();
                     if (numMenber >= 2) {
-                        if (isRewardSuccessful(player, 1, 500)) {
+                        if (Util.isTrue(1, 500)) {
                             player.clanMember.memberPoint++;
                             Service.getInstance().sendThongBao(player, "Bạn nhận được capsule bang hội");
                         }
                     }
                 }
 
-                if (mapid >= 168 && mapid <= 171 && isRewardSuccessful(player, 1, 100)) {
+                if (mapid >= 168 && mapid <= 171 && Util.isTrue(1, 100)) {
                     list.add(new ItemMap(mob.zone, 2150, 1, x, yEnd, player.id));
                 }
                 // BDKB
-                if (mapid >= 135 && mapid <= 138 && isRewardSuccessful(player, 50, 100)) {
+                if (mapid >= 135 && mapid <= 138 && Util.isTrue(50, 100)) {
                     int soluong = 1;
                     list.add(new ItemMap(mob.zone, 934, soluong, x, yEnd, player.id));
                 }
@@ -356,20 +356,32 @@ public class RewardService {
         }
     }
 
-    private boolean isRewardSuccessful(Player player, int ratio, int ratioTotal) {
-        if (ratioTotal <= 0 || ratio <= 0) {
-            return false;
-        }
-        int luckBonus = Math.max(0, player.nPoint.tlMayMan) + player.setClothes.getGohanLuckBonus();
-        double boostedRatio = Math.min((double) ratioTotal,
-                (double) ratio * (100L + luckBonus) / 100.0);
-        return ThreadLocalRandom.current().nextDouble(ratioTotal) < boostedRatio;
+    private boolean isItemRewardSuccessful(Player player, ItemReward reward) {
+        int type = ItemService.gI().getLegacyTemplate(reward.tempId).type;
+        return switch (type) {
+            case 0, 1, 2, 3, 4, 5, 11, 17, 18, 21, 23, 24, 32, 35, 39, 72 ->
+                    isRewardSuccessful(player, reward.ratio, reward.typeRatio);
+            default -> Util.isTrue(reward.ratio, reward.typeRatio);
+        };
     }
 
-    private void applyGohanGoldBonus(Player player, ItemMap item) {
-        if (player.setClothes.gohan >= 5 && item != null) {
-            item.quantity += item.quantity / 2;
+    private boolean isRewardSuccessful(Player player, int ratio, int ratioTotal) {
+        return ThreadLocalRandom.current().nextDouble() < rewardChance(player, ratio, ratioTotal);
+    }
+
+    // Luck is an uncapped bonus percentage (e.g. +300% makes base odds four times larger).
+    // A single drop roll can succeed at most once; it never generates extra items above 100% odds.
+    static double rewardChance(Player player, int ratio, int ratioTotal) {
+        if (ratioTotal <= 0 || ratio <= 0) {
+            return 0;
         }
+        long luckBonus = Math.max(0, player.nPoint.tlMayMan) + (long) player.setClothes.getGohanLuckBonus();
+        return Math.min(1.0, (double) ratio / ratioTotal * (100L + luckBonus) / 100.0);
+    }
+
+    static int applyGoldBonus(Player player, int quantity) {
+        long bonus = Math.max(0, player.nPoint.tlGold) + (player.setClothes.gohan >= 5 ? 50L : 0L);
+        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, quantity + (long) quantity * bonus / 100L));
     }
 
     // chỉ số cơ bản: hp, ki, hồi phục, sđ, crit

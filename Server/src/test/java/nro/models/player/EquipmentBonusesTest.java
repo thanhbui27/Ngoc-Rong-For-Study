@@ -177,4 +177,94 @@ public class EquipmentBonusesTest extends nro.support.ItemTestCase {
         joker.location.x = 200; joker.nPoint.hp = 0;
         assertEquals(0, EquipmentBonuses.nearbyDodge(recipient, NOW));
     }
+
+    @Test public void repeatedRecalculationAndRemovalDoNotAccumulateRecoveryOrEquipmentStats() {
+        Player player = player();
+        player.isBoss = true; // Keep these stat checks independent of server/database startup.
+        player.nPoint.hpg = player.nPoint.mpg = player.nPoint.dameg = 1000;
+        player.inventory.itemsBody.set(5, item(1919, 5, 16102,
+                0,100,6,200,7,300,50,24,147,6,77,23,103,29,269,100,27,100,28,200));
+        player.inventory.itemsBody.set(8, item(3094, 11, 14242, 50,18,77,15,103,15,269,15));
+        player.inventory.itemsBody.set(9, item(3093, 24, 14203, 50,8,77,8,103,8,269,10));
+        for (int i = 0; i < 100; i++) {
+            player.nPoint.calPoint();
+            assertEquals(1716, player.nPoint.dame);
+            assertEquals(1752, player.nPoint.hpMax);
+            assertEquals(1976, player.nPoint.mpMax);
+            assertEquals(125, player.nPoint.tlMayMan);
+            assertEquals(117, player.nPoint.hpHoi);
+            assertEquals(219, player.nPoint.mpHoi);
+        }
+        for (int slot : new int[]{5, 8, 9}) player.inventory.itemsBody.set(slot, new Item());
+        player.nPoint.calPoint();
+        assertEquals(1000, player.nPoint.dame);
+        assertEquals(1000, player.nPoint.hpMax);
+        assertEquals(1000, player.nPoint.mpMax);
+        assertEquals(0, player.nPoint.tlMayMan);
+        assertEquals(10, player.nPoint.hpHoi);
+        assertEquals(10, player.nPoint.mpHoi);
+    }
+
+    @Test public void hpBuffsAndFusionSaturateWithoutWrappingOrReducingCurrentHpToOne() {
+        Player player = player(); player.isBoss = true;
+        player.nPoint.hpg = 2_100_000_000;
+        player.nPoint.hp = 2_100_000_000;
+        player.itemTime.isUseBoHuyet = true;
+        player.nPoint.calPoint();
+        assertEquals(Integer.MAX_VALUE, player.nPoint.hpMax);
+        assertEquals(2_100_000_000, player.nPoint.hp);
+        player.itemTime.isUseBoHuyet = false;
+        player.itemTime.isUseBoHuyet2 = true;
+        player.nPoint.hpg = 2_000_000_000;
+        player.nPoint.calPoint();
+        assertEquals(Integer.MAX_VALUE, player.nPoint.hpMax);
+        player.itemTime.isUseBoHuyet2 = false;
+        player.DH1 = true; player.ChiSoHP_1 = 120;
+        player.nPoint.calPoint();
+        assertEquals(Integer.MAX_VALUE, player.nPoint.hpMax);
+        player.DH1 = false;
+        player.pet = new Pet(player); player.pet.isBoss = true;
+        for (int slot = 0; slot < 12; slot++) player.pet.inventory.itemsBody.add(new Item());
+        player.pet.nPoint.hpg = 2_000_000_000;
+        player.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA;
+        player.nPoint.calPoint();
+        assertEquals(Integer.MAX_VALUE, player.nPoint.hpMax);
+    }
+
+    @Test public void option156ReducesHpKiAndAttackWhileTrainingArmorOnlyReducesAttack() {
+        Player player = player(); player.isBoss = true;
+        player.nPoint.hpg = player.nPoint.mpg = player.nPoint.dameg = 1000;
+        player.inventory.itemsBody.set(5, item(1,5,1,156,30));
+        player.nPoint.calPoint();
+        assertEquals(500, player.nPoint.hpMax);
+        assertEquals(500, player.nPoint.mpMax);
+        assertEquals(500, player.nPoint.dame);
+        assertEquals(30, player.nPoint.tlGold);
+        player.inventory.itemsBody.set(5, new Item());
+        player.nPoint.calPoint();
+        assertEquals(1000, player.nPoint.hpMax);
+        assertEquals(1000, player.nPoint.mpMax);
+        assertEquals(0, player.nPoint.tlGold);
+        player.nPoint.tlSubSD = 50;
+        try {
+            var calculate = NPoint.class.getDeclaredMethod("calculateDame", int.class);
+            calculate.setAccessible(true);
+            assertEquals(500, calculate.invoke(player.nPoint, 0));
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        assertEquals(1000, player.nPoint.hpMax);
+        assertEquals(1000, player.nPoint.mpMax);
+    }
+
+    @Test public void luckAndGoldOptionsCanExceedOneHundredWithoutIntegerWraparound() {
+        Player player = player(); player.isBoss = true;
+        player.inventory.itemsBody.set(5, item(1,5,1,269,300,100,40_000));
+        player.inventory.itemsBody.set(8, item(2,11,2,269,150,100,50_000));
+        player.nPoint.calPoint();
+        assertEquals(450, player.nPoint.tlMayMan);
+        assertEquals(90_000, player.nPoint.tlGold);
+        player.inventory.itemsBody.set(9, item(3,24,3,269,Integer.MAX_VALUE,100,Integer.MAX_VALUE));
+        player.nPoint.calPoint();
+        assertEquals(Integer.MAX_VALUE, player.nPoint.tlMayMan);
+        assertEquals(Integer.MAX_VALUE, player.nPoint.tlGold);
+    }
 }

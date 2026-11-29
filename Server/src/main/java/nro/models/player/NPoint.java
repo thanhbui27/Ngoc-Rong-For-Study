@@ -128,7 +128,7 @@ public class NPoint {
     /**
      * Tỉ lệ vàng cộng thêm
      */
-    public short tlGold;
+    public int tlGold;
 
     /**
      * Tỉ lệ may mắn cộng thêm khi nhận vật phẩm từ quái
@@ -153,6 +153,7 @@ public class NPoint {
      * Tỉ lệ giảm sức đánh
      */
     public short tlSubSD;
+    private int hpKiReductionPercent;
     public List<Integer> tlSpeed;
     public int mstChuong;
     public int tlGiamst;
@@ -317,10 +318,10 @@ public class NPoint {
                 this.tlPST += io.param;
                 break;
             case 100: // +#% vàng từ quái
-                this.tlGold += io.param;
+                this.tlGold = clampStat((long) this.tlGold + io.param);
                 break;
             case 269: // +#% tỉ lệ nhận vật phẩm
-                this.tlMayMan += io.param;
+                this.tlMayMan = clampStat((long) this.tlMayMan + io.param);
                 break;
             case 101: // +#% TN,SM
                 this.tlTNSM.add(io.param);
@@ -358,8 +359,9 @@ public class NPoint {
                 break;
             case 156: // Giảm 50% sức đánh, HP, KI và +#% SM, TN, vàng từ quái
                 this.tlSubSD += 50;
+                this.hpKiReductionPercent = clampStat((long) this.hpKiReductionPercent + 50);
                 this.tlTNSM.add(io.param);
-                this.tlGold += io.param;
+                this.tlGold = clampStat((long) this.tlGold + io.param);
                 break;
             case 160:
                 this.tlTNSMPet += io.param;
@@ -516,7 +518,7 @@ public class NPoint {
         this.tlDame.add(equipmentBonuses.attack());
         this.tlHp.add(equipmentBonuses.hp());
         this.tlMp.add(equipmentBonuses.ki());
-        this.tlMayMan += equipmentBonuses.luck();
+        this.tlMayMan = clampStat((long) this.tlMayMan + equipmentBonuses.luck());
         this.critAdd += equipmentBonuses.criticalChance();
         this.tlDameCrit.add(equipmentBonuses.criticalDamage());
         this.tlDef.add(equipmentBonuses.reduction());
@@ -583,19 +585,19 @@ public class NPoint {
         this.hpMax = clampStat(addOptionPercent(baseHp, sumOptionPercent(this.tlHp)));
 
         if (player.DH1) {
-            this.hpMax += calPercent(this.hpMax, player.ChiSoHP_1);
+            addHpMax(calPercent(this.hpMax, player.ChiSoHP_1));
         }
         if (player.DH2) {
-            this.hpMax += calPercent(this.hpMax, player.ChiSoHP_2);
+            addHpMax(calPercent(this.hpMax, player.ChiSoHP_2));
         }
         if (player.DH3) {
-            this.hpMax += calPercent(this.hpMax, player.ChiSoHP_3);
+            addHpMax(calPercent(this.hpMax, player.ChiSoHP_3));
         }
         if (player.DH4) {
-            this.hpMax += calPercent(this.hpMax, player.ChiSoHP_4);
+            addHpMax(calPercent(this.hpMax, player.ChiSoHP_4));
         }
         if (player.DH5) {
-            this.hpMax += calPercent(this.hpMax, player.ChiSoHP_5);
+            addHpMax(calPercent(this.hpMax, player.ChiSoHP_5));
         }
 
         // set nappa
@@ -607,14 +609,14 @@ public class NPoint {
         }
         // ngọc rồng đen 2 sao
         if (this.player.rewardBlackBall.timeOutOfDateReward[1] > System.currentTimeMillis()) {
-            this.hpMax += calPercent(this.hpMax, RewardBlackBall.R2S);
+            addHpMax(calPercent(this.hpMax, RewardBlackBall.R2S));
         }
         // BIẾN HÌNH
         if (this.player.effectSkill.isBienHinh) {
             if (!this.player.isPet || (this.player.isPet
                     && ((Pet) this.player).status != Pet.FUSION)) {
                 int percent = SkillUtil.getPercentHpMonkey(player.effectSkill.levelBienHinh);
-                this.hpMax += calPercent(this.hpMax, percent);
+                addHpMax(calPercent(this.hpMax, percent));
             }
         }
         // khỉ
@@ -622,77 +624,78 @@ public class NPoint {
             if (!this.player.isPet || (this.player.isPet
                     && ((Pet) this.player).status != Pet.FUSION)) {
                 int percent = SkillUtil.getPercentHpMonkey(player.effectSkill.levelMonkey);
-                this.hpMax += calPercent(this.hpMax, percent);
+                addHpMax(calPercent(this.hpMax, percent));
             }
         }
         /// bông tai cấp 2
         if (this.player.isPet && ((Pet) this.player).isMabu
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.hpMax += calPercent(this.hpMax, 10);
+            addHpMax(calPercent(this.hpMax, 10));
         }
         /// Đệ vip
         if (this.player.isPet && ((Pet) this.player).isBulo
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.hpMax += calPercent(this.hpMax, 20);
+            addHpMax(calPercent(this.hpMax, 20));
         }
         if (this.player.isPet && ((Pet) this.player).isCellBao
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.hpMax += calPercent(this.hpMax, 40);
+            addHpMax(calPercent(this.hpMax, 40));
         }
         if (this.player.isPet && ((Pet) this.player).isBillNhi
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.hpMax += calPercent(this.hpMax, 30);
+            addHpMax(calPercent(this.hpMax, 30));
         }
         if (this.player.isPet && ((Pet) this.player).isFideTrau
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
-            this.hpMax += calPercent(this.hpMax, 30);
+            addHpMax(calPercent(this.hpMax, 30));
         }
         /// end
         // bông tai cấp 1
         if (this.player.isPet && ((Pet) this.player).isMabu
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.hpMax += calPercent(this.hpMax, 10);
+            addHpMax(calPercent(this.hpMax, 10));
         }
         if (this.player.isPet && ((Pet) this.player).isBulo
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.hpMax += calPercent(this.hpMax, 20);
+            addHpMax(calPercent(this.hpMax, 20));
         }
         if (this.player.isPet && ((Pet) this.player).isCellBao
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.hpMax += calPercent(this.hpMax, 40);
+            addHpMax(calPercent(this.hpMax, 40));
         }
         if (this.player.isPet && ((Pet) this.player).isBillNhi
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.hpMax += calPercent(this.hpMax, 30);
+            addHpMax(calPercent(this.hpMax, 30));
         }
         if (this.player.isPet && ((Pet) this.player).isFideTrau
                 && ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
-            this.hpMax += calPercent(this.hpMax, 30);
+            addHpMax(calPercent(this.hpMax, 30));
         }
         // phù
         if (this.player.zone != null && MapService.gI().isMapBlackBallWar(this.player.zone.map.mapId)) {
-            this.hpMax *= this.player.effectSkin.xHPKI;
+            this.hpMax = clampStat((long) this.hpMax * (this.player.effectSkin.xHPKI));
         }
         // +hp đệ
         if (this.player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
-            this.hpMax += this.player.pet.nPoint.hpMax;
+            addHpMax(this.player.pet.nPoint.hpMax);
         }
         // huýt sáo
         if (!this.player.isPet
                 || (this.player.isPet
                         && ((Pet) this.player).status != Pet.FUSION)) {
             if (this.player.effectSkill.tiLeHPHuytSao != 0) {
-                this.hpMax += calPercent(this.hpMax, this.player.effectSkill.tiLeHPHuytSao);
+                addHpMax(calPercent(this.hpMax, this.player.effectSkill.tiLeHPHuytSao));
             }
         }
         // bổ huyết
         if (this.player.itemTime != null && this.player.itemTime.isUseBoHuyet) {
-            this.hpMax *= 2;
+            this.hpMax = clampStat((long) this.hpMax * (2));
         }
         // bổ huyết 2
         if (this.player.itemTime != null && this.player.itemTime.isUseBoHuyet2) {
-            this.hpMax += calPercent(hpMax, 120);
+            addHpMax(calPercent(hpMax, 120));
         }
+        addHpMax(-calPercent(this.hpMax, hpKiReductionPercent));
         if (this.player.zone != null && MapService.gI().isMapCold(this.player.zone.map)
                 && !this.isKhongLanh) {
             this.hpMax /= 2;
@@ -700,17 +703,21 @@ public class NPoint {
         if (!player.isBoss) {
             Attribute at = ServerManager.gI().getAttributeManager().find(ConstAttribute.HP);
             if (at != null && !at.isExpired()) {
-                hpMax += calPercent(hpMax, at.getValue());
+                addHpMax(calPercent(hpMax, at.getValue()));
             }
         }
         if (this.player.itemTime != null) {
             if (this.player.itemTime.isUseBanhTet) {
-                hpMax += calPercent(hpMax, 20);
+                addHpMax(calPercent(hpMax, 20));
             }
         }
         if (player.getBuff() == Buff.BUFF_HP) {
-            hpMax += calPercent(hpMax, 20);
+            addHpMax(calPercent(hpMax, 20));
         }
+    }
+
+    private void addHpMax(long bonus) {
+        this.hpMax = clampStat((long) this.hpMax + bonus);
     }
 
     // (hp sư phụ + hp đệ tử ) + 15%
@@ -810,6 +817,7 @@ public class NPoint {
         if (this.player.itemTime != null && this.player.itemTime.isUseBoKhi2) {
             addMpMax(calPercent(mpMax, 120));
         }
+        addMpMax(-calPercent(this.mpMax, hpKiReductionPercent));
         // phù
         if (this.player.zone != null && MapService.gI().isMapBlackBallWar(this.player.zone.map.mapId)) {
             this.mpMax = clampStat((long) this.mpMax * (this.player.effectSkin.xHPKI));
@@ -1040,6 +1048,8 @@ public class NPoint {
         this.tlDameCrit.clear();
         this.tlHpHoiBanThanVaDongDoi = 0;
         this.tlMpHoiBanThanVaDongDoi = 0;
+        this.hpHoiAdd = 0;
+        this.mpHoiAdd = 0;
         this.hpHoi = 0;
         this.mpHoi = 0;
         this.mpHoiCute = 0;
@@ -1059,6 +1069,7 @@ public class NPoint {
         this.tlSDDep.clear();
         this.cuteDamagePercent = 0;
         this.tlSubSD = 0;
+        this.hpKiReductionPercent = 0;
         this.tlHpGiamODo = 0;
         this.teleport = false;
         this.tlSpeed.clear();
