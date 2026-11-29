@@ -1,0 +1,405 @@
+package nro.services;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import nro.consts.ConstPlayer;
+import nro.models.item.Item;
+import nro.models.item.ItemOptionTemplate;
+import nro.models.item.ItemTemplate;
+import nro.models.map.Map;
+import nro.models.map.MapTemplate;
+import nro.models.map.Zone;
+import nro.models.mob.Mob;
+import nro.models.player.NPoint;
+import nro.models.player.Pet;
+import nro.models.player.Player;
+import nro.models.skill.NClass;
+import nro.models.skill.Skill;
+import nro.models.skill.SkillTemplate;
+import nro.server.Manager;
+import nro.utils.SkillUtil;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+/** Isolated combat: no sessions, database, timers, or live player data. */
+public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
+    private List<Map> maps;
+    private MapTemplate[] mapTemplates;
+    private List<NClass> classes;
+    private List<ItemTemplate> items;
+    private List<ItemOptionTemplate> options;
+    private Zone arena, other;
+    private final SkillService skills = SkillService.gI();
+
+    @Before public void setUp() throws Exception {
+        maps = new ArrayList<>(Manager.MAPS); mapTemplates = Manager.MAP_TEMPLATES;
+        classes = new ArrayList<>(Manager.NCLASS); items = new ArrayList<>(Manager.ITEM_TEMPLATES);
+        options = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
+        Manager.MAPS.clear(); Manager.MAP_TEMPLATES = new MapTemplate[0];
+        while (Manager.NCLASS.size() < 3) Manager.NCLASS.add(new NClass());
+        Class.forName("nro.utils.SkillUtil");
+        Manager.ITEM_TEMPLATES.clear(); Manager.ITEM_OPTION_TEMPLATES.clear();
+        for (int i = 0; i < 2400; i++) {
+            ItemTemplate t = new ItemTemplate(); t.id = (short)i; t.type = 27; t.name = "fixture"; t.description = "";
+            Manager.ITEM_TEMPLATES.add(t);
+        }
+        for (int i = 0; i < 300; i++) Manager.ITEM_OPTION_TEMPLATES.add(new ItemOptionTemplate(i, "#", 0));
+        arena = map(0); other = map(1); map(21); map(39);
+    }
+
+    @After public void tearDown() {
+        Manager.MAPS.clear(); Manager.MAPS.addAll(maps); Manager.MAP_TEMPLATES = mapTemplates;
+        Manager.NCLASS.clear(); Manager.NCLASS.addAll(classes);
+        Manager.ITEM_TEMPLATES.clear(); Manager.ITEM_TEMPLATES.addAll(items);
+        Manager.ITEM_OPTION_TEMPLATES.clear(); Manager.ITEM_OPTION_TEMPLATES.addAll(options);
+    }
+
+    private static Zone map(int id) {
+        Map m = new Map(id, "fixture", (byte)0, (byte)0, (byte)0, (byte)0, (byte)0,
+                new int[60][80], new int[]{0}, 1, false, 256, new ArrayList<>(), new ArrayList<>());
+        m.npcs = new ArrayList<>(); Manager.MAPS.add(m); return m.zones.get(0);
+    }
+    private static class CombatPlayer extends Player {
+        int deaths;
+        @Override public int version() { return 214; }
+        @Override public boolean isAdmin() { return false; }
+        @Override public void setDie(Player attacker) {
+            deaths++; effectSkill.removeSkillEffectWhenDie(); nPoint.hp = nPoint.mp = 0;
+        }
+    }
+    private static class FixedPoints extends NPoint {
+        private final Player owner;
+        int damage = 100;
+        FixedPoints(Player p) { super(p); owner = p; }
+        @Override public int getDameAttack(boolean mob) { return damage; }
+        @Override public void calPoint() {
+            hpMax = (int)Math.min(Integer.MAX_VALUE, (long)hpg * (100 + owner.effectSkill.tiLeHPHuytSao) / 100);
+            hp = Math.min(hp, hpMax);
+        }
+    }
+    private static void initialize(Player p, Zone z) {
+        p.id = -100; p.name = "fixture"; p.zone = z; p.location.x = p.location.y = 100;
+        p.nPoint = new FixedPoints(p);
+        p.playerIntrinsic.intrinsic = new nro.models.intrinsic.Intrinsic();
+        p.nPoint.hp = p.nPoint.hpMax = p.nPoint.hpg = 1000;
+        p.nPoint.mp = p.nPoint.mpMax = p.nPoint.mpg = 1000; p.nPoint.stamina = 100;
+        for (int i = 0; i < 12; i++) p.inventory.itemsBody.add(new Item());
+        z.addPlayer(p);
+    }
+    private CombatPlayer player() { CombatPlayer p = new CombatPlayer(); initialize(p, arena); return p; }
+    private Pet pet(Player master) {
+        Pet p = new Pet(master); initialize(p, arena); master.pet = p;
+        select(p, Skill.DRAGON, 1);
+        for (byte id : new byte[]{Skill.KAMEJOKO, Skill.KAIOKEN, Skill.KHIEN_NANG_LUONG}) {
+            Skill locked = select(p, id, 1); locked.skillId = -1;
+        }
+        p.playerSkill.skillSelect = p.playerSkill.skills.get(0); return p;
+    }
+    private static Skill select(Player p, int id, int type) {
+        Skill s = new Skill(); s.template = new SkillTemplate(); s.template.id = (byte)id;
+        s.template.type = (byte)type; s.point = 1; s.skillId = (short)id; s.coolDown = 10000; s.manaUse = 10;
+        p.playerSkill.skills.add(s); p.playerSkill.skillSelect = s; return s;
+    }
+    private static Mob mob(Zone z, int x) {
+        Mob m = new Mob() {
+            @Override public synchronized void injured(Player attacker, int damage, boolean full) {
+                point.hp = Math.max(0, point.hp - Math.max(0, damage));
+            }
+        };
+        m.tempId = 1; m.zone = z; m.location.x = (short)x; m.location.y = 100;
+        m.point.hp = m.point.maxHp = 1000; z.mobs.add(m); return m;
+    }
+    private static void field(Pet p, String name, Object value) throws Exception {
+        Field f = Pet.class.getDeclaredField(name); f.setAccessible(true); f.set(p, value);
+    }
+    private static Object field(Pet p, String name) throws Exception {
+        Field f = Pet.class.getDeclaredField(name); f.setAccessible(true); return f.get(p);
+    }
+    private static boolean special(Pet p) throws Exception {
+        Method m = Pet.class.getDeclaredMethod("useSkill3"); m.setAccessible(true); return (boolean)m.invoke(p);
+    }
+    private static void tie(Player caster, Player target, long start, int duration) {
+        EffectSkillService.gI().setAnTroi(target, caster, start, duration);
+    }
+
+    @Test public void meleeKeepsConfiguredCooldownAndRejectsImmediateSecondHit() {
+        Player p = player(), target = player(); target.typePk = ConstPlayer.PK_ALL;
+        Skill s = select(p, Skill.DRAGON, 1);
+        assertTrue(skills.useSkill(p, target, null, null));
+        assertEquals(900, target.nPoint.hp); assertEquals(10000, s.coolDown);
+        assertFalse(skills.useSkill(p, target, null, null));
+        assertEquals(900, target.nPoint.hp); assertEquals(990, p.nPoint.mp);
+    }
+    @Test public void attacksRequireExactlyOneTargetWithoutSpendingResources() {
+        Player p = player(), target = player(); target.typePk = ConstPlayer.PK_ALL;
+        Skill s = select(p, Skill.DRAGON, 1); Mob m = mob(arena, 100);
+        assertFalse(skills.useSkill(p, null, null, null));
+        assertFalse(skills.useSkill(p, target, m, null));
+        assertEquals(1000, p.nPoint.mp); assertEquals(0, s.lastTimeUseThisSkill); assertEquals(0, p.nPoint.numAttack);
+        assertEquals(1000, target.nPoint.hp); assertEquals(1000, m.point.hp);
+    }
+    @Test public void outOfRangeOrForeignMobCannotSpendManaStaminaOrCooldown() {
+        Player p = player(); Skill s = select(p, Skill.DRAGON, 1);
+        assertFalse(skills.useSkill(p, null, mob(arena, 151), null));
+        assertFalse(skills.useSkill(p, null, mob(other, 100), null));
+        assertEquals(1000, p.nPoint.mp); assertEquals(0, p.nPoint.numAttack); assertEquals(0, s.lastTimeUseThisSkill);
+    }
+    @Test public void unownedOrLockedSkillCannotBeCast() {
+        Player p = player(); Skill s = select(p, Skill.DRAGON, 1); Mob m = mob(arena, 100);
+        p.playerSkill.skills.clear(); assertFalse(skills.useSkill(p, null, m, null));
+        p.playerSkill.skills.add(s); s.skillId = -1; assertFalse(skills.useSkill(p, null, m, null));
+        assertEquals(1000, m.point.hp);
+    }
+    @Test public void attackLegalityRejectsSelfForeignZoneAndMasterPet() {
+        Player p = player(), target = player(); p.typePk = ConstPlayer.PK_ALL;
+        assertFalse(skills.canAttackPlayer(p, p)); target.zone = other;
+        assertFalse(skills.canAttackPlayer(p, target));
+        Pet pet = pet(p); assertFalse(skills.canAttackPlayer(p, pet)); assertFalse(skills.canAttackPlayer(pet, p));
+    }
+    @Test public void energyBallCannotBypassMasterProtectionWithBlackFlag() {
+        Player p = player(); Pet pet = pet(p); p.cFlag = 8;
+        select(pet, Skill.QUA_CAU_KENH_KHI, 1);
+        assertFalse(skills.useSkill(pet, p, null, null)); assertEquals(1000, p.nPoint.hp);
+    }
+    @Test public void invalidHealReportsFailureWithoutSpendingMana() {
+        Player p = player(), target = player(); select(p, Skill.TRI_THUONG, 2); target.zone = other;
+        assertFalse(skills.useSkill(p, target, null, null)); assertEquals(1000, p.nPoint.mp);
+    }
+    @Test public void immuneRopeTargetDoesNotConsumeCastOrLeaveCasterBound() {
+        Player p = player(), target = player(); select(p, Skill.TROI, 1); target.typePk = ConstPlayer.PK_ALL;
+        target.effectSkill.mienTroi = true;
+        assertFalse(skills.useSkill(p, target, null, null));
+        assertFalse(p.effectSkill.useTroi); assertEquals(1000, p.nPoint.mp); assertEquals(0, p.nPoint.numAttack);
+    }
+    @Test public void suicideHitsOnlyLivingTargetsWithinRadiusAndDiesEvenAtMaxHp() {
+        CombatPlayer p = player(); p.nPoint.hp = p.nPoint.hpMax = Integer.MAX_VALUE;
+        p.nPoint.def = Integer.MAX_VALUE; p.nPoint.tlGiamst = 100; p.isBatTu = true;
+        Skill s = select(p, Skill.TU_SAT, 3); p.playerSkill.prepareTuSat = true;
+        Player near = player(), far = player(); near.typePk = far.typePk = ConstPlayer.PK_ALL;
+        near.nPoint.hp = near.nPoint.hpMax = Integer.MAX_VALUE;
+        far.location.x = (short)(p.location.x + SkillUtil.getRangeBom(1) + 1);
+        Mob inside = mob(arena, 100), outside = mob(arena, far.location.x);
+        skills.handleTuSat(p, s);
+        assertTrue(near.nPoint.hp < Integer.MAX_VALUE); assertEquals(1000, far.nPoint.hp);
+        assertEquals(0, inside.point.hp); assertEquals(1000, outside.point.hp);
+        assertEquals(1, p.deaths); assertTrue(p.isDie()); assertFalse(p.playerSkill.prepareTuSat);
+        skills.handleTuSat(p, s); assertEquals(1, p.deaths);
+    }
+    @Test public void kaiokenHighHpCostAndManaReductionDoNotOverflow() {
+        Player p = player(); p.nPoint.hp = p.nPoint.hpMax = Integer.MAX_VALUE;
+        p.nPoint.mp = p.nPoint.mpMax = Integer.MAX_VALUE; p.setClothes.kaio = 5;
+        Skill s = select(p, Skill.KAIOKEN, 1); s.template.manaUseType = 2;
+        assertTrue(skills.useSkill(p, null, mob(arena, 100), null));
+        assertEquals(Integer.MAX_VALUE - (int)((long)Integer.MAX_VALUE * 10 * 75 / 10000), p.nPoint.hp);
+        assertEquals((int)((long)Integer.MAX_VALUE * 25 / 100), p.nPoint.mp);
+    }
+    @Test public void kaiokenCannotCastWithLessHpThanItsCost() {
+        Player p = player(); p.nPoint.hpMax = Integer.MAX_VALUE; p.nPoint.hp = 100000000;
+        select(p, Skill.KAIOKEN, 1); assertFalse(skills.canUseSkillWithMana(p));
+    }
+    @Test public void intrinsicCooldownReductionUsesLongArithmetic() {
+        Player p = player(); Skill s = select(p, Skill.TRI_THUONG, 2); s.coolDown = Integer.MAX_VALUE;
+        p.playerIntrinsic.intrinsic.id = 10; p.playerIntrinsic.intrinsic.param1 = 50;
+        long before = System.currentTimeMillis(); skills.affterUseSkill(p, Skill.TRI_THUONG);
+        long elapsed = before - s.lastTimeUseThisSkill;
+        assertTrue(elapsed >= Integer.MAX_VALUE / 2L - 1000); assertTrue(elapsed <= Integer.MAX_VALUE / 2L + 1000);
+        assertFalse(skills.canUseSkillWithCooldown(p));
+    }
+    @Test public void reflectionUsesActualLargeDamageWithoutOverflow() {
+        Player p = player(), target = player(); target.typePk = ConstPlayer.PK_ALL;
+        p.nPoint.hp = p.nPoint.hpMax = Integer.MAX_VALUE; target.nPoint.hp = target.nPoint.hpMax = Integer.MAX_VALUE;
+        ((FixedPoints)p.nPoint).damage = 1000000000; target.nPoint.tlPST = 50;
+        select(p, Skill.DRAGON, 1); assertTrue(skills.useSkill(p, target, null, null));
+        assertEquals(Integer.MAX_VALUE - 500000000, p.nPoint.hp);
+    }
+    @Test public void injuryReportsOnlyHpActuallyLostAndDeathOccursOnce() {
+        CombatPlayer p = player(); assertEquals(1000, p.injured(null, Integer.MAX_VALUE, true, false));
+        assertEquals(0, p.injured(null, 100, true, false)); assertEquals(1, p.deaths);
+    }
+    @Test public void damageReductionCannotHealOrReturnNegativeDamage() {
+        Player p = player(); p.nPoint.tlGiamst = 200;
+        assertEquals(0, p.injured(null, 1000, true, false)); assertEquals(1000, p.nPoint.hp);
+        assertEquals(0, p.injured(null, -100, true, false)); assertEquals(1000, p.nPoint.hp);
+    }
+    @Test public void absorbedProjectileDoesNotLeakOneDamageThroughDefense() {
+        Player p = player(), attacker = player(); p.nPoint.mstChuong = 50; p.nPoint.def = 100;
+        select(attacker, Skill.KAMEJOKO, 1);
+        assertEquals(0, p.injured(attacker, 100, false, false)); assertEquals(1000, p.nPoint.hp);
+    }
+    @Test public void overkillCannotInflateLifeStealOrReflection() {
+        Player p = player(), target = player(); target.typePk = ConstPlayer.PK_ALL;
+        p.nPoint.hp = 100; p.nPoint.tlHutHp = 50; target.nPoint.hp = 10; target.nPoint.tlPST = 50;
+        ((FixedPoints)p.nPoint).damage = 1000000000; select(p, Skill.DRAGON, 1);
+        assertTrue(skills.useSkill(p, target, null, null)); assertEquals(100, p.nPoint.hp);
+    }
+    @Test public void legacyBossDamageReportCannotInflateLifeStealOrReflection() {
+        Player p = player(); Player target = new CombatPlayer() {
+            @Override public int injured(Player attacker, int damage, boolean piercing, boolean mob) {
+                super.injured(attacker, damage, piercing, mob); return damage;
+            }
+        };
+        initialize(target, arena); target.isBoss = true; target.typePk = ConstPlayer.PK_ALL;
+        target.nPoint.hp = 10; target.nPoint.tlPST = 50; p.nPoint.hp = 100; p.nPoint.tlHutHp = 50;
+        ((FixedPoints)p.nPoint).damage = 1000000000; select(p, Skill.DRAGON, 1);
+        assertTrue(skills.useSkill(p, target, null, null)); assertEquals(100, p.nPoint.hp);
+    }
+    @Test public void suicideBossUsesBossDeathLifecycle() {
+        class SuicideBoss extends nro.models.boss.Boss {
+            int deaths;
+            SuicideBoss() {
+                super(-900999, nro.models.boss.BossData.builder().name("fixture")
+                        .typeHp(HP_NORMAL).typeDame(DAME_NORMAL).hp(new int[][]{{1000}}).dame(1)
+                        .outfit(new short[]{0,0,0}).skillTemp(new int[][]{}).build());
+            }
+            @Override public void die() { deaths++; super.die(); }
+            @Override public void rewards(Player attacker) { }
+            @Override public void initTalk() { }
+            @Override public void idle() { }
+            @Override public void checkPlayerDie(Player player) { }
+        }
+        SuicideBoss boss = new SuicideBoss();
+        try {
+            initialize(boss, arena); Skill s = select(boss, Skill.TU_SAT, 3); boss.playerSkill.prepareTuSat = true;
+            skills.handleTuSat(boss, s); assertEquals(1, boss.deaths); assertTrue(boss.isDie());
+        } finally {
+            arena.removePlayer(boss); nro.models.boss.BossManager.gI().removeBoss(boss);
+        }
+    }
+    @Test public void whistleRefreshDoesNotStackHealOrReleaseEnemyRope() {
+        Player caster = player(), ally = player(), enemy = player(), victim = player();
+        caster.gender = ConstPlayer.NAMEC; caster.cFlag = ally.cFlag = 1; enemy.cFlag = 2;
+        tie(enemy, victim, System.currentTimeMillis(), 10000);
+        select(caster, Skill.HUYT_SAO, 3); skills.useSkillHuytSao(caster);
+        assertEquals(1400, ally.nPoint.hp); assertTrue(enemy.effectSkill.useTroi); assertTrue(victim.effectSkill.anTroi);
+        ally.nPoint.hp = 700; skills.useSkillHuytSao(caster);
+        assertEquals(700, ally.nPoint.hp); assertEquals(1400, ally.nPoint.hpMax);
+    }
+    @Test public void whistleAtHighHpDoesNotOverflow() {
+        Player caster = player(), ally = player(); caster.gender = ConstPlayer.NAMEC;
+        ally.nPoint.hp = ally.nPoint.hpg = ally.nPoint.hpMax = 2000000000;
+        select(caster, Skill.HUYT_SAO, 3); skills.useSkillHuytSao(caster);
+        assertEquals(Integer.MAX_VALUE, ally.nPoint.hp); assertEquals(Integer.MAX_VALUE, ally.nPoint.hpMax);
+    }
+    @Test public void weakerWhistlePreservesHealthPercentageWithoutDoubleClamping() {
+        Player caster = player(), ally = player(); caster.gender = ConstPlayer.NAMEC;
+        Skill s = select(caster, Skill.HUYT_SAO, 3); s.point = 7;
+        skills.useSkillHuytSao(caster); assertEquals(2000, ally.nPoint.hp);
+        s.point = 1; skills.useSkillHuytSao(caster);
+        assertEquals(1400, ally.nPoint.hp); assertEquals(1400, ally.nPoint.hpMax);
+    }
+    @Test public void replacingPlayerRopeCannotBeCancelledByPreviousCaster() {
+        Player a = player(), b = player(), victim = player(); long now = System.currentTimeMillis();
+        tie(a, victim, now, 10000); tie(b, victim, now, 10000); EffectSkillService.gI().removeUseTroi(a);
+        assertTrue(victim.effectSkill.anTroi); assertSame(b, victim.effectSkill.plTroi);
+        assertTrue(b.effectSkill.useTroi); assertFalse(a.effectSkill.useTroi);
+    }
+    @Test public void incomingRopeExpiresWithoutCasterUpdate() {
+        Player caster = player(), victim = player(); tie(caster, victim, System.currentTimeMillis() - 2000, 1000);
+        victim.effectSkill.update(); assertFalse(victim.effectSkill.anTroi); assertFalse(caster.effectSkill.useTroi);
+    }
+    @Test public void deathClearsIncomingRopeAndCharge() {
+        Player caster = player(), victim = player(); tie(caster, victim, System.currentTimeMillis(), 10000);
+        victim.effectSkill.isCharging = true; victim.effectSkill.removeSkillEffectWhenDie();
+        assertFalse(victim.effectSkill.anTroi); assertFalse(caster.effectSkill.useTroi); assertFalse(victim.effectSkill.isCharging);
+    }
+    @Test public void changingMapsClearsBothSidesOfRope() {
+        Player caster = player(), victim = player(); tie(caster, victim, System.currentTimeMillis(), 10000);
+        MapService.gI().goToMap(victim, other);
+        assertFalse(victim.effectSkill.anTroi); assertFalse(caster.effectSkill.useTroi); assertSame(other, victim.zone);
+    }
+    @Test public void replacingMobRopeCannotBeCancelledByPreviousCaster() {
+        Player a = player(), b = player(); Mob target = mob(arena, 100); long now = System.currentTimeMillis();
+        target.effectSkill.setTroi(a, now, 10000); target.effectSkill.setTroi(b, now, 10000);
+        EffectSkillService.gI().removeUseTroi(a);
+        assertTrue(target.effectSkill.isAnTroi); assertSame(b, target.effectSkill.plTroi);
+        assertTrue(b.effectSkill.useTroi); assertFalse(a.effectSkill.useTroi);
+    }
+    @Test public void mafubaPreventsPlayerAndMobActions() {
+        Player caster = player(), target = player(); select(target, Skill.DRAGON, 1);
+        EffectSkillService.gI().setMafuba(target, System.currentTimeMillis(), 10000, caster, 1);
+        assertTrue(target.effectSkill.isHaveEffectSkill()); assertFalse(skills.useSkill(target, null, mob(arena, 100), null));
+        Mob m = mob(arena, 100); m.effectSkill.setMafuba(System.currentTimeMillis(), 10000, 1, caster);
+        assertTrue(m.effectSkill.isHaveEffectSkill());
+    }
+    @Test public void mafubaStopsDamageWhenCasterLeavesTheZone() {
+        Player caster = player(), target = player();
+        EffectSkillService.gI().setMafuba(target, System.currentTimeMillis(), 10000, caster, 1);
+        target.effectSkill.lastTimeBurn = 0; caster.zone = other; target.effectSkill.update();
+        assertEquals(1000, target.nPoint.hp); assertFalse(target.effectSkill.isMafuba);
+        Mob m = mob(arena, 100); m.effectSkill.setMafuba(System.currentTimeMillis(), 10000, 1, caster);
+        m.effectSkill.update(); assertEquals(1000, m.point.hp); assertFalse(m.effectSkill.isMafuba);
+    }
+    @Test public void mafubaStillDamagesLivingTargetsInTheSameZone() {
+        Player caster = player(), target = player();
+        EffectSkillService.gI().setMafuba(target, System.currentTimeMillis(), 10000, caster, 1);
+        target.effectSkill.lastTimeBurn = 0; target.effectSkill.update();
+        assertEquals(900, target.nPoint.hp); assertTrue(target.effectSkill.isMafuba);
+    }
+    @Test public void stunnedPlayerCannotStartUnfocusedBeamOrSpendItsMana() {
+        Player p = player(); Skill base = select(p, Skill.SUPER_KAME, 3);
+        nro.models.skill.SkillNotFocus beam = new nro.models.skill.SkillNotFocus(base);
+        p.playerSkill.skills.set(0, beam); p.playerSkill.skillSelect = beam; p.effectSkill.isStun = true;
+        skills.useSKillNotFocus(p, Skill.SUPER_KAME, (short)100, (short)100, (byte)1, (short)100, (short)100);
+        assertEquals(1000, p.nPoint.mp); assertEquals(0, beam.lastTimeUseThisSkill);
+    }
+    @Test public void solarFlareStunsFlaggedTargetsAndLiveMobsButNotItsMaster() {
+        Player target = player(), master = player(); Pet pet = pet(master);
+        pet.cFlag = 1; master.cFlag = target.cFlag = 2; select(pet, Skill.THAI_DUONG_HA_SAN, 3);
+        Mob alive = mob(arena, 100), dead = mob(arena, 100); dead.point.hp = 0;
+        skills.useSkillThaiDuong(pet);
+        assertTrue(target.effectSkill.isStun); assertFalse(master.effectSkill.isStun);
+        assertTrue(alive.effectSkill.isStun); assertFalse(dead.effectSkill.isStun); assertEquals(990, pet.nPoint.mp);
+    }
+    @Test public void successfulFusionExitsPetAndSetsMasterFusionState() {
+        Player master = player(); Pet pet = pet(master); pet.status = Pet.ATTACK;
+        pet.changeStatus(Pet.FUSION);
+        assertEquals(Pet.FUSION, pet.status); assertEquals(ConstPlayer.LUONG_LONG_NHAT_THE, master.fusion.typeFusion);
+        assertFalse(arena.getHumanoids().contains(pet));
+    }
+    @Test public void masterCannotFuseWithPetWhileDeadOrPetIsGoingHome() {
+        Player master = player(); Pet pet = pet(master); master.nPoint.hp = 0;
+        pet.fusion(false); assertEquals(0, master.fusion.typeFusion);
+        master.nPoint.hp = 1000; pet.goHome(); pet.fusion2(true);
+        assertEquals(0, master.fusion.typeFusion); assertEquals(Pet.GOHOME, pet.status);
+    }
+    @Test public void petAngerIsPerPetAndFollowResetsIt() throws Exception {
+        Player master = player(); Pet a = pet(master), b = pet(player()); a.angry(player());
+        assertEquals(true, field(a, "angry")); assertEquals(false, field(b, "angry"));
+        a.changeStatus(Pet.FOLLOW); assertEquals(false, field(a, "angry"));
+    }
+    @Test public void failedFusionKeepsCurrentPetStatus() throws Exception {
+        Player master = player(); Pet pet = pet(master); pet.status = Pet.ATTACK;
+        field(pet, "lastTimeUnfusion", System.currentTimeMillis()); pet.changeStatus(Pet.FUSION);
+        assertEquals(Pet.ATTACK, pet.status); assertEquals(0, master.fusion.typeFusion);
+    }
+    @Test public void goHomeImmediatelyStopsCombatAndCompletesFromUpdate() throws Exception {
+        Player master = player(); Pet pet = pet(master); pet.status = Pet.ATTACK; Mob m = mob(arena, 100);
+        pet.changeStatus(Pet.GOHOME); assertEquals(Pet.GOHOME, pet.status);
+        pet.update(); assertEquals(1000, m.point.hp); assertSame(arena, pet.zone);
+        pet.changeStatus(Pet.ATTACK); assertEquals(Pet.GOHOME, pet.status);
+        field(pet, "timeGoHome", 0L); pet.update(); assertEquals(21, pet.zone.map.mapId);
+        pet.update(); assertEquals(21, pet.zone.map.mapId); assertEquals(Pet.GOHOME, pet.status);
+    }
+    @Test public void parkedOrFusedPetNeverJoinsMastersRestrictedMap() {
+        Player master = player(); Pet pet = pet(master); master.zone = MapService.gI().getMapById(21).zones.get(0);
+        pet.status = Pet.GOHOME; pet.joinMapMaster(); assertSame(arena, pet.zone);
+        pet.status = Pet.FUSION; pet.joinMapMaster(); assertSame(arena, pet.zone);
+    }
+    @Test public void disposedPetHasNoPendingHomeThread() {
+        Pet pet = pet(player()); pet.goHome(); pet.dispose(); pet.update(); assertNull(pet.master);
+    }
+    @Test public void petKaiokenIgnoresStalePlayerTargetAndHitsOnlyMob() throws Exception {
+        Pet pet = pet(player()); Skill kaioken = pet.playerSkill.skills.get(2); kaioken.skillId = 9;
+        Player stale = player(); stale.typePk = ConstPlayer.PK_ALL; stale.zone = other;
+        field(pet, "playerAttack", stale); Mob m = mob(arena, 100);
+        assertTrue(special(pet)); assertEquals(900, m.point.hp); assertEquals(1000, stale.nPoint.hp);
+    }
+    @Test public void protectingPetWithLockedRangedSkillApproachesAndUsesMelee() {
+        Pet pet = pet(player()); pet.status = Pet.PROTECT; Mob m = mob(arena, 250);
+        pet.update(); assertEquals(900, m.point.hp); assertEquals(990, pet.nPoint.mp);
+    }
+}

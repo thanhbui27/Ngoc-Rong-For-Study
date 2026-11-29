@@ -37,7 +37,8 @@ public class MobEffectSkill {
         if (isSocola && (Util.canDoWithTime(lastTimeSocola, timeSocola))) {
             removeSocola();
         }
-        if (isAnTroi && (Util.canDoWithTime(lastTimeAnTroi, timeAnTroi))) {
+        if (isAnTroi && (Util.canDoWithTime(lastTimeAnTroi, timeAnTroi) || mob.isDie()
+                || plTroi != null && (plTroi.isDie() || plTroi.zone != mob.zone))) {
             removeAnTroi();
         }
         if (isMafuba && (Util.canDoWithTime(lastTimeMafuba, timeMafuba))) {
@@ -50,7 +51,8 @@ public class MobEffectSkill {
     private void handleDmgEffectSkill() {
         if (isMafuba && Util.canDoWithTime(lastTimeBurn, 1000) && !mob.isDie()) {
             lastTimeBurn = System.currentTimeMillis();
-            if (plUseMafuba == null || plUseMafuba.nPoint == null) {
+            if (plUseMafuba == null || plUseMafuba.nPoint == null || plUseMafuba.isDie()
+                    || mob.zone == null || plUseMafuba.zone != mob.zone) {
                 removeMafuba();
                 return;
             }
@@ -61,7 +63,7 @@ public class MobEffectSkill {
     }
 
     public boolean isHaveEffectSkill() {
-        return isAnTroi || isBlindDCTT || isStun || isThoiMien;
+        return isAnTroi || isBlindDCTT || isStun || isThoiMien || isMafuba;
     }
 
     public void startStun(long lastTimeStartBlind, int timeBlind) {
@@ -137,15 +139,25 @@ public class MobEffectSkill {
     public boolean isAnTroi;
     public long lastTimeAnTroi;
     public int timeAnTroi;
+    public Player plTroi;
 
-    public void setTroi(long lastTimeAnTroi, int timeAnTroi) {
+    public void setTroi(Player caster, long lastTimeAnTroi, int timeAnTroi) {
+        if (isAnTroi) removeAnTroi();
         this.lastTimeAnTroi = lastTimeAnTroi;
         this.timeAnTroi = timeAnTroi;
         this.isAnTroi = true;
+        this.plTroi = caster;
+        caster.effectSkill.mobAnTroi = mob;
+        nro.services.EffectSkillService.gI().setUseTroi(caster, lastTimeAnTroi, timeAnTroi);
     }
 
     public void removeAnTroi() {
         isAnTroi = false;
+        if (plTroi != null && plTroi.effectSkill != null && plTroi.effectSkill.mobAnTroi == mob) {
+            plTroi.effectSkill.mobAnTroi = null;
+            nro.services.EffectSkillService.gI().removeUseTroi(plTroi);
+        }
+        plTroi = null;
         Message msg;
         try {
             msg = new Message(-124);

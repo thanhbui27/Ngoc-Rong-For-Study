@@ -1001,6 +1001,9 @@ public class Player {
 
     // --------------------------------------------------------------------------
     public int injured(Player plAtt, int damage, boolean piercing, boolean isMobAttack) {
+        if (damage <= 0) {
+            return 0;
+        }
         int mstChuong = this.nPoint.mstChuong;
         int giamst = this.nPoint.tlGiamst;
         if (!this.isDie()) {
@@ -1029,6 +1032,9 @@ public class Player {
                     return 0;
                 }
             }
+            if (damage <= 0) {
+                return 0;
+            }
             damage = this.nPoint.subDameInjureWithDeff(damage);
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
@@ -1040,11 +1046,12 @@ public class Player {
                 damage = this.nPoint.hp - 1;
             }
             if (giamst > 0) {
-                damage -= nPoint.calPercent(damage, giamst);
+                damage -= nPoint.calPercent(damage, Math.min(100, giamst));
             }
+            damage = Math.max(0, Math.min(this.nPoint.hp, damage));
             this.nPoint.subHP(damage);
             if (isDie()) {
-                if (plAtt != null) {
+                if (plAtt != null && plAtt.zone != null) {
                     if (MapService.gI().isMapMabuWar(plAtt.zone.map.mapId)) {
                         plAtt.addPowerPoint(5);
                         Service.getInstance().sendPowerInfo(plAtt, "TL", plAtt.getPowerPoint());
@@ -1094,7 +1101,7 @@ public class Player {
         if (this.effectSkin.isSocola) {
             reward(plAtt);
         }
-        if (MapService.gI().isMapMabuWar(this.zone.map.mapId)) {
+        if (this.zone != null && MapService.gI().isMapMabuWar(this.zone.map.mapId)) {
             if (this.powerPoint < 20) {
                 this.powerPoint = 0;
             }

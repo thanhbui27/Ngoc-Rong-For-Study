@@ -56,9 +56,9 @@ public class EffectSkill {
     public boolean useTroi;
     public boolean anTroi;
     public long lastTimeTroi;
-    // public long lastTimeAnTroi;
+    public long lastTimeAnTroi;
     public int timeTroi;
-    // public int timeAnTroi;
+    public int timeAnTroi;
     public Player plTroi;
     public Player plAnTroi;
     public Mob mobAnTroi;
@@ -105,6 +105,12 @@ public class EffectSkill {
     }
 
     public void removeSkillEffectWhenDie() {
+        if (anTroi) {
+            EffectSkillService.gI().removeAnTroi(player);
+        }
+        if (isCharging) {
+            EffectSkillService.gI().stopCharge(player);
+        }
         if (isMonkey) {
             EffectSkillService.gI().monkeyDown(player);
         }
@@ -144,10 +150,12 @@ public class EffectSkill {
                 || useTroi && isHaveEffectSkill()) {
             EffectSkillService.gI().removeUseTroi(this.player);
         }
-        // if (anTroi && (Util.canDoWithTime(lastTimeAnTroi, timeAnTroi) ||
-        // player.isDie())) {
-        // EffectSkillService.gI().removeAnTroi(this.player);
-        // }
+        if (anTroi && (Util.canDoWithTime(lastTimeAnTroi, timeAnTroi) || player.isDie()
+                || plTroi == null || plTroi.isDie() || player.zone == null || plTroi.zone != player.zone
+                || plTroi.effectSkill == null || !plTroi.effectSkill.useTroi
+                || plTroi.effectSkill.plAnTroi != player)) {
+            EffectSkillService.gI().removeAnTroi(player);
+        }
         if (isStun && Util.canDoWithTime(lastTimeStartStun, timeStun)) {
             EffectSkillService.gI().removeStun(this.player);
         }
@@ -188,7 +196,8 @@ public class EffectSkill {
         if (isMafuba && Util.canDoWithTime(lastTimeBurn, 1000)) {
             lastTimeBurn = System.currentTimeMillis();
             Player plUseSkill = this.player.effectSkill.plUseSkillMafuba;
-            if (plUseSkill == null || plUseSkill.nPoint == null) {
+            if (plUseSkill == null || plUseSkill.nPoint == null || plUseSkill.isDie()
+                    || player.isDie() || player.zone == null || plUseSkill.zone != player.zone) {
                 EffectSkillService.gI().removeMafuba(this.player);
                 return;
             }
@@ -201,7 +210,7 @@ public class EffectSkill {
     }
 
     public boolean isHaveEffectSkill() {
-        return isStun || isBlindDCTT || anTroi || isThoiMien;
+        return isStun || isBlindDCTT || anTroi || isThoiMien || isMafuba;
     }
 
     public void dispose() {

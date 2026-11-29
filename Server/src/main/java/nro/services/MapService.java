@@ -383,6 +383,12 @@ public class MapService {
             if (player.effectSkill.useTroi) {
                 EffectSkillService.gI().removeUseTroi(player);
             }
+            if (player.effectSkill.anTroi) {
+                EffectSkillService.gI().removeAnTroi(player);
+            }
+            if (player.effectSkill.isMafuba) {
+                EffectSkillService.gI().removeMafuba(player);
+            }
             NPoint n = player.nPoint;
             if (n != null) {
                 n.buffDefenseSatellite = false;

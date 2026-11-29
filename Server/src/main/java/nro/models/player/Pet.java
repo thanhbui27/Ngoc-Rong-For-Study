@@ -10,8 +10,6 @@ import nro.services.*;
 import nro.utils.SkillUtil;
 import nro.utils.TimeUtil;
 import nro.utils.Util;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 
 /**
  * @author 💖 YTB ThanhBN 💖
@@ -19,7 +17,6 @@ import java.util.concurrent.ScheduledExecutorService;
  */
 public class Pet extends Player {
 
-    private static final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
     private static final short ARANGE_CAN_ATTACK = 200;
     private static final short ARANGE_ATT_SKILL1 = 50;
 
@@ -31,7 +28,7 @@ public class Pet extends Player {
     public static final byte ATTACK = 2;
     public static final byte GOHOME = 3;
     public static final byte FUSION = 4;
-    public static boolean ANGRY;
+    private boolean angry;
 
     public Player master;
     public byte status = 0;
@@ -53,6 +50,7 @@ public class Pet extends Player {
     public long lastTimeDie;
 
     private boolean goingHome;
+    private long timeGoHome;
 
     private Mob mobAttack;
     private Player playerAttack;
@@ -75,6 +73,9 @@ public class Pet extends Player {
     }
 
     public void changeStatus(byte status) {
+        if (master == null || status < FOLLOW || status > FUSION) {
+            return;
+        }
         if (goingHome || master.fusion.typeFusion != 0 || (this.isDie() && status == FUSION)) {
             Service.getInstance().sendThongBao(master, "Không thể thực hiện");
             return;
@@ -82,13 +83,21 @@ public class Pet extends Player {
         Service.getInstance().chatJustForMe(master, this, getTextStatus(status));
         if (status == GOHOME) {
             goHome();
+            return;
         } else if (status == FUSION) {
             fusion(false);
+            return;
         }
+        angry = false;
+        playerAttack = null;
+        mobAttack = null;
         this.status = status;
     }
 
     public void joinMapMaster() {
+        if (master == null || master.zone == null || status == GOHOME || status == FUSION || isDie()) {
+            return;
+        }
         if (!MapService.gI().isMapVS(master.zone.map.mapId) && !MapService.gI().isMapOfflineNe(master.zone.map.mapId)
                 && !MapService.gI().isMapOffline(master.zone.map.mapId)) {
             if (status != GOHOME && status != FUSION && !isDie()) {
@@ -107,18 +116,17 @@ public class Pet extends Player {
         if (this.status == GOHOME) {
             return;
         }
+        if (master == null || master.fusion.typeFusion != 0) {
+            return;
+        }
         goingHome = true;
-        new Thread(() -> {
-            try {
-                Pet.this.status = Pet.ATTACK;
-                Thread.sleep(2000);
-            } catch (Exception e) {
-            }
-            MapService.gI().goToMap(this, MapService.gI().getMapCanJoin(this, master.gender + 21));
-            this.zone.load_Me_To_Another(this);
-            Pet.this.status = Pet.GOHOME;
-            goingHome = false;
-        }).start();
+        timeGoHome = System.currentTimeMillis() + 2000;
+        status = GOHOME;
+        mobAttack = null;
+        playerAttack = null;
+        angry = false;
+        if (effectSkill.useTroi) EffectSkillService.gI().removeUseTroi(this);
+        if (effectSkill.isCharging) EffectSkillService.gI().stopCharge(this);
     }
 
     private String getTextStatus(byte status) {
@@ -137,7 +145,7 @@ public class Pet extends Player {
     }
 
     public void fusion(boolean porata) {
-        if (this.isDie()) {
+        if (master == null || master.isDie() || goingHome || master.fusion.typeFusion != 0 || this.isDie()) {
             Service.getInstance().sendThongBao(master, "Không thể thực hiện");
             return;
         }
@@ -165,7 +173,7 @@ public class Pet extends Player {
     }
 
     public void fusion2(boolean porata2) {
-        if (this.isDie()) {
+        if (master == null || master.isDie() || goingHome || master.fusion.typeFusion != 0 || this.isDie()) {
             Service.getInstance().sendThongBao(master, "Không thể thực hiện");
             return;
         }
@@ -245,6 +253,18 @@ public class Pet extends Player {
     @Override
     public void update() {
         try {
+            if (master == null) return;
+            if (goingHome) {
+                if (System.currentTimeMillis() >= timeGoHome) {
+                    nro.models.map.Zone home = MapService.gI().getMapCanJoin(this, master.gender + 21);
+                    if (home != null) {
+                        MapService.gI().goToMap(this, home);
+                        this.zone.load_Me_To_Another(this);
+                        goingHome = false;
+                    }
+                }
+                return;
+            }
             super.update();
             increasePoint(); // cộng chỉ số
             updatePower(); // check mở skill...
@@ -269,44 +289,7 @@ public class Pet extends Player {
             switch (status) {
                 case FOLLOW -> {
                 }
-                case PROTECT -> {
-                    if (useSkill3() || useSkill4()) {
-                        break;
-                    }
-                    mobAttack = findMobAttack();
-                    if (mobAttack != null) {
-                        int disToMob = Util.getDistance(this, mobAttack);
-                        if (disToMob <= ARANGE_ATT_SKILL1) {
-                            // đấm
-                            this.playerSkill.skillSelect = getSkill(1);
-                            if (SkillService.gI().canUseSkillWithCooldown(this)) {
-                                if (SkillService.gI().canUseSkillWithMana(this)) {
-                                    PlayerService.gI().playerMove(this, mobAttack.location.x + Util.nextInt(-20, 20),
-                                            mobAttack.location.y);
-                                    SkillService.gI().useSkill(this, null, mobAttack, null);
-                                } else {
-                                    askPea();
-                                }
-                            }
-                        } else {
-                            // chưởng
-                            this.playerSkill.skillSelect = getSkill(2);
-                            if (this.playerSkill.skillSelect.skillId != -1) {
-                                if (SkillService.gI().canUseSkillWithCooldown(this)) {
-                                    if (SkillService.gI().canUseSkillWithMana(this)) {
-                                        SkillService.gI().useSkill(this, null, mobAttack, null);
-                                    } else {
-                                        askPea();
-                                    }
-                                }
-                            }
-                        }
-
-                    } else {
-                        idle = true;
-                    }
-                }
-                case ATTACK -> {
+                case PROTECT, ATTACK -> {
                     if (useSkill3() || useSkill4()) {
                         break;
                     }
@@ -473,7 +456,7 @@ public class Pet extends Player {
                                         mobAttack.location.y);
                             }
                         }
-                        SkillService.gI().useSkill(this, playerAttack, mobAttack, null);
+                        SkillService.gI().useSkill(this, null, mobAttack, null);
                         getSkill(1).lastTimeUseThisSkill = System.currentTimeMillis();
                         return true;
                     }
@@ -549,12 +532,12 @@ public class Pet extends Player {
     }
 
     public void followMaster() {
-        if (this.isDie() || effectSkill.isHaveEffectSkill()) {
+        if (master == null || zone == null || zone != master.zone || this.isDie() || effectSkill.isHaveEffectSkill()) {
             return;
         }
         switch (this.status) {
             case ATTACK:
-                if (ANGRY) {
+                if (angry) {
                     followMaster(80);
                 } else {
                     if ((mobAttack != null && Util.getDistance(this, master) <= 500)) {
@@ -807,7 +790,7 @@ public class Pet extends Player {
     }
 
     public void angry(Player plAtt) {
-        ANGRY = true;
+        angry = true;
         if (plAtt != null) {
             this.playerAttack = plAtt;
             Service.getInstance().chatJustForMe(master, this, "Mi làm ta nổi giận rồi " + playerAttack.name

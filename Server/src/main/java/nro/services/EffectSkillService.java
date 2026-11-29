@@ -170,10 +170,12 @@ public class EffectSkillService {
     // Trói *********************************************************************
     // dừng sử dụng trói
     public void removeUseTroi(Player player) {
-        if (player.effectSkill.mobAnTroi != null) {
+        if (player.effectSkill.mobAnTroi != null
+                && player.effectSkill.mobAnTroi.effectSkill.plTroi == player) {
             player.effectSkill.mobAnTroi.effectSkill.removeAnTroi();
         }
-        if (player.effectSkill.plAnTroi != null) {
+        if (player.effectSkill.plAnTroi != null
+                && player.effectSkill.plAnTroi.effectSkill.plTroi == player) {
             removeAnTroi(player.effectSkill.plAnTroi);
         }
         player.effectSkill.useTroi = false;
@@ -183,19 +185,30 @@ public class EffectSkillService {
     }
 
     // hết thời gian bị trói
-    private void removeAnTroi(Player player) {
+    public void removeAnTroi(Player player) {
         if (player != null && player.effectSkill != null) {
+            Player caster = player.effectSkill.plTroi;
             player.effectSkill.anTroi = false;
             player.effectSkill.plTroi = null;
+            if (caster != null && caster.effectSkill != null && caster.effectSkill.plAnTroi == player) {
+                caster.effectSkill.plAnTroi = null;
+                caster.effectSkill.useTroi = false;
+                sendEffectPlayer(caster, caster, TURN_OFF_EFFECT, HOLD_EFFECT);
+            }
             sendEffectPlayer(player, player, TURN_OFF_EFFECT, HOLD_EFFECT);
         }
     }
 
     public void setAnTroi(Player player, Player plTroi, long lastTimeAnTroi, int timeAnTroi) {
+        if (player.effectSkill.anTroi) {
+            removeAnTroi(player);
+        }
         player.effectSkill.anTroi = true;
-        // player.effectSkill.lastTimeAnTroi = lastTimeAnTroi;
-        // player.effectSkill.timeAnTroi = timeAnTroi;
+        player.effectSkill.lastTimeAnTroi = lastTimeAnTroi;
+        player.effectSkill.timeAnTroi = timeAnTroi;
         player.effectSkill.plTroi = plTroi;
+        plTroi.effectSkill.plAnTroi = player;
+        setUseTroi(plTroi, lastTimeAnTroi, timeAnTroi);
     }
 
     public void setUseTroi(Player player, long lastTimeTroi, int timeTroi) {
