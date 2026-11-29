@@ -1137,7 +1137,8 @@ public class Player {
     }
 
     public boolean isAdmin() {
-        return this.session.isAdmin;
+        Session currentSession = this.session;
+        return currentSession != null && currentSession.isAdmin;
     }
 
     public void setJustRevivaled() {
