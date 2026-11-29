@@ -45,14 +45,16 @@ public class RewardBlackBall {
         Service.getInstance().point(player);
     }
 
-    public synchronized void getRewardSelect(byte select) {
-        int index = 0;
-        for (int i = 0; i < timeOutOfDateReward.length; i++) {
-            if (timeOutOfDateReward[i] > System.currentTimeMillis()) {
-                index++;
-                if (index == select + 1) {
-                    getReward(i + 1);
-                    break;
+    public void getRewardSelect(byte select) {
+        synchronized (player) {
+            int index = 0;
+            for (int i = 0; i < timeOutOfDateReward.length; i++) {
+                if (timeOutOfDateReward[i] > System.currentTimeMillis()) {
+                    index++;
+                    if (index == select + 1) {
+                        getReward(i + 1);
+                        break;
+                    }
                 }
             }
         }
@@ -77,9 +79,8 @@ public class RewardBlackBall {
                         Service.getInstance().sendThongBao(player, "Hành trang không còn chỗ trống");
                         return;
                     }
-                    InventoryService.gI().sendItemBags(player);
-
                     lastTimeGetReward[star - 1] = System.currentTimeMillis();
+                    InventoryService.gI().sendItemBags(player);
 
                     // if (player.inventory.gold + R7S <= player.inventory.getGoldLimit()) {
                     // player.inventory.gold += R7S;

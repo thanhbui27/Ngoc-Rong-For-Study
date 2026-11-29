@@ -131,8 +131,11 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         tournament = new DaiHoiVoThuatService() {
             @Override Player findPlayer(long id) { return online.get(id); }
             @Override void move(Player player, Zone target, int x) {
-                if (player.zone != null) player.zone.getPlayers().remove(player);
+                Zone old=player.zone;
+                if (old != null) old.getPlayers().remove(player);
                 player.zone = target; player.location.x = x; target.getPlayers().add(player);
+                // Production MapService.exitMap calls this hook when leaving arena 51.
+                if (old != null && old.map.mapId == 51) leaveArena(player,old);
             }
         };
         registration = ZonedDateTime.of(2026, 11, 29, 8, 0, 0, 0, ZoneId.systemDefault()).toInstant().toEpochMilli();
@@ -535,6 +538,18 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         };
         try { MabuWar.gI().advanceFloor(p);assertEquals(1,cancellations[0]);assertSame(zone(115),p.zone); }
         finally { trade.dispose(); }
+    }
+
+    @Test public void hourRolloverCancelsLiveMatchesWithoutAwardingForfeitRewards() {
+        for(int id=1;id<=4;id++)entrant(id);
+        tournament.update(start);assertEquals(4,DaiHoiVoThuatManager.gI().lstIDPlayers2.size());
+        tournament.update(registration+TimeUnit.HOURS.toMillis(1));
+        for(Player player:online.values()) {
+            assertEquals(52,player.zone.map.mapId);assertEquals(998,player.inventory.gem);
+            assertFalse(player.lockPK);assertNull(player._friendGiaoDich);
+        }
+        assertTrue(DaiHoiVoThuatManager.gI().lstIDPlayers.isEmpty());
+        assertTrue(DaiHoiVoThuatManager.gI().lstIDPlayers2.isEmpty());
     }
 
 }

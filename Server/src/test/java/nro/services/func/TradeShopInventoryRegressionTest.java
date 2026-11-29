@@ -540,4 +540,44 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         assertEquals(4,inventory.addPeaHarvest(p,(byte)1,5));assertEquals(99,count(p.inventory.itemsBox,13));
     }
 
+    @Test public void poolReleaseFailureAfterTradeCommitCannotRestoreOldBalances() throws Exception {
+        String url="jdbc:h2:mem:tradePoolRelease_"+java.util.UUID.randomUUID()+";DB_CLOSE_DELAY=-1";
+        Player a=player(),b=player();
+        a.inventory.itemsBag.set(0,item(100,3));b.inventory.itemsBag.set(0,item(101,2));
+        try(Connection con=DriverManager.getConnection(url)) {createTables(con,true);}
+        Trade trade=new Trade(a,b) {
+            @Override Connection openTradeConnection() throws SQLException {
+                Connection real=DriverManager.getConnection(url);
+                return (Connection)java.lang.reflect.Proxy.newProxyInstance(Connection.class.getClassLoader(),new Class[]{Connection.class},(proxy,method,args)->{
+                    if(method.getName().equals("close")) {real.close();throw new SQLException("Synthetic trade pool release failure");}
+                    try {return method.invoke(real,args);}catch(java.lang.reflect.InvocationTargetException error){throw error.getCause();}
+                });
+            }
+        };
+        trade.openTabTrade();trade.addItemTrade(a,(byte)-1,100);
+        trade.addItemTrade(a,(byte)0,2);trade.addItemTrade(b,(byte)0,1);
+        try(var expectedLog=new nro.support.ExpectedErrorLog("Synthetic trade pool release failure")) {confirm(trade,a,b);}
+        assertEquals(900,a.inventory.gold);assertEquals(1100,b.inventory.gold);
+        assertEquals(1,count(a.inventory.itemsBag,100));assertEquals(1,count(a.inventory.itemsBag,101));
+        assertEquals(2,count(b.inventory.itemsBag,100));assertEquals(1,count(b.inventory.itemsBag,101));
+        confirm(trade,a,b);
+        assertTrue(TransactionService.PLAYER_TRADE.isEmpty());
+        try(Connection con=DriverManager.getConnection(url);var sql=con.createStatement();var rows=sql.executeQuery("SELECT data_inventory,items_bag FROM player ORDER BY id")) {
+            for(Player player:List.of(a,b)) {
+                assertTrue(rows.next());assertTrue(rows.getString(1).startsWith("["+player.inventory.gold+","));
+                var saved=com.google.gson.JsonParser.parseString(rows.getString(2)).getAsJsonArray();
+                assertEquals(player.inventory.itemsBag.size(),saved.size());
+                for(int slot=0;slot<saved.size();slot++) {
+                    var data=saved.get(slot).getAsJsonObject();Item item=player.inventory.itemsBag.get(slot);
+                    assertEquals(item.isNotNullItem()?item.template.id:-1,data.get("temp_id").getAsInt());
+                    assertEquals(item.isNotNullItem()?item.quantity:0,data.get("quantity").getAsInt());
+                }
+            }
+            assertFalse(rows.next());
+        }
+        try(Connection con=DriverManager.getConnection(url);var sql=con.createStatement();var rows=sql.executeQuery("SELECT COUNT(*) FROM history_transaction")) {
+            assertTrue(rows.next());assertEquals(1,rows.getInt(1));
+        }
+    }
+
 }
