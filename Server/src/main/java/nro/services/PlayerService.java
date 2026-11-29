@@ -38,6 +38,7 @@ public class PlayerService {
     }
 
     public void dailyLogin(Player player) { // Reset nhân vật hằng ngày khi qua 12h đêm
+        player.playerTask.sideTask.refreshDay(System.currentTimeMillis());
         if (Util.compareDay(Date.from(Instant.now()), player.firstTimeLogin)) {
             player.goldChallenge = 50000;
 
@@ -247,7 +248,7 @@ public class PlayerService {
             player.inventory.gem -= cost;
             Service.getInstance().sendMoney(player);
             Service.getInstance().hsChar(player, player.nPoint.hpMax, player.nPoint.mpMax);
-            // player.playerTask.achivements.get(ConstAchive.THANH_HOI_SINH).count++;
+            player.playerTask.addAchievementProgress(ConstAchive.THANH_HOI_SINH, 1);
         } else {
             int shortfall = cost - player.inventory.gem;
             Service.getInstance().sendThongBao(player,

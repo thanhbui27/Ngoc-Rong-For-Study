@@ -253,7 +253,6 @@ public class Controller {
                             toY = _msg.reader().readShort();
                         } catch (Exception e) {
                         }
-                        player.playerTask.achivements.get(ConstAchive.KHINH_CONG_THANH_THAO).count++;
                         PlayerService.gI().playerMove(player, toX, toY);
                     }
                     break;

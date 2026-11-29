@@ -106,11 +106,20 @@ public class TaskService {
 
     // chuyển sang task mới
     public void sendNextTaskMain(Player player) {
-        rewardDoneTask(player);
-        player.playerTask.taskMain = TaskService.gI().getTaskMainById(player, player.playerTask.taskMain.id + 1);
-        sendTaskMain(player);
-        Service.getInstance().sendThongBao(player, "Nhiệm vụ tiếp theo của bạn là "
-                + player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).name);
+        synchronized (player) {
+            TaskMain current = player.playerTask.taskMain;
+            if (current == null || current.subTasks.isEmpty()) return;
+            boolean complete = current.index >= current.subTasks.size();
+            if (!complete && !player.isAdmin()) return;
+            TaskMain next = getTaskMainById(player, current.id + 1);
+            if (next == current || next.subTasks.isEmpty()) {
+                current.index = Math.min(current.index, current.subTasks.size() - 1); return;
+            }
+            player.playerTask.taskMain = next;
+            if (complete) rewardDoneTask(player, current.id);
+            sendTaskMain(player);
+            Service.gI().sendThongBao(player, "Nhiệm vụ tiếp theo của bạn là " + next.subTasks.get(next.index).name);
+        }
     }
 
     public void skipTaskMainAtHome(Player player) {
@@ -131,11 +140,13 @@ public class TaskService {
     }
 
     public void sendBackTaskMain(Player player) {
-        rewardDoneTask(player);
-        player.playerTask.taskMain = TaskService.gI().getTaskMainById(player, player.playerTask.taskMain.id - 1);
-        sendTaskMain(player);
-        Service.getInstance().sendThongBao(player, "Nhiệm vụ tiếp theo của bạn là "
-                + player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).name);
+        if (!player.isAdmin()) return;
+        synchronized (player) {
+            TaskMain current = player.playerTask.taskMain;
+            TaskMain previous = getTaskMainById(player, current.id - 1);
+            if (previous == current || previous.subTasks.isEmpty()) return;
+            player.playerTask.taskMain = previous; sendTaskMain(player);
+        }
     }
 
     // số lượng đã hoàn thành
@@ -168,6 +179,12 @@ public class TaskService {
     }
 
     public boolean checkDoneTaskTalkNpc(Player player, Npc npc) {
+        if (player == null || npc == null || player.playerTask.taskMain == null) return false;
+        TaskMain task = player.playerTask.taskMain;
+        if (task.index < 0 || task.index >= task.subTasks.size()) return false;
+        SubTaskMain step = task.subTasks.get(task.index);
+        if (step.npcId >= 0 && step.npcId != npc.tempId || step.mapId >= 0
+                && (player.zone == null || player.zone.map.mapId != step.mapId)) return false;
         switch (npc.tempId) {
             case ConstNpc.QUY_LAO_KAME:
                 return (doneTask(player, ConstTask.TASK_11_0)
@@ -253,6 +270,8 @@ public class TaskService {
                         || doneTask(player, ConstTask.TASK_27_5)
                         || doneTask(player, ConstTask.TASK_28_5)
                         || doneTask(player, ConstTask.TASK_29_5));
+            case ConstNpc.OSIN:
+                return doneTask(player, ConstTask.TASK_30_7);
             case ConstNpc.CALICK:
                 return doneTask(player, ConstTask.TASK_24_1);
             case ConstNpc.THAN_MEO_KARIN:
@@ -350,6 +369,7 @@ public class TaskService {
                     break;
                 case 103:
                     doneTask(player, ConstTask.TASK_29_2);
+                    break;
                 case 114:
                     doneTask(player, ConstTask.TASK_30_0);
                     break;
@@ -362,7 +382,9 @@ public class TaskService {
 
     // kiểm tra hoàn thành nhiệm vụ khi nhặt item
     public void checkDoneTaskPickItem(Player player, ItemMap item) {
-        if (!player.isBoss && !player.isPet && item != null) {
+        if (!player.isBoss && !player.isPet && !player.isMiniPet && item != null) {
+            if (item.itemTemplate.type == 10 && item.quantity > 0)
+                player.playerTask.addAchievementProgress(ConstAchive.TRUM_NHAT_NGOC, item.quantity);
             switch (item.itemTemplate.behaviorId()) {
                 case 73: // đùi gà
                     doneTask(player, ConstTask.TASK_2_0);
@@ -390,22 +412,6 @@ public class TaskService {
     }
 
     // kiểm tra hoàn thành nhiệm vụ khi xác nhận menu npc nào đó
-    public void checkDoneTaskConfirmMenuNpc(Player player, Npc npc, byte select) {
-        if (!player.isBoss && !player.isPet) {
-            switch (npc.tempId) {
-                case ConstNpc.DAU_THAN:
-                    switch (player.iDMark.getIndexMenu()) {
-                        case ConstNpc.MAGIC_TREE_NON_UPGRADE_LEFT_PEA:
-                        case ConstNpc.MAGIC_TREE_NON_UPGRADE_FULL_PEA:
-                            if (select == 0) {
-                                doneTask(player, ConstTask.TASK_0_4);
-                            }
-                    }
-                    break;
-            }
-        }
-    }
-
     public void checkDoneTaskKillPlayer(Player player) {
         doneTask(player, ConstTask.TASK_16_0);
     }
@@ -516,12 +522,16 @@ public class TaskService {
 
     // kiểm tra hoàn thành nhiệm vụ khi giết được quái
     public void checkDoneTaskKillMob(Player player, Mob mob) {
-        if (!player.isBoss && !player.isPet) {
+        if (!player.isBoss && !player.isPet && !player.isMiniPet) {
+            if (mob.tempId == ConstMob.MOC_NHAN) player.playerTask.addAchievementProgress(ConstAchive.TAP_LUYEN_BAI_BAN, 1);
+            var template = Manager.getMobTemplateByTemp(mob.tempId);
+            if (template != null && template.type == 4) player.playerTask.addAchievementProgress(ConstAchive.THO_SAN_THIEN_XA, 1);
+            if (mob.sieuquai > 0) player.playerTask.addAchievementProgress(ConstAchive.DANH_BAI_BOSS, 1);
             switch (mob.tempId) {
                 case ConstMob.MOC_NHAN:
-                    doneTask(player, ConstTask.TASK_1_0);
-                    doneTask(player, ConstTask.TASK_5_0);
-                    doneTask(player, ConstTask.TASK_6_0);
+                    int currentTask = getIdTask(player);
+                    if (currentTask == ConstTask.TASK_1_0 || currentTask == ConstTask.TASK_5_0 || currentTask == ConstTask.TASK_6_0)
+                        doneTask(player, currentTask);
                     break;
                 case ConstMob.KHUNG_LONG_ME:
                     doneTask(player, ConstTask.TASK_4_0);
@@ -634,16 +644,16 @@ public class TaskService {
                             for (Player pl : list) {
                                 switch (mob.tempId) {
                                     case ConstMob.XEN_CON_CAP_1:
-                                        doneTask(player, ConstTask.TASK_24_4);
+                                        doneTask(pl, ConstTask.TASK_24_4);
                                         break;
                                     case ConstMob.XEN_CON_CAP_3:
-                                        doneTask(player, ConstTask.TASK_25_3);
+                                        doneTask(pl, ConstTask.TASK_25_3);
                                         break;
                                     case ConstMob.XEN_CON_CAP_5:
-                                        doneTask(player, ConstTask.TASK_27_4);
+                                        doneTask(pl, ConstTask.TASK_27_4);
                                         break;
                                     case ConstMob.XEN_CON_CAP_8:
-                                        doneTask(player, ConstTask.TASK_28_4);
+                                        doneTask(pl, ConstTask.TASK_28_4);
                                         break;
                                 }
                             }
@@ -655,7 +665,23 @@ public class TaskService {
 
     // xong nhiệm vụ nào đó
     public boolean doneTask(Player player, int idTaskCustom) {
+        if (player == null || player.isBoss || player.isPet || player.isMiniPet || player.playerTask == null) return false;
+        synchronized (player) { return doneTaskLocked(player, idTaskCustom); }
+    }
+
+    private boolean doneTaskLocked(Player player, int idTaskCustom) {
         if (TaskService.gI().isCurrentTask(player, idTaskCustom)) {
+            TaskMain current = player.playerTask.taskMain;
+            if (current.index < 0 || current.index >= current.subTasks.size()) return false;
+            SubTaskMain step = current.subTasks.get(current.index);
+            if (step.count >= Math.max(1, step.maxCount)) return false;
+            if (current.index == current.subTasks.size() - 1 && step.count + 1 >= Math.max(1, step.maxCount)) {
+                TaskMain next = getTaskMainById(player, current.id + 1);
+                if (next == current || next.subTasks.isEmpty()) return false;
+            }
+            if (idTaskCustom == ConstTask.TASK_12_0 && player.clan == null) return false;
+            if (idTaskCustom == ConstTask.TASK_2_1 && !consumeQuestItem(player, 73, 10)
+                    || idTaskCustom == ConstTask.TASK_3_2 && !consumeQuestItem(player, 78, 1)) return false;
             this.addDoneSubTask(player, 1);
             switch (idTaskCustom) {
                 // --------------------------------------------------------------
@@ -738,11 +764,6 @@ public class TaskService {
                     }
                     break;
                 case ConstTask.TASK_2_1:
-                    try {
-                        InventoryService.gI().subQuantityItemsBag(player,
-                                InventoryService.gI().findItemBagByTemp(player, 73), 10);
-                    } catch (Exception ex) {
-                    }
                     InventoryService.gI().sendItemBags(player);
                     Service.gI().dropItemMapForMe(player, player.zone.getItemMapByTempId(74));
                     npcSay(player, ConstTask.NPC_NHA,
@@ -759,11 +780,6 @@ public class TaskService {
 
                     break;
                 case ConstTask.TASK_3_2:
-                    try {
-                        InventoryService.gI().subQuantityItemsBag(player,
-                                InventoryService.gI().findItemBagByTemp(player, 78), 1);
-                    } catch (Exception ex) {
-                    }
                     InventoryService.gI().sendItemBags(player);
                     Service.gI().sendFlagBag(player);
                     npcSay(player, ConstTask.NPC_NHA,
@@ -1355,6 +1371,20 @@ public class TaskService {
         return false;
     }
 
+    private boolean consumeQuestItem(Player player, int id, int quantity) {
+        List<Item> materials = player.inventory.itemsBag.stream().filter(item -> item.isNotNullItem()
+                && item.template.behaviorId() == id && item.quantity > 0).toList();
+        if (materials.stream().mapToLong(item -> item.quantity).sum() < quantity) {
+            Service.gI().sendThongBao(player, "Bạn chưa đủ vật phẩm để trả nhiệm vụ"); return false;
+        }
+        for (Item material : materials) {
+            int used = Math.min(quantity, material.quantity);
+            InventoryService.gI().subQuantityItemsBag(player, material, used); quantity -= used;
+            if (quantity == 0) break;
+        }
+        return true;
+    }
+
     private void npcSay(Player player, int npcId, String text) {
         npcId = transformNpcId(player, npcId);
         text = transformName(player, text);
@@ -1363,8 +1393,8 @@ public class TaskService {
     }
 
     // Thưởng nhiệm vụ
-    private void rewardDoneTask(Player player) {
-        switch (player.playerTask.taskMain.id) {
+    private void rewardDoneTask(Player player, int completedId) {
+        switch (completedId) {
             case 0:
                 Service.getInstance().addSMTN(player, (byte) 0, 500, false);
                 Service.getInstance().addSMTN(player, (byte) 1, 500, false);
@@ -1394,27 +1424,16 @@ public class TaskService {
 
     // vd: pem đc 1 mộc nhân -> +1 mộc nhân vào nv hiện tại
     private void addDoneSubTask(Player player, int numDone) {
-        if (player.playerTask.taskMain.id == 4 && player.playerTask.taskMain.index == 3) {
-            player.playerTask.taskMain.id = 6;
-            player.playerTask.taskMain.index = 0;
-            sendNextTaskMain(player);
-        }
-        if (player.playerTask.taskMain.id == 11 && player.playerTask.taskMain.index == 0) {
-            sendNextTaskMain(player);
-        }
-        player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).count += numDone;
-        if (player.playerTask.taskMain.subTasks
-                .get(player.playerTask.taskMain.index).count >= player.playerTask.taskMain.subTasks
-                        .get(player.playerTask.taskMain.index).maxCount) {
-            player.playerTask.taskMain.index++;
-            if (player.playerTask.taskMain.index >= player.playerTask.taskMain.subTasks.size()) {
-                this.sendNextTaskMain(player);
-            } else {
-                this.sendNextSubTask(player);
-            }
-        } else {
-            this.sendUpdateCountSubTask(player);
-        }
+        TaskMain task = player.playerTask.taskMain;
+        if (numDone <= 0 || task.index < 0 || task.index >= task.subTasks.size()) return;
+        SubTaskMain step = task.subTasks.get(task.index);
+        int goal = Math.max(1, step.maxCount);
+        step.count = (short)Math.min(goal, Math.max(0L, step.count) + numDone);
+        if (step.count >= goal) {
+            task.index++;
+            if (task.index >= task.subTasks.size()) sendNextTaskMain(player);
+            else sendNextSubTask(player);
+        } else sendUpdateCountSubTask(player);
     }
 
     private int transformMapId(Player player, int id) {
@@ -1432,7 +1451,7 @@ public class TaskService {
                     : (player.gender == ConstPlayer.NAMEC
                             ? 43
                             : 44);
-        } else if (id == ConstTask.MAP_200) {
+        } else if (id == ConstTask.MAP_500) {
             return player.gender == ConstPlayer.TRAI_DAT
                     ? 2
                     : (player.gender == ConstPlayer.NAMEC
@@ -1564,6 +1583,7 @@ public class TaskService {
     }
 
     public boolean isCurrentTask(Player player, int idTaskCustom) {
+        if (player == null || player.playerTask == null || player.playerTask.taskMain == null) return false;
         switch (idTaskCustom) {
             case ConstTask.TASK_0_0:
                 return player.playerTask.taskMain.id == 0 && player.playerTask.taskMain.index == 0;
@@ -1999,6 +2019,8 @@ public class TaskService {
                 return player.playerTask.taskMain.id == 30 && player.playerTask.taskMain.index == 5;
             case ConstTask.TASK_30_6:
                 return player.playerTask.taskMain.id == 30 && player.playerTask.taskMain.index == 6;
+            case ConstTask.TASK_30_7:
+                return player.playerTask.taskMain.id == 30 && player.playerTask.taskMain.index == 7;
             case ConstTask.TASK_31_0:
                 return player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 0;
             case ConstTask.TASK_31_1:
@@ -2720,6 +2742,8 @@ public class TaskService {
             return ConstTask.TASK_30_5;
         } else if (player.playerTask.taskMain.id == 30 && player.playerTask.taskMain.index == 6) {
             return ConstTask.TASK_30_6;
+        } else if (player.playerTask.taskMain.id == 30 && player.playerTask.taskMain.index == 7) {
+            return ConstTask.TASK_30_7;
         } else if (player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 0) {
             return ConstTask.TASK_31_0;
         } else if (player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 1) {
@@ -3007,37 +3031,33 @@ public class TaskService {
 
     // --------------------------------------------------------------------------
     public SideTaskTemplate getSideTaskTemplateById(int id) {
-        if (id != -1) {
-            return Manager.SIDE_TASKS_TEMPLATE.get(id);
-        }
-        return null;
+        return Manager.SIDE_TASKS_TEMPLATE.stream().filter(task -> task.id == id).findFirst().orElse(null);
     }
 
     public void changeSideTask(Player player, byte level) {
-        if (player.playerTask.sideTask.leftTask > 0) {
-            player.playerTask.sideTask.reset();
-            SideTaskTemplate temp = Manager.SIDE_TASKS_TEMPLATE
-                    .get(Util.nextInt(0, Manager.SIDE_TASKS_TEMPLATE.size() - 1));
-            player.playerTask.sideTask.template = temp;
-            player.playerTask.sideTask.maxCount = Util.nextInt(temp.count[level][0], temp.count[level][1]);
-            player.playerTask.sideTask.leftTask--;
-            player.playerTask.sideTask.level = level;
-            player.playerTask.sideTask.receivedTime = System.currentTimeMillis();
+        synchronized (player) {
+            var task = player.playerTask.sideTask; task.refreshDay(System.currentTimeMillis());
+            if (player.isUseMaBaoVe || level < ConstTask.EASY || level > ConstTask.HELL || task.template != null) return;
+            if (task.leftTask <= 0) {
+                Service.gI().sendThongBao(player, "Bạn đã nhận hết nhiệm vụ hôm nay. Hãy chờ tới ngày mai rồi nhận tiếp"); return;
+            }
+            List<SideTaskTemplate> available = Manager.SIDE_TASKS_TEMPLATE.stream().filter(template -> template.count != null
+                    && level < template.count.length && template.count[level] != null && template.count[level].length >= 2
+                    && template.count[level][0] > 0 && template.count[level][1] >= template.count[level][0]).toList();
+            if (available.isEmpty()) return;
+            SideTaskTemplate template = available.get(Util.nextInt(0, available.size() - 1));
+            int goal = Util.nextInt(template.count[level][0], template.count[level][1]);
+            task.reset(); task.template = template; task.maxCount = goal;
+            task.leftTask--; task.level = level; task.receivedTime = System.currentTimeMillis();
             NpcService.gI().createTutorial(player, NpcService.gI().getAvatar(ConstNpc.BO_MONG),
-                    "Nhiệm vụ cấp độ " + player.playerTask.sideTask.getLevel() + ":\b"
-                            + player.playerTask.sideTask.getName() + "\b"
-                            + "Hiện tại đã hoàn thành: "
-                            + player.playerTask.sideTask.count + "/"
-                            + player.playerTask.sideTask.maxCount + "\b"
-                            + "Thời gian nhận nhiệm vụ: 0 giây trước");
+                    "Nhiệm vụ cấp độ " + task.getLevel() + ":\b" + task.getName()
+                    + "\bHiện tại đã hoàn thành: " + task.count + "/" + task.maxCount);
             send_text_time_nhiem_vu(player);
-        } else {
-            Service.getInstance().sendThongBao(player,
-                    "Bạn đã nhận hết nhiệm vụ hôm nay. Hãy chờ tới ngày mai rồi nhận tiếp");
         }
     }
 
     public void send_text_time_nhiem_vu(Player player) {
+        player.playerTask.sideTask.refreshDay(System.currentTimeMillis());
         if (player.playerTask.sideTask.template != null) {
             ItemTimeService.gI().sendTextTime(player, TEXT_NHIEM_VU_HANG_NGAY,
                     "Nhiệm vụ hằng ngày: " + player.playerTask.sideTask.getName() + " ("
@@ -3048,13 +3068,19 @@ public class TaskService {
     }
 
     public void removeSideTask(Player player) {
-        Service.getInstance().sendThongBao(player,
-                "Nhiệm vụ là " + player.playerTask.sideTask.getName() + " đã bị hủy bỏ");
-        player.playerTask.sideTask.reset();
+        synchronized (player) {
+            player.playerTask.sideTask.refreshDay(System.currentTimeMillis());
+            if (player.isUseMaBaoVe || player.playerTask.sideTask.template == null) return;
+            Service.getInstance().sendThongBao(player,
+                    "Nhiệm vụ là " + player.playerTask.sideTask.getName() + " đã bị hủy bỏ");
+            player.playerTask.sideTask.reset();
+        }
     }
+
 
     public void paySideTask(Player player) {
         synchronized (player) {
+            player.playerTask.sideTask.refreshDay(System.currentTimeMillis());
             if (player.isUseMaBaoVe || player.playerTask.sideTask.template == null) return;
             if (!player.playerTask.sideTask.isDone()) {
                 Service.gI().sendThongBao(player, "Bạn chưa hoàn thành nhiệm vụ"); return;
@@ -3090,78 +3116,95 @@ public class TaskService {
     }
 
     public void checkDoneSideTaskKillMob(Player player, Mob mob) {
-        if (player.playerTask.sideTask.template != null) {
-            if ((player.playerTask.sideTask.template.id == 0 && mob.tempId == ConstMob.KHUNG_LONG)
-                    || (player.playerTask.sideTask.template.id == 1 && mob.tempId == ConstMob.LON_LOI)
-                    || (player.playerTask.sideTask.template.id == 2 && mob.tempId == ConstMob.QUY_DAT)
-                    || (player.playerTask.sideTask.template.id == 3 && mob.tempId == ConstMob.KHUNG_LONG_ME)
-                    || (player.playerTask.sideTask.template.id == 4 && mob.tempId == ConstMob.LON_LOI_ME)
-                    || (player.playerTask.sideTask.template.id == 5 && mob.tempId == ConstMob.QUY_DAT_ME)
-                    || (player.playerTask.sideTask.template.id == 6 && mob.tempId == ConstMob.THAN_LAN_BAY)
-                    || (player.playerTask.sideTask.template.id == 7 && mob.tempId == ConstMob.PHI_LONG)
-                    || (player.playerTask.sideTask.template.id == 8 && mob.tempId == ConstMob.QUY_BAY)
-                    || (player.playerTask.sideTask.template.id == 9 && mob.tempId == ConstMob.THAN_LAN_ME)
-                    || (player.playerTask.sideTask.template.id == 10 && mob.tempId == ConstMob.PHI_LONG_ME)
-                    || (player.playerTask.sideTask.template.id == 11 && mob.tempId == ConstMob.QUY_BAY_ME)
-                    || (player.playerTask.sideTask.template.id == 12 && mob.tempId == ConstMob.HEO_RUNG)
-                    || (player.playerTask.sideTask.template.id == 13 && mob.tempId == ConstMob.HEO_DA_XANH)
-                    || (player.playerTask.sideTask.template.id == 14 && mob.tempId == ConstMob.HEO_XAYDA)
-                    || (player.playerTask.sideTask.template.id == 15 && mob.tempId == ConstMob.OC_MUON_HON)
-                    || (player.playerTask.sideTask.template.id == 16 && mob.tempId == ConstMob.OC_SEN)
-                    || (player.playerTask.sideTask.template.id == 17 && mob.tempId == ConstMob.HEO_XAYDA_ME)
-                    || (player.playerTask.sideTask.template.id == 18 && mob.tempId == ConstMob.KHONG_TAC)
-                    || (player.playerTask.sideTask.template.id == 19 && mob.tempId == ConstMob.QUY_DAU_TO)
-                    || (player.playerTask.sideTask.template.id == 20 && mob.tempId == ConstMob.QUY_DIA_NGUC)
-                    || (player.playerTask.sideTask.template.id == 21 && mob.tempId == ConstMob.HEO_RUNG_ME)
-                    || (player.playerTask.sideTask.template.id == 22 && mob.tempId == ConstMob.HEO_XANH_ME)
-                    || (player.playerTask.sideTask.template.id == 23 && mob.tempId == ConstMob.ALIEN)
-                    || (player.playerTask.sideTask.template.id == 24 && mob.tempId == ConstMob.TAMBOURINE)
-                    || (player.playerTask.sideTask.template.id == 25 && mob.tempId == ConstMob.DRUM)
-                    || (player.playerTask.sideTask.template.id == 26 && mob.tempId == ConstMob.AKKUMAN)
-                    || (player.playerTask.sideTask.template.id == 27 && mob.tempId == ConstMob.NAPPA)
-                    || (player.playerTask.sideTask.template.id == 28 && mob.tempId == ConstMob.SOLDIER)
-                    || (player.playerTask.sideTask.template.id == 29 && mob.tempId == ConstMob.APPULE)
-                    || (player.playerTask.sideTask.template.id == 30 && mob.tempId == ConstMob.RASPBERRY)
-                    || (player.playerTask.sideTask.template.id == 31 && mob.tempId == ConstMob.THAN_LAN_XANH)
-                    || (player.playerTask.sideTask.template.id == 32 && mob.tempId == ConstMob.QUY_DAU_NHON)
-                    || (player.playerTask.sideTask.template.id == 33 && mob.tempId == ConstMob.QUY_DAU_VANG)
-                    || (player.playerTask.sideTask.template.id == 34 && mob.tempId == ConstMob.QUY_DA_TIM)
-                    || (player.playerTask.sideTask.template.id == 35 && mob.tempId == ConstMob.QUY_GIA)
-                    || (player.playerTask.sideTask.template.id == 36 && mob.tempId == ConstMob.CA_SAU)
-                    || (player.playerTask.sideTask.template.id == 37 && mob.tempId == ConstMob.DOI_DA_XANH)
-                    || (player.playerTask.sideTask.template.id == 38 && mob.tempId == ConstMob.QUY_CHIM)
-                    || (player.playerTask.sideTask.template.id == 39 && mob.tempId == ConstMob.LINH_DAU_TROC)
-                    || (player.playerTask.sideTask.template.id == 40 && mob.tempId == ConstMob.LINH_TAI_DAI)
-                    || (player.playerTask.sideTask.template.id == 41 && mob.tempId == ConstMob.LINH_VU_TRU)
-                    || (player.playerTask.sideTask.template.id == 42 && mob.tempId == ConstMob.KHI_LONG_DEN)
-                    || (player.playerTask.sideTask.template.id == 43 && mob.tempId == ConstMob.KHI_GIAP_SAT)
-                    || (player.playerTask.sideTask.template.id == 44 && mob.tempId == ConstMob.KHI_LONG_DO)
-                    || (player.playerTask.sideTask.template.id == 45 && mob.tempId == ConstMob.KHI_LONG_VANG)
-                    || (player.playerTask.sideTask.template.id == 46 && mob.tempId == ConstMob.XEN_CON_CAP_1)
-                    || (player.playerTask.sideTask.template.id == 47 && mob.tempId == ConstMob.XEN_CON_CAP_2)
-                    || (player.playerTask.sideTask.template.id == 48 && mob.tempId == ConstMob.XEN_CON_CAP_3)
-                    || (player.playerTask.sideTask.template.id == 49 && mob.tempId == ConstMob.XEN_CON_CAP_4)
-                    || (player.playerTask.sideTask.template.id == 50 && mob.tempId == ConstMob.XEN_CON_CAP_5)
-                    || (player.playerTask.sideTask.template.id == 51 && mob.tempId == ConstMob.XEN_CON_CAP_6)
-                    || (player.playerTask.sideTask.template.id == 52 && mob.tempId == ConstMob.XEN_CON_CAP_7)
-                    || (player.playerTask.sideTask.template.id == 53 && mob.tempId == ConstMob.XEN_CON_CAP_8)
-                    || (player.playerTask.sideTask.template.id == 54 && mob.tempId == ConstMob.TAI_TIM)
-                    || (player.playerTask.sideTask.template.id == 55 && mob.tempId == ConstMob.ABO)
-                    || (player.playerTask.sideTask.template.id == 56 && mob.tempId == ConstMob.KADO)
-                    || (player.playerTask.sideTask.template.id == 57 && mob.tempId == ConstMob.DA_XANH)) {
-                player.playerTask.sideTask.count++;
-                notifyProcessSideTask(player);
+        if (player == null || player.isBoss || player.isPet || player.isMiniPet || mob == null) return;
+        synchronized (player) {
+            player.playerTask.sideTask.refreshDay(System.currentTimeMillis());
+            if (player.playerTask.sideTask.template != null && !player.playerTask.sideTask.isDone()
+                    && player.playerTask.sideTask.maxCount > 0) {
+                if ((player.playerTask.sideTask.template.id == 0 && mob.tempId == ConstMob.KHUNG_LONG)
+                        || (player.playerTask.sideTask.template.id == 1 && mob.tempId == ConstMob.LON_LOI)
+                        || (player.playerTask.sideTask.template.id == 2 && mob.tempId == ConstMob.QUY_DAT)
+                        || (player.playerTask.sideTask.template.id == 3 && mob.tempId == ConstMob.KHUNG_LONG_ME)
+                        || (player.playerTask.sideTask.template.id == 4 && mob.tempId == ConstMob.LON_LOI_ME)
+                        || (player.playerTask.sideTask.template.id == 5 && mob.tempId == ConstMob.QUY_DAT_ME)
+                        || (player.playerTask.sideTask.template.id == 6 && mob.tempId == ConstMob.THAN_LAN_BAY)
+                        || (player.playerTask.sideTask.template.id == 7 && mob.tempId == ConstMob.PHI_LONG)
+                        || (player.playerTask.sideTask.template.id == 8 && mob.tempId == ConstMob.QUY_BAY)
+                        || (player.playerTask.sideTask.template.id == 9 && mob.tempId == ConstMob.THAN_LAN_ME)
+                        || (player.playerTask.sideTask.template.id == 10 && mob.tempId == ConstMob.PHI_LONG_ME)
+                        || (player.playerTask.sideTask.template.id == 11 && mob.tempId == ConstMob.QUY_BAY_ME)
+                        || (player.playerTask.sideTask.template.id == 12 && mob.tempId == ConstMob.HEO_RUNG)
+                        || (player.playerTask.sideTask.template.id == 13 && mob.tempId == ConstMob.HEO_DA_XANH)
+                        || (player.playerTask.sideTask.template.id == 14 && mob.tempId == ConstMob.HEO_XAYDA)
+                        || (player.playerTask.sideTask.template.id == 15 && mob.tempId == ConstMob.OC_MUON_HON)
+                        || (player.playerTask.sideTask.template.id == 16 && mob.tempId == ConstMob.OC_SEN)
+                        || (player.playerTask.sideTask.template.id == 17 && mob.tempId == ConstMob.HEO_XAYDA_ME)
+                        || (player.playerTask.sideTask.template.id == 18 && mob.tempId == ConstMob.KHONG_TAC)
+                        || (player.playerTask.sideTask.template.id == 19 && mob.tempId == ConstMob.QUY_DAU_TO)
+                        || (player.playerTask.sideTask.template.id == 20 && mob.tempId == ConstMob.QUY_DIA_NGUC)
+                        || (player.playerTask.sideTask.template.id == 21 && mob.tempId == ConstMob.HEO_RUNG_ME)
+                        || (player.playerTask.sideTask.template.id == 22 && mob.tempId == ConstMob.HEO_XANH_ME)
+                        || (player.playerTask.sideTask.template.id == 23 && mob.tempId == ConstMob.ALIEN)
+                        || (player.playerTask.sideTask.template.id == 24 && mob.tempId == ConstMob.TAMBOURINE)
+                        || (player.playerTask.sideTask.template.id == 25 && mob.tempId == ConstMob.DRUM)
+                        || (player.playerTask.sideTask.template.id == 26 && mob.tempId == ConstMob.AKKUMAN)
+                        || (player.playerTask.sideTask.template.id == 27 && mob.tempId == ConstMob.NAPPA)
+                        || (player.playerTask.sideTask.template.id == 28 && mob.tempId == ConstMob.SOLDIER)
+                        || (player.playerTask.sideTask.template.id == 29 && mob.tempId == ConstMob.APPULE)
+                        || (player.playerTask.sideTask.template.id == 30 && mob.tempId == ConstMob.RASPBERRY)
+                        || (player.playerTask.sideTask.template.id == 31 && mob.tempId == ConstMob.THAN_LAN_XANH)
+                        || (player.playerTask.sideTask.template.id == 32 && mob.tempId == ConstMob.QUY_DAU_NHON)
+                        || (player.playerTask.sideTask.template.id == 33 && mob.tempId == ConstMob.QUY_DAU_VANG)
+                        || (player.playerTask.sideTask.template.id == 34 && mob.tempId == ConstMob.QUY_DA_TIM)
+                        || (player.playerTask.sideTask.template.id == 35 && mob.tempId == ConstMob.QUY_GIA)
+                        || (player.playerTask.sideTask.template.id == 36 && mob.tempId == ConstMob.CA_SAU)
+                        || (player.playerTask.sideTask.template.id == 37 && mob.tempId == ConstMob.DOI_DA_XANH)
+                        || (player.playerTask.sideTask.template.id == 38 && mob.tempId == ConstMob.QUY_CHIM)
+                        || (player.playerTask.sideTask.template.id == 39 && mob.tempId == ConstMob.LINH_DAU_TROC)
+                        || (player.playerTask.sideTask.template.id == 40 && mob.tempId == ConstMob.LINH_TAI_DAI)
+                        || (player.playerTask.sideTask.template.id == 41 && mob.tempId == ConstMob.LINH_VU_TRU)
+                        || (player.playerTask.sideTask.template.id == 42 && mob.tempId == ConstMob.KHI_LONG_DEN)
+                        || (player.playerTask.sideTask.template.id == 43 && mob.tempId == ConstMob.KHI_GIAP_SAT)
+                        || (player.playerTask.sideTask.template.id == 44 && mob.tempId == ConstMob.KHI_LONG_DO)
+                        || (player.playerTask.sideTask.template.id == 45 && mob.tempId == ConstMob.KHI_LONG_VANG)
+                        || (player.playerTask.sideTask.template.id == 46 && mob.tempId == ConstMob.XEN_CON_CAP_1)
+                        || (player.playerTask.sideTask.template.id == 47 && mob.tempId == ConstMob.XEN_CON_CAP_2)
+                        || (player.playerTask.sideTask.template.id == 48 && mob.tempId == ConstMob.XEN_CON_CAP_3)
+                        || (player.playerTask.sideTask.template.id == 49 && mob.tempId == ConstMob.XEN_CON_CAP_4)
+                        || (player.playerTask.sideTask.template.id == 50 && mob.tempId == ConstMob.XEN_CON_CAP_5)
+                        || (player.playerTask.sideTask.template.id == 51 && mob.tempId == ConstMob.XEN_CON_CAP_6)
+                        || (player.playerTask.sideTask.template.id == 52 && mob.tempId == ConstMob.XEN_CON_CAP_7)
+                        || (player.playerTask.sideTask.template.id == 53 && mob.tempId == ConstMob.XEN_CON_CAP_8)
+                        || (player.playerTask.sideTask.template.id == 54 && mob.tempId == ConstMob.TAI_TIM)
+                        || (player.playerTask.sideTask.template.id == 55 && mob.tempId == ConstMob.ABO)
+                        || (player.playerTask.sideTask.template.id == 56 && mob.tempId == ConstMob.KADO)
+                        || (player.playerTask.sideTask.template.id == 57 && mob.tempId == ConstMob.DA_XANH)) {
+                    addSideTaskProgress(player, 1);
+                }
             }
         }
     }
 
+
     public void checkDoneSideTaskPickItem(Player player, ItemMap item) {
-        if (player.playerTask.sideTask.template != null) {
-            if ((player.playerTask.sideTask.template.id == 58 && item.itemTemplate.type == 9)) {
-                player.playerTask.sideTask.count += item.quantity;
-                notifyProcessSideTask(player);
+        if (player == null || player.isBoss || player.isPet || player.isMiniPet || item == null || item.quantity <= 0) return;
+        synchronized (player) {
+            player.playerTask.sideTask.refreshDay(System.currentTimeMillis());
+            if (player.playerTask.sideTask.template != null && !player.playerTask.sideTask.isDone()
+                    && player.playerTask.sideTask.maxCount > 0) {
+                if ((player.playerTask.sideTask.template.id == 58 && item.itemTemplate.type == 9)) {
+                    addSideTaskProgress(player, item.quantity);
+                }
             }
         }
+    }
+
+
+    private void addSideTaskProgress(Player player, int amount) {
+        if (amount <= 0) return;
+        var task = player.playerTask.sideTask;
+        task.count = (int)Math.min(task.maxCount, Math.max(0L, task.count) + amount);
+        notifyProcessSideTask(player);
     }
 
     private void notifyProcessSideTask(Player player) {

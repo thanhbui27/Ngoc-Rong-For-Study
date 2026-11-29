@@ -88,7 +88,6 @@ public class UseItem {
             switch (type) {
                 case ITEM_BOX_TO_BODY_OR_BAG:
                     InventoryService.gI().itemBoxToBodyOrBag(player, index);
-                    TaskService.gI().checkDoneTaskGetItemBox(player);
                     break;
                 case ITEM_BAG_TO_BOX:
                     InventoryService.gI().itemBagToBox(player, index);

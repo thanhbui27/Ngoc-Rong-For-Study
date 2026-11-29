@@ -195,9 +195,6 @@ public class SkillService {
                 if (player.mobMe != null) {
                     player.mobMe.attack(plTarget, mobTarget);
                 }
-                if (player.id >= 0) {
-                    player.playerTask.achivements.get(ConstAchive.NOI_CONG_CAO_CUONG).count++;
-                }
                 affterUseSkill(player, player.playerSkill.skillSelect.template.id);
                 break;
             // ******************************************************************
@@ -520,9 +517,6 @@ public class SkillService {
                 break;
             }
         }
-        if (!player.playerTask.achivements.isEmpty()) {
-            player.playerTask.achivements.get(ConstAchive.KY_NANG_THANH_THAO).count++;
-        }
     }
 
     private boolean useSkillBuffToPlayer(Player player, Player plTarget) {
@@ -802,6 +796,11 @@ public class SkillService {
         }
         setMpAffterUseSkill(player);
         setLastTimeUseSkill(player, skillId);
+        if (skillId == Skill.KAMEJOKO || skillId == Skill.MASENKO || skillId == Skill.ANTOMIC)
+            player.playerTask.addAchievementProgress(ConstAchive.NOI_CONG_CAO_CUONG, 1);
+        if (skillId != Skill.DRAGON && skillId != Skill.DEMON && skillId != Skill.GALICK
+                && skillId != Skill.KAMEJOKO && skillId != Skill.MASENKO && skillId != Skill.ANTOMIC && skillId != Skill.LIEN_HOAN)
+            player.playerTask.addAchievementProgress(ConstAchive.KY_NANG_THANH_THAO, 1);
     }
 
     private void setMpAffterUseSkill(Player player) {

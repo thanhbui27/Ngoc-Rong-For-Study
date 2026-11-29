@@ -598,7 +598,11 @@ public class GodGK {
                         achivement.setCount(Integer.parseInt(dataObject.get("count").toString()));
                         achivement.setFinish(Integer.parseInt(dataObject.get("finish").toString()) == 1);
                         achivement.setReceive(Integer.parseInt(dataObject.get("receive").toString()) == 1);
+                        if (dataObject.get("defeated_players") instanceof JSONArray defeatedPlayers) {
+                            for (Object defeatedId : defeatedPlayers) achivement.getDefeatedPlayers().add(Long.parseLong(defeatedId.toString()));
+                        }
                         AchivementTemplate a = AchiveManager.getInstance().findByID(achivement.getId());
+                        if (a == null || player.playerTask.achivements.stream().anyMatch(existing -> existing.getId() == achivement.getId())) continue;
                         achivement.setName(a.getName());
                         achivement.setDetail(a.getDetail());
                         achivement.setMaxCount(a.getMaxCount());
@@ -607,11 +611,10 @@ public class GodGK {
                     }
 
                     List<AchivementTemplate> listAchivements = AchiveManager.getInstance().getList();
-                    if (dataArray.size() < listAchivements.size()) { // add thêm nhiệm vụ khi có nhiệm vụ mới
-                        for (int i = dataArray.size(); i < listAchivements.size(); i++) {
-                            AchivementTemplate a = AchiveManager.getInstance().findByID(i);
+                    { // Add missing IDs even when saved achievements are not in template order.
+                        for (AchivementTemplate a : listAchivements) {
                             Achivement achivement = new Achivement();
-                            if (a != null) {
+                            if (a != null && player.playerTask.achivements.stream().noneMatch(existing -> existing.getId() == a.getId())) {
                                 achivement.setId(a.getId());
                                 achivement.setCount(0);
                                 achivement.setFinish(false);
@@ -847,7 +850,7 @@ public class GodGK {
                     }
                     if (session.ruby > 0) {
                         player.inventory.ruby += session.ruby;
-                        player.playerTask.achivements.get(ConstAchive.LAN_DAU_NAP_NGOC).count += session.ruby;
+                        player.playerTask.addAchievementProgress(ConstAchive.LAN_DAU_NAP_NGOC, session.ruby);
                         PlayerDAO.subRuby(player, session.userId, session.ruby);
                     }
                     player.nPoint.hp = plHp;

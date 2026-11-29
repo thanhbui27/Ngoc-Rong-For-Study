@@ -854,8 +854,7 @@ public class ShopService {
                         }
                         InventoryService.gI().sendItemBags(pl);
                     }
-                    if (pl.playerTask.achivements.size() > ConstAchive.TRUM_NHAT_VE_CHAI)
-                        pl.playerTask.achivements.get(ConstAchive.TRUM_NHAT_VE_CHAI).count++;
+                    pl.playerTask.addAchievementProgress(ConstAchive.TRUM_NHAT_VE_CHAI, 1);
                     if (where == 0) Service.gI().point(pl);
                     PlayerService.gI().sendInfoHpMpMoney(pl);
                     Service.getInstance().sendThongBao(pl, "Đã bán " + item.template.name

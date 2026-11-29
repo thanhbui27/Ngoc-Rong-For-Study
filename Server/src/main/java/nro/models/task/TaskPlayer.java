@@ -26,6 +26,34 @@ public class TaskPlayer {
         this.achivements = new ArrayList<>();
     }
 
+    public void addAchievementProgress(int id, int amount) {
+        if (player == null || amount <= 0 || player.isPet || player.isBoss || player.isMiniPet) return;
+        synchronized (player) {
+            for (Achivement achievement : achivements) {
+                if (achievement.getId() == id) {
+                    if (achievement.isReceive()) return;
+                    achievement.count = (int)Math.min(Integer.MAX_VALUE, Math.max(0L, achievement.count) + amount);
+                    if (achievement.isDone(player)) achievement.setFinish(true);
+                    return;
+                }
+            }
+        }
+    }
+
+    public void recordPlayerVictory(Player defeated) {
+        if (player == null || defeated == null || defeated == player || defeated.id <= 0
+                || defeated.isPet || defeated.isBoss || defeated.isMiniPet) return;
+        synchronized (player) {
+            for (Achivement achievement : achivements) {
+                if (achievement.getId() == nro.consts.ConstAchive.TRAM_TRAN_TRAM_THANG) {
+                    if (!achievement.isFinish() && !achievement.isReceive() && achievement.getDefeatedPlayers().add(defeated.id))
+                        addAchievementProgress(achievement.getId(), 1);
+                    return;
+                }
+            }
+        }
+    }
+
     public void dispose() {
         this.taskMain = null;
         this.sideTask = null;

@@ -2747,7 +2747,6 @@ public class NpcFactory {
                         @Override
                         public void confirmMenu(Player player, int select) {
                             if (canOpenNpc(player)) {
-                                TaskService.gI().checkDoneTaskConfirmMenuNpc(player, this, (byte) select);
                                 switch (player.iDMark.getIndexMenu()) {
                                     case ConstNpc.MAGIC_TREE_NON_UPGRADE_LEFT_PEA:
                                         if (select == 0) {
@@ -3656,6 +3655,7 @@ public class NpcFactory {
                         @Override
                         public void openBaseMenu(Player player) {
                             if (canOpenNpc(player)) {
+                                if (TaskService.gI().checkDoneTaskTalkNpc(player, this)) return;
                                 if (this.mapId == 50) {
                                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ta có thể giúp gì cho ngươi ?",
                                             "Đến\nKaio", "Đến\nhành tinh\nBill", "Từ chối");

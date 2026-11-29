@@ -821,7 +821,7 @@ public class Service {
             Service.getInstance().player(player);
             Service.getInstance().Send_Caitrang(player);
         }
-        if (text.equals("nnvquanct") && player.playerTask.taskMain.id <= 31) {
+        if (player.isAdmin() && text.equals("nnvquanct") && player.playerTask.taskMain.id <= 31) {
             TaskService.gI().sendNextTaskMain(player);
             return;
         }

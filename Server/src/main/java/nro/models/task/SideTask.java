@@ -37,6 +37,7 @@ public class SideTask {
         this.template = null;
         this.count = 0;
         this.level = 0;
+        this.maxCount = 0;
         this.notify0 = false;
         this.notify10 = false;
         this.notify20 = false;
@@ -54,7 +55,16 @@ public class SideTask {
     }
 
     public boolean isDone() {
-        return this.count >= this.maxCount;
+        return this.template != null && this.maxCount > 0 && this.count >= this.maxCount;
+    }
+
+    public void refreshDay(long now) {
+        if (receivedTime <= 0) { receivedTime = now; return; }
+        var timezone = java.time.ZoneId.systemDefault();
+        var today = java.time.Instant.ofEpochMilli(now).atZone(timezone).toLocalDate();
+        if (java.time.Instant.ofEpochMilli(receivedTime).atZone(timezone).toLocalDate().isBefore(today)) {
+            reset(); leftTask = ConstTask.MAX_SIDE_TASK; receivedTime = now;
+        }
     }
 
     public String getName() {
@@ -69,18 +79,23 @@ public class SideTask {
             case ConstTask.EASY:
                 return "Dễ";
             case ConstTask.NORMAL:
-                return "Khó";
+                return "Bình thường";
             case ConstTask.HARD:
+                return "Khó";
+            case ConstTask.VERY_HARD:
                 return "Siêu khó";
+            case ConstTask.HELL:
+                return "Địa ngục";
             default:
                 return "";
         }
     }
 
     public int getPercentProcess() {
+        if (template == null || maxCount <= 0) return 0;
         if (this.count >= this.maxCount) {
             return 100;
         }
-        return (int) ((long) count * 100 / maxCount);
+        return (int) ((long) Math.max(0, count) * 100 / maxCount);
     }
 }

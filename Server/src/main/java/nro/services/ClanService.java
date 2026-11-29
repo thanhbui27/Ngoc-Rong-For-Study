@@ -197,7 +197,7 @@ public class ClanService {
                                 InventoryService.gI().sendItemBags(plReceive);
                                 Service.getInstance().sendThongBao(plReceive,
                                         plGive.name + " đã cho bạn " + peaCopy.template.name);
-                                plGive.playerTask.achivements.get(ConstAchive.HO_TRO_DONG_DOI).count++;
+                                plGive.playerTask.addAchievementProgress(ConstAchive.HO_TRO_DONG_DOI, 1);
                                 cmg.receiveDonate++;
                                 clan.sendMessageClan(cmg);
                             } else {

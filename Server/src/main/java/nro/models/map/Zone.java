@@ -5,6 +5,7 @@ import lombok.Setter;
 import nro.consts.ConstMap;
 import nro.consts.ConstMob;
 import nro.consts.ConstTask;
+import nro.consts.ConstAchive;
 import nro.models.boss.Boss;
 import nro.models.item.Item;
 import nro.models.item.ItemOption;
@@ -971,6 +972,14 @@ public class Zone {
 
     public void playerMove(Player player, int x, int y) {
         if (!player.isDie()) {
+            if (!player.isPet && !player.isBoss && !player.isMiniPet && x >= 0 && x < map.mapWidth
+                    && y >= 0 && y < map.mapHeight && player.location.x >= 0 && player.location.x < map.mapWidth
+                    && player.location.y >= 0 && player.location.y < map.mapHeight) {
+                int distance = Util.getDistance(player.location.x, player.location.y, x, y);
+                // Standing still, walking, and map-sized jumps must not count as flight.
+                if (distance > 0 && distance <= 200 && map.yPhysicInTop(x, y) - y > 24)
+                    player.playerTask.addAchievementProgress(ConstAchive.KHINH_CONG_THANH_THAO, distance);
+            }
             if (player.effectSkill.isCharging) {
                 EffectSkillService.gI().stopCharge(player);
             }

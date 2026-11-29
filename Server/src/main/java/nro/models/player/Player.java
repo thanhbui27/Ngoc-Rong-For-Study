@@ -617,7 +617,7 @@ public class Player {
 
     public void doneTask_HoatDong_ChamChi() {
         if (Util.canDoWithTime(lastimelogin2, 3600000)) {
-            this.playerTask.achivements.get(ConstAchive.HOAT_DONG_CHAM_CHI).count++;
+            this.playerTask.addAchievementProgress(ConstAchive.HOAT_DONG_CHAM_CHI, 1);
             lastimelogin2 = System.currentTimeMillis();
         }
     }
@@ -627,14 +627,8 @@ public class Player {
     public long lastTimeSendTextTime;
 
     public void send_text_time_nhiem_vu() {
-        if (this.playerTask.sideTask.template != null) {
-            if (Util.canDoWithTime(lastimelogin3, 60000)) {
-                ItemTimeService.gI().sendTextTime(this, TEXT_NHIEM_VU_HANG_NGAY,
-                        "Nhiệm vụ hằng ngày: " + this.playerTask.sideTask.getName() + " ("
-                                + this.playerTask.sideTask.getPercentProcess() + "%)",
-                        20);
-                lastimelogin3 = System.currentTimeMillis();
-            }
+        if (Util.canDoWithTime(lastimelogin3, 60000)) {
+            synchronized (this) { TaskService.gI().send_text_time_nhiem_vu(this); }
         }
     }
 
@@ -1096,7 +1090,7 @@ public class Player {
                 if (TaskService.gI().getIdTask(plAtt) == ConstTask.TASK_16_0) {
                     TaskService.gI().checkDoneTaskKillPlayer(plAtt);
                 }
-                plAtt.playerTask.achivements.get(ConstAchive.TRAM_TRAN_TRAM_THANG).count++;
+                plAtt.playerTask.recordPlayerVictory(this);
             }
         }
         if (this.effectSkin.isSocola) {

@@ -9,6 +9,8 @@ import nro.utils.Util;
 import nro.server.io.Message;
 import nro.services.InventoryService;
 import nro.services.PlayerService;
+import nro.services.TaskService;
+import nro.consts.ConstTask;
 import nro.utils.Log;
 
 /**
@@ -102,7 +104,7 @@ public class MagicTree {
             if (Util.canDoWithTime(lastTimeUpgrade, getTimeUpgrade())) {
                 if (this.level < MAX_LEVEL) {
                     this.level++;
-                    player.playerTask.achivements.get(ConstAchive.NONG_DAN_CHAM_CHI).count++;
+                    player.playerTask.addAchievementProgress(ConstAchive.NONG_DAN_CHAM_CHI, 1);
                 }
                 this.isUpgrade = false;
             }
@@ -178,6 +180,7 @@ public class MagicTree {
                 return;
             }
             this.lastTimeHarvest = System.currentTimeMillis();
+            TaskService.gI().doneTask(player, ConstTask.TASK_0_4);
             InventoryService.gI().sendItemBags(player);
             InventoryService.gI().sendItemBox(player);
             Message msg;

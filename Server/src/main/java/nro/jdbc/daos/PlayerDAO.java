@@ -693,6 +693,11 @@ public class PlayerDAO {
                         jobj.put("count", a.getCount());
                         jobj.put("finish", a.isFinish() ? 1 : 0);
                         jobj.put("receive", a.isReceive() ? 1 : 0);
+                        if (!a.getDefeatedPlayers().isEmpty()) {
+                            JSONArray defeatedPlayers = new JSONArray();
+                            defeatedPlayers.addAll(a.getDefeatedPlayers());
+                            jobj.put("defeated_players", defeatedPlayers);
+                        }
                         dataAchive.add(jobj);
                     }
                     String achive = dataAchive.toJSONString();

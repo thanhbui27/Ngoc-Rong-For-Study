@@ -1155,6 +1155,7 @@ public class InventoryService {
             msg.writer().writeByte(1);
             player.sendMessage(msg);
             msg.cleanup();
+            TaskService.gI().checkDoneTaskGetItemBox(player);
         } catch (Exception e) {
         }
     }
