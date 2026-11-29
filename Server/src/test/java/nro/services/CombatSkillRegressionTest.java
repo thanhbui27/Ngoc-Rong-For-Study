@@ -485,4 +485,21 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
         } finally {release.countDown();assertTrue(announced.await(5,java.util.concurrent.TimeUnit.SECONDS));arena.removePlayer(boss);nro.models.boss.BossManager.gI().removeBoss(boss);}
     }
 
+    @Test public void phaseRewardFailureStillAdvancesLifecycleWithoutAllowingASecondClaim() {
+        class PhaseBoss extends nro.models.boss.Boss {
+            int claims;
+            PhaseBoss(){super(-900995,nro.models.boss.BossData.builder().name("fixture").typeHp(HP_NORMAL).typeDame(DAME_NORMAL).hp(new int[][]{{1000}}).dame(1).outfit(new short[]{0,0,0}).skillTemp(new int[][]{}).build());typeBosses=List.of(1,2);bossType=1;}
+            boolean waitingForNextPhase(){return status==IDLE;}
+            @Override public void rewards(Player p){assertFalse(Thread.holdsLock(nPoint));claims++;throw new IllegalStateException("Synthetic phase reward failure");}
+            @Override public void initTalk(){} @Override public void idle(){} @Override public void checkPlayerDie(Player p){}
+        }
+        PhaseBoss boss=new PhaseBoss();
+        try {
+            initialize(boss,arena);Player attacker=player();
+            assertThrows(IllegalStateException.class,()->boss.injured(attacker,10000,true,false));
+            assertTrue(boss.waitingForNextPhase());assertEquals(1,boss.nPoint.hp);assertEquals(1,boss.claims);
+            assertEquals(0,boss.injured(attacker,10000,true,false));assertEquals(1,boss.claims);
+        } finally {arena.removePlayer(boss);nro.models.boss.BossManager.gI().removeBoss(boss);}
+    }
+
 }

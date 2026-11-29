@@ -358,7 +358,6 @@ public abstract class Boss extends Player implements BossInterface {
             rewards(attacker);
             notifyPlayeKill(attacker);
         }
-        changeToIdle();
     }
 
     private Injury applyBossInjury(int damage, Player attacker) {
@@ -374,7 +373,13 @@ public abstract class Boss extends Player implements BossInterface {
                 injury = applyInjury(damage);
             }
         }
-        if (advance) rewardNextPhase(attacker);
+        if (advance) {
+            try {
+                rewardNextPhase(attacker);
+            } finally {
+                changeToIdle();
+            }
+        }
         return injury;
     }
 
