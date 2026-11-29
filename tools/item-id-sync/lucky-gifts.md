@@ -58,10 +58,17 @@ unchanged. The otter already exists in that reference at current ID 1682.
 
 The cloud's visible mount layer is an exact copy of original icon 14203 at each
 zoom, with a transparent rear layer and one frame registered for each layer.
-The dinosaur's flag 144 uses original icon 14242 as a static frame. No animation
-is invented and no neighbouring dinosaur/pet model is substituted. Occupied new
+V44 corrects the dinosaur's flag 144: V42's inventory-icon fallback is replaced
+by original source frames 14243–14246, downloaded at all four native zoom levels
+from server 14 (`27.0.12.16:18001`). Their transparent canvas is retained byte for
+byte: the native back anchor needs that padding to place the flying dinosaur
+beside its owner. The inventory still uses icon 14242. No artwork is generated
+or resized, and no neighbouring dinosaur/pet model is substituted. Occupied new
 item IDs, flag 144 or the mount-44 asset names abort V42 rather than overwriting
 an existing visual identity. The migration runner rolls back this DML transaction.
+V44 changes only the known static fallback for item 3094/flag 144; item IDs,
+equipment type/slot, owned copies, options and combo bonuses remain unchanged.
+Clients retaining the old flag image in memory need to restart to reload it.
 
 V43 enables the Pan/Gohan combination: wearing Pan and five active Gohan-set
 pieces adds 20% attack and 50% drop luck. The ordinary Gohan set bonuses remain

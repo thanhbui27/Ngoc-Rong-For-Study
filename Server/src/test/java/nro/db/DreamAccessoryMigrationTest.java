@@ -53,6 +53,26 @@ public class DreamAccessoryMigrationTest {
                 assertTrue(rows.next());
                 assertEquals(2, rows.getInt(1));
             }
+            String repair = Files.readString(Path.of("../db/migrations/V44__restore_dream_dinosaur_original_frames.sql"))
+                    .replaceAll("(?m)^--.*$", "");
+            sql.execute("INSERT INTO flag_bag VALUES(145,'Another flag',14242,'14242',-1,-1)");
+            for (int run = 0; run < 2; run++) {
+                sql.execute(repair);
+                try (var rows = sql.executeQuery("SELECT icon_data FROM flag_bag WHERE id=144")) {
+                    assertTrue(rows.next());
+                    assertEquals("14243,14244,14245,14246", rows.getString(1));
+                }
+                try (var rows = sql.executeQuery("SELECT icon_data FROM flag_bag WHERE id=145")) {
+                    assertTrue(rows.next());
+                    assertEquals("14242", rows.getString(1));
+                }
+            }
+            sql.execute("UPDATE flag_bag SET icon_data='custom' WHERE id=144");
+            sql.execute(repair);
+            try (var rows = sql.executeQuery("SELECT icon_data FROM flag_bag WHERE id=144")) {
+                assertTrue(rows.next());
+                assertEquals("custom", rows.getString(1));
+            }
             // A pre-existing flag identity must abort and roll back new items.
             sql.execute("DELETE FROM item_template WHERE id IN(3093,3094)");
             sql.execute("UPDATE flag_bag SET NAME='owned flag' WHERE id=144");
@@ -71,6 +91,29 @@ public class DreamAccessoryMigrationTest {
                 assertTrue(rows.next());
                 assertEquals("owned flag", rows.getString(1));
             }
+        }
+    }
+
+    @Test public void dinosaurUsesFourDistinctOriginalPaddedFramesAtEveryNativeZoom() throws Exception {
+        for (int zoom = 1; zoom <= 4; zoom++) {
+            var hashes = new java.util.HashSet<Integer>();
+            for (int frame = 14243; frame <= 14246; frame++) {
+                Path path = Path.of("resources/normal/image/" + zoom + "/icon/" + frame + ".png");
+                hashes.add(Arrays.hashCode(Files.readAllBytes(path)));
+                var image = ImageIO.read(path.toFile());
+                assertEquals(116 * zoom, image.getWidth());
+                assertEquals(105 * zoom, image.getHeight());
+                int visible = 0;
+                for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++) {
+                    if ((image.getRGB(x, y) >>> 24) == 0) continue;
+                    visible++;
+                    // The source's lower/right padding offsets the native centred
+                    // back anchor; cropping it would hide the pet behind its owner.
+                    assertTrue(x < image.getWidth() / 2 && y < image.getHeight() / 2);
+                }
+                assertTrue(visible > 0);
+            }
+            assertEquals(4, hashes.size());
         }
     }
 
