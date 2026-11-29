@@ -1997,16 +1997,10 @@ public class NpcFactory {
                                             case 0:
                                                 createOtherMenu(player, ConstNpc.CHUC_NANG_SAO_PHA_LE,
                                                         "Ta có thể giúp gì cho ngươi?", "Ép sao\ntrang bị",
-                                                        "Pha lê\nhóa\ntrang bị");
+                                                        "Pha lê\nhóa\ntrang bị", "Nâng cấp\nSao pha lê",
+                                                        "Đánh bóng\nSao pha lê", "Cường hóa\nlỗ sao\npha lê",
+                                                        "Tạo đá\nHematite");
                                                 return;
-                                            /*
-                                             * createOtherMenu(player, ConstNpc.CHUC_NANG_SAO_PHA_LE,
-                                             * "Ta có thể giúp gì cho ngươi?", "Ép sao\ntrang bị",
-                                             * "Pha lê\nhóa\ntrang bị", "Nâng cấp\nSao pha lê",
-                                             * "Đánh bóng\nSao pha lê", "Cường hóa\nlỗ sao\npha lê",
-                                             * "Tạo đá\nHematite");
-                                             * return;
-                                             */
                                             case 1:
                                                 createOtherMenu(player, ConstNpc.MENU_CHUYEN_HOA_SKH,
                                                         "Ta sẽ nâng trang bị hủy diệt của người\nlên một tầm cao mới hoàn toàn khác",

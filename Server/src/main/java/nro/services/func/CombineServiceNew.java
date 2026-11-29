@@ -45,6 +45,7 @@ public class CombineServiceNew {
 
     private static final byte MAX_STAR_ITEM = 8;
     private static final byte MAX_LEVEL_ITEM = 7;
+    static final int CUONG_HOA_SPL_OPTION = 270;
 
     private static final byte OPEN_TAB_COMBINE = 0;
     private static final byte REOPEN_TAB_COMBINE = 1;
@@ -140,12 +141,6 @@ public class CombineServiceNew {
     public void openTabCombine(Player player, int type) {
         synchronized (player) {
             player.combineNew.setTypeCombine(type);
-            if (type == NANG_CAP_SAO_PHA_LE || type == DANH_BONG_SAO_PHA_LE
-                    || type == CUONG_HOA_LO_SAO_PHA_LE || type == TAO_DA_HEMATILE) {
-                player.iDMark.setIndexMenu(ConstNpc.IGNORE_MENU);
-                Service.getInstance().sendThongBao(player, "Chức năng này hiện chưa được hỗ trợ");
-                return;
-            }
             Message msg;
             try {
                 msg = new Message(-81);
@@ -218,6 +213,12 @@ public class CombineServiceNew {
 
     private void showInfoCombine(Player player) {
         switch (player.combineNew.typeCombine) {
+            case NANG_CAP_SAO_PHA_LE:
+            case DANH_BONG_SAO_PHA_LE:
+            case CUONG_HOA_LO_SAO_PHA_LE:
+            case TAO_DA_HEMATILE:
+                showCrystalRecipe(player);
+                break;
             case EP_SAO_TRANG_BI:
                 if (player.combineNew.itemsCombine.size() == 2) {
                     Item trangBi = null;
@@ -239,7 +240,8 @@ public class CombineServiceNew {
                                 starEmpty = io.param;
                             }
                         }
-                        if (star >= 0 && starEmpty <= MAX_STAR_ITEM && star < starEmpty) {
+                        if (star >= 0 && starEmpty <= MAX_STAR_ITEM && star < starEmpty
+                                && canSocketCrystal(trangBi, daPhaLe, star)) {
                             player.combineNew.gemCombine = getGemEpSao(star);
                             String npcSay = trangBi.template.name + "\n|2|";
                             for (ItemOption io : trangBi.itemOptions) {
@@ -1263,6 +1265,12 @@ public class CombineServiceNew {
     private void executeCombine(Player player, int select) {
         if (Util.canDoWithTime(player.combineNew.lastTimeCombine, TIME_COMBINE)) {
             switch (player.combineNew.typeCombine) {
+                case NANG_CAP_SAO_PHA_LE:
+                case DANH_BONG_SAO_PHA_LE:
+                case CUONG_HOA_LO_SAO_PHA_LE:
+                case TAO_DA_HEMATILE:
+                    combineCrystal(player);
+                    break;
                 case NANG_CAP_DO_TL:
                     nangCapThanLinhLenHuyDiet(player);
                     break;
@@ -1351,21 +1359,186 @@ public class CombineServiceNew {
     }
 
     private boolean replaceItems(Player player, Item reward, int[] quantities, Item... materials) {
-        if (reward == null || !reward.isNotNullItem() || quantities.length != materials.length) return false;
+        if (reward == null || !reward.isNotNullItem()) return false;
+        return exchangeItems(player, reward, quantities, materials);
+    }
+
+    private boolean exchangeItems(Player player, Item reward, int[] quantities, Item... materials) {
+        List<Item> staged = stageExchange(player, reward, quantities, materials);
+        if (staged == null) return false;
+        List<Item> bag = player.inventory.itemsBag;
+        synchronized (bag) { bag.clear(); bag.addAll(staged); }
+        return true;
+    }
+
+    private List<Item> stageExchange(Player player, Item reward, int[] quantities, Item... materials) {
+        if (quantities.length != materials.length) return null;
         List<Item> bag = player.inventory.itemsBag;
         List<Item> staged = InventoryService.gI().copyList(bag);
         java.util.Set<Item> distinct = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (int i = 0; i < materials.length; i++) {
             Item material = materials[i]; int count = quantities[i]; int index = bag.indexOf(material);
-            if (index < 0 || !distinct.add(material) || count <= 0 || material.quantity < count) return false;
+            if (index < 0 || !distinct.add(material) || count <= 0 || material.quantity < count) return null;
             Item remaining = staged.get(index); remaining.quantity -= count;
             if (remaining.quantity == 0) staged.set(index, ItemService.gI().createItemNull());
         }
-        if (!InventoryService.gI().addItemList(staged, ItemService.gI().copyItem(reward), 0)) {
-            Service.getInstance().sendThongBao(player, "Hành trang không đủ chỗ nhận vật phẩm"); return false;
+        if (reward != null && !InventoryService.gI().addItemList(staged, ItemService.gI().copyItem(reward), 0)) {
+            Service.getInstance().sendThongBao(player, "Hành trang không đủ chỗ nhận vật phẩm"); return null;
         }
-        synchronized (bag) { bag.clear(); bag.addAll(staged); }
-        return true;
+        return staged;
+    }
+
+    private record CrystalRecipe(Item reward, Item gear, long gold, int gems, int chance,
+                                 Item[] materials, int[] quantities) { }
+
+    private int levelTwoCrystalColor(Item item) {
+        if (item == null || !item.isNotNullItem() || item.template.type != 30) return -1;
+        int id = item.template.behaviorId();
+        if (id >= ConstItem.SPL_CAP_2_FIRST && id < ConstItem.SPL_CAP_2_FIRST + 7)
+            return id - ConstItem.SPL_CAP_2_FIRST;
+        return id == ConstItem.SAO_PHA_LE_964 ? 7 : id == ConstItem.SAO_PHA_LE_965 ? 8 : -1;
+    }
+
+    private boolean shinyCrystal(Item item) {
+        int id = item.template.behaviorId();
+        return item.template.type == 30 && id >= ConstItem.SPL_LAP_LANH_FIRST
+                && id < ConstItem.SPL_LAP_LANH_FIRST + 9;
+    }
+
+    private boolean canSocketCrystal(Item gear, Item crystal, int stars) {
+        if (stars < 7) {
+            int id = crystal.template.behaviorId();
+            // Existing black/white crystals retain their legacy use in slots 1-7.
+            return !shinyCrystal(crystal) && !(id >= ConstItem.SPL_CAP_2_FIRST && id < ConstItem.SPL_CAP_2_FIRST + 7);
+        }
+        int id = crystal.template.behaviorId();
+        return stars == 7 && counter(gear, CUONG_HOA_SPL_OPTION, 8) == 8
+                && (shinyCrystal(crystal) || (id >= 14 && id <= 20));
+    }
+
+    private Item crystalMaterial(List<Item> items, int legacyId) {
+        return items.stream().filter(item -> item.template.behaviorId() == legacyId).findFirst().orElse(null);
+    }
+
+    private Item crystalReward(Item source, int legacyId) {
+        Item reward = ItemService.gI().copyItem(source);
+        reward.template = ItemService.gI().getLegacyTemplate(legacyId);
+        reward.quantity = 1;
+        // All newly crafted crystals are bound, including those using bound Hematite.
+        if (option(reward, 30) == null) reward.itemOptions.add(new ItemOption(30, 0));
+        return reward;
+    }
+
+    private CrystalRecipe crystalRecipe(Player player) {
+        List<Item> items = player.combineNew.itemsCombine;
+        int type = player.combineNew.typeCombine;
+        Item hematite = crystalMaterial(items, ConstItem.HEMATITE);
+        if (type == NANG_CAP_SAO_PHA_LE) {
+            Item source = items.stream().filter(item -> item.template.type == 30
+                    && item.template.behaviorId() >= 441 && item.template.behaviorId() <= 447).findFirst().orElse(null);
+            Item protection = crystalMaterial(items, 987);
+            if (source == null || hematite == null || items.size() != (protection == null ? 2 : 3)) return null;
+            ItemOption stat = crystalOption(source);
+            if (stat == null || stat.optionTemplate.id != 95 + source.template.behaviorId() - 441) return null;
+            Item reward = crystalReward(source, ConstItem.SPL_CAP_2_FIRST + source.template.behaviorId() - 441);
+            return new CrystalRecipe(reward, null, 100_000_000L, 50, protection == null ? 30 : 50,
+                    protection == null ? new Item[]{source, hematite} : new Item[]{source, hematite, protection},
+                    protection == null ? new int[]{1, 1} : new int[]{1, 1, 1});
+        }
+        if (type == DANH_BONG_SAO_PHA_LE) {
+            Item source = items.stream().filter(item -> levelTwoCrystalColor(item) >= 0).findFirst().orElse(null);
+            Item stone = crystalMaterial(items, ConstItem.DA_MAI);
+            if (items.size() != 2 || source == null || stone == null || source.quantity < 2) return null;
+            ItemOption stat = crystalOption(source);
+            if (stat == null) return null;
+            int increase = stat.optionTemplate.id == 97 ? 3 : 1;
+            if ((long) stat.param + increase > Integer.MAX_VALUE) return null;
+            Item reward = crystalReward(source, ConstItem.SPL_LAP_LANH_FIRST + levelTwoCrystalColor(source));
+            crystalOption(reward).param += increase;
+            return new CrystalRecipe(reward, null, 100_000_000L, 0, 30,
+                    new Item[]{source, stone}, new int[]{2, 1});
+        }
+        if (type == CUONG_HOA_LO_SAO_PHA_LE) {
+            Item gear = items.stream().filter(this::isTrangBiPhaLeHoa).findFirst().orElse(null);
+            Item chisel = crystalMaterial(items, ConstItem.DUI_DUC);
+            if (items.size() != 3 || gear == null || hematite == null || chisel == null || gear.quantity != 1
+                    || counter(gear, 107, MAX_STAR_ITEM) != 8 || counter(gear, 102, MAX_STAR_ITEM) < 0
+                    || counter(gear, CUONG_HOA_SPL_OPTION, 8) != 0) return null;
+            Item reward = ItemService.gI().copyItem(gear);
+            // This fork already uses official option 228 for an unrelated tooltip.
+            ItemOption strengthened = option(reward, CUONG_HOA_SPL_OPTION);
+            if (strengthened == null) reward.itemOptions.add(new ItemOption(CUONG_HOA_SPL_OPTION, 8));
+            else strengthened.param = 8;
+            return new CrystalRecipe(reward, gear, 0, 50, 50,
+                    new Item[]{gear, hematite, chisel}, new int[]{1, 1, 1});
+        }
+        if (type == TAO_DA_HEMATILE) {
+            int remaining = 5;
+            List<Item> used = new ArrayList<>();
+            List<Integer> counts = new ArrayList<>();
+            for (Item item : items) {
+                if (levelTwoCrystalColor(item) < 0) return null;
+                int count = Math.min(remaining, item.quantity);
+                if (count > 0) { used.add(item); counts.add(count); remaining -= count; }
+            }
+            if (remaining != 0) return null;
+            Item reward = ItemService.gI().createLegacyItem((short) ConstItem.HEMATITE);
+            // Material conversion cannot turn bound crystals into tradable Hematite.
+            reward.itemOptions.add(new ItemOption(30, 0));
+            return new CrystalRecipe(reward, null, 1_000_000L, 0, 100,
+                    used.toArray(new Item[0]), counts.stream().mapToInt(Integer::intValue).toArray());
+        }
+        return null;
+    }
+
+    private void showCrystalRecipe(Player player) {
+        CrystalRecipe recipe = crystalRecipe(player);
+        if (recipe == null) {
+            baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                    "Nguyên liệu chưa đủ hoặc không phù hợp.\n" + getTextInfoTabCombine(player.combineNew.typeCombine), "Đóng");
+            return;
+        }
+        player.combineNew.goldCombine = Math.toIntExact(recipe.gold);
+        player.combineNew.gemCombine = recipe.gems;
+        player.combineNew.ratioCombine = recipe.chance;
+        StringBuilder text = new StringBuilder("|2|Nhận: ").append(recipe.reward.template.name)
+                .append('\n');
+        if (recipe.reward.template.type == 30) text.append(crystalOption(recipe.reward).getOptionString()).append('\n');
+        text.append("Tỉ lệ thành công: ").append(recipe.chance).append("%\n|0|");
+        for (int i = 0; i < recipe.materials.length; i++)
+            if (recipe.materials[i] != recipe.gear) text.append("Cần ").append(recipe.quantities[i])
+                    .append(' ').append(recipe.materials[i].template.name).append('\n');
+        text.append("Phí: ").append(Util.numberToMoney(recipe.gold)).append(" vàng, ")
+                .append(recipe.gems).append(" ngọc (xanh hoặc hồng)");
+        if (recipe.chance < 100) text.append("\n|7|Thất bại mất đủ nguyên liệu và phí")
+                .append(recipe.gear == null ? "" : ", giữ nguyên trang bị");
+        baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, text.toString(), "Thực hiện", "Từ chối");
+    }
+
+    private void combineCrystal(Player player) {
+        CrystalRecipe recipe = crystalRecipe(player);
+        if (recipe == null) return;
+        if (player.inventory.gold < recipe.gold || player.inventory.gem < 0 || player.inventory.ruby < 0
+                || (long) player.inventory.gem + player.inventory.ruby < recipe.gems) {
+            Service.getInstance().sendThongBao(player, "Bạn không đủ vàng hoặc ngọc"); return;
+        }
+        // Check the successful output fits before charging or drawing randomness.
+        List<Item> staged = stageExchange(player, recipe.reward, recipe.quantities, recipe.materials);
+        if (staged == null) return;
+        boolean success = recipe.chance == 100 || roll(recipe.chance, 100);
+        if (success) {
+            List<Item> bag = player.inventory.itemsBag;
+            synchronized (bag) { bag.clear(); bag.addAll(staged); }
+        } else {
+            int from = recipe.gear == null ? 0 : 1;
+            if (!exchangeItems(player, null, java.util.Arrays.copyOfRange(recipe.quantities, from, recipe.quantities.length),
+                    java.util.Arrays.copyOfRange(recipe.materials, from, recipe.materials.length))) return;
+        }
+        player.inventory.subGold(recipe.gold);
+        int ruby = Math.min(player.inventory.ruby, recipe.gems);
+        player.inventory.subRuby(ruby); player.inventory.subGem(recipe.gems - ruby);
+        if (success) sendEffectSuccessCombine(player); else sendEffectFailCombine(player);
+        InventoryService.gI().sendItemBags(player); Service.getInstance().sendMoney(player); reOpenItemCombine(player);
     }
 
     private void nangCapThanLinhLenHuyDiet(Player player) {
@@ -2155,7 +2328,7 @@ public class CombineServiceNew {
         Item crystal = player.combineNew.itemsCombine.stream().filter(this::isDaPhaLe).findFirst().orElse(null);
         if (gear == null || crystal == null || gear == crystal || gear.quantity != 1) return;
         int stars = counter(gear, 102, MAX_STAR_ITEM), slots = counter(gear, 107, MAX_STAR_ITEM);
-        if (stars < 0 || slots < 0 || stars >= slots) return;
+        if (stars < 0 || slots < 0 || stars >= slots || !canSocketCrystal(gear, crystal, stars)) return;
         int cost = getGemEpSao(stars), optionId = getOptionDaPhaLe(crystal), bonus = getParamDaPhaLe(crystal);
         if (cost <= 0 || optionId < 0 || bonus <= 0 || player.inventory.gem < cost) return;
         ItemOption stat = option(gear, optionId);
@@ -3299,19 +3472,19 @@ public class CombineServiceNew {
                 return "Vào hành trang\nChọn trang bị gốc\n(Áo,quần,găng,giày hoặc rada)\ntừ cấp[+4] trở lên\nChọn tiếp trang bị mới\nchưa nâng cấp cần nhập thể\nsau đó chọn 'Nâng cấp'";
             // START _ NEW PHA LÊ HÓA //
             case NANG_CAP_SAO_PHA_LE:
-                return "Vào hành trang\nChọn đá Hematite\n Chọn loại sao pha lê (cấp 1)\nSau đó chọn 'Nâng cấp'";
+                return "Chọn 1 Hematite và 1 sao pha lê cấp 1\nCó thể thêm 1 Đá bảo vệ: tăng tỉ lệ từ 30% lên 50%\nSau đó chọn 'Nâng cấp'";
             case DANH_BONG_SAO_PHA_LE:
                 return "Vào hành trang\nChọn loại sao pha lê cấp 2 có từ 2 viên trở\nlên\nChọn 1 loại đá mài\nSau đó chọn 'Đánh bóng'";
             case CUONG_HOA_LO_SAO_PHA_LE:
                 return "Vào hành trang\n"
-                        + "Chọn trang bị có Ô sao thứ 8 trở lên chưa\n"
+                        + "Chọn trang bị đã đục ô sao thứ 8 chưa\n"
                         + "cường hóa\n"
                         + "Chọn đá Hematite\n"
                         + "Chọn dùi đục\n"
                         + "Sau đó chọn 'Cường hóa'";
             case TAO_DA_HEMATILE:
                 return "Vào hành trang\n"
-                        + "Chọn 5 sao pha lê cấp 2 cùng màu\n"
+                        + "Chọn đủ 5 sao pha lê cấp 2 (có thể khác màu)\n"
                         + "Chọn 'Tạo đá Hematite'";
             // END _ NEW PHA LÊ HÓA //
             default:

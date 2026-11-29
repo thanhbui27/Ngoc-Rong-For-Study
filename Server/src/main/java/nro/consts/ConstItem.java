@@ -15,6 +15,13 @@ package nro.consts;
  */
 public class ConstItem {
 
+    // Appended runtime IDs; official client IDs overlap this fork's catalog.
+    public static final int HEMATITE = 3095;
+    public static final int DUI_DUC = 3096;
+    public static final int DA_MAI = 3097;
+    public static final int SPL_CAP_2_FIRST = 3098; // Seven colors: red through green.
+    public static final int SPL_LAP_LANH_FIRST = 3105; // Nine colors, ending in black/white.
+
     public static final int AO_VAI_3_LO = 0;
     public static final int AO_SOI_LEN = 1;
     public static final int AO_VAI_THO = 2;

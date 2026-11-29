@@ -1,0 +1,114 @@
+package nro.db;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import javax.imageio.ImageIO;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class CrystalStarMigrationTest {
+    private String migration() throws Exception {
+        return Files.readString(Path.of("../db/migrations/V45__add_advanced_crystal_star_recipes.sql"))
+                .replaceAll("(?m)^--.*$", "");
+    }
+
+    private Connection database(String name) throws Exception {
+        Connection connection=DriverManager.getConnection("jdbc:h2:mem:"+name+";MODE=MySQL");
+        try(var sql=connection.createStatement()) {
+            sql.execute("CREATE TABLE item_template(id INT PRIMARY KEY,TYPE INT,gender INT,NAME VARCHAR(100),"
+                    +"description VARCHAR(500),icon_id INT,part INT,is_up_to_up INT,power_require INT)");
+            sql.execute("INSERT INTO item_template VALUES(1423,0,0,'legacy','',-1,-1,0,0),"
+                    +"(3093,24,3,'existing mount','',14203,44,0,0),(3094,11,3,'existing back','',14242,144,0,0)");
+            sql.execute("CREATE TABLE item_option_template(id INT PRIMARY KEY,NAME VARCHAR,TYPE INT)");
+            sql.execute("INSERT INTO item_option_template VALUES(228,'unrelated existing tooltip',0)");
+            sql.execute("CREATE TABLE shop(id INT PRIMARY KEY,npc_id INT,shop_order INT)");
+            sql.execute("INSERT INTO shop VALUES(1,39,0),(2,39,1),(3,7,0)");
+            sql.execute("CREATE TABLE tab_shop(id INT AUTO_INCREMENT PRIMARY KEY,shop_id INT,NAME VARCHAR)");
+            sql.execute("CREATE TABLE item_shop(id INT AUTO_INCREMENT PRIMARY KEY,tab_id INT,temp_id INT,"
+                    +"gold INT,gem INT,is_new INT,is_sell INT,item_exchange INT,quantity_exchange INT)");
+            sql.execute("CREATE TABLE admin_editor_state(id INT PRIMARY KEY,data_version INT,item_version INT)");
+            sql.execute("INSERT INTO admin_editor_state VALUES(1,120,119)");
+        }
+        return connection;
+    }
+
+    private void apply(Connection connection) throws Exception {
+        try(var sql=connection.createStatement()) {
+            for(String statement:migration().split(";")) if(!statement.isBlank()) sql.execute(statement);
+        }
+    }
+
+    @Test public void appendsNineteenItemsWithValidIconsAndOneSantaMaterialsTab() throws Exception {
+        try(var connection=database("crystal_star_catalog");var sql=connection.createStatement()) {
+            apply(connection);
+            try(var rows=sql.executeQuery("SELECT id,TYPE,icon_id FROM item_template WHERE id>=3095 ORDER BY id")) {
+                int count=0;
+                while(rows.next()) {
+                    assertEquals(3095+count,rows.getInt(1)); assertEquals(count<3?27:30,rows.getInt(2));
+                    for(int zoom=1;zoom<=4;zoom++) {
+                        Path icon=Path.of("resources/normal/image/"+zoom+"/icon/"+rows.getInt(3)+".png");
+                        assertTrue(Files.size(icon)>0); assertNotNull(ImageIO.read(icon.toFile()));
+                    }
+                    count++;
+                }
+                assertEquals(19,count);
+            }
+            try(var rows=sql.executeQuery("SELECT COUNT(*),MIN(shop_id) FROM tab_shop")) {
+                assertTrue(rows.next()); assertEquals(1,rows.getInt(1)); assertEquals(1,rows.getInt(2));
+            }
+            try(var rows=sql.executeQuery("SELECT temp_id,gold,gem,is_sell FROM item_shop ORDER BY temp_id")) {
+                for(int id=3095;id<=3097;id++) {
+                    assertTrue(rows.next()); assertEquals(id,rows.getInt(1));
+                    assertEquals(id==3095?100000000:50000000,rows.getInt(2));
+                    assertEquals(0,rows.getInt(3)); assertEquals(1,rows.getInt(4));
+                }
+                assertFalse(rows.next());
+            }
+            try(var rows=sql.executeQuery("SELECT data_version,item_version FROM admin_editor_state")) {
+                assertTrue(rows.next()); assertEquals(1,rows.getInt(1)); assertEquals(120,rows.getInt(2));
+            }
+            try(var rows=sql.executeQuery("SELECT NAME FROM item_option_template WHERE id=228")) {
+                assertTrue(rows.next()); assertEquals("unrelated existing tooltip",rows.getString(1));
+            }
+            try(var rows=sql.executeQuery("SELECT COUNT(*) FROM item_template WHERE id IN(1423,3093,3094)")) {
+                assertTrue(rows.next()); assertEquals(3,rows.getInt(1));
+            }
+        }
+    }
+
+    @Test public void occupiedItemIdAbortsWithoutOverwritingAnOwnedIdentity() throws Exception {
+        try(var connection=database("crystal_star_item_collision");var sql=connection.createStatement()) {
+            sql.execute("INSERT INTO item_template VALUES(3101,27,3,'owned item','',17,-1,0,0)");
+            connection.setAutoCommit(false);
+            try { apply(connection); fail("Occupied IDs must abort"); }
+            catch(SQLException expected) { connection.rollback(); }
+            try(var rows=sql.executeQuery("SELECT NAME FROM item_template WHERE id=3101")) {
+                assertTrue(rows.next()); assertEquals("owned item",rows.getString(1));
+            }
+            try(var rows=sql.executeQuery("SELECT COUNT(*) FROM item_template WHERE id>=3095")) {
+                assertTrue(rows.next()); assertEquals(1,rows.getInt(1));
+            }
+        }
+    }
+
+    @Test public void occupiedOptionRollsBackEveryNewItemAndShopChange() throws Exception {
+        try(var connection=database("crystal_star_option_collision");var sql=connection.createStatement()) {
+            sql.execute("INSERT INTO item_option_template VALUES(270,'owned option',0)");
+            connection.setAutoCommit(false);
+            try { apply(connection); fail("Occupied option must abort"); }
+            catch(SQLException expected) { connection.rollback(); }
+            for(String table:new String[]{"tab_shop","item_shop"}) {
+                try(var rows=sql.executeQuery("SELECT COUNT(*) FROM "+table)) { assertTrue(rows.next()); assertEquals(0,rows.getInt(1)); }
+            }
+            try(var rows=sql.executeQuery("SELECT COUNT(*) FROM item_template WHERE id>=3095")) {
+                assertTrue(rows.next()); assertEquals(0,rows.getInt(1));
+            }
+            try(var rows=sql.executeQuery("SELECT NAME FROM item_option_template WHERE id=270")) {
+                assertTrue(rows.next()); assertEquals("owned option",rows.getString(1));
+            }
+        }
+    }
+}
