@@ -347,7 +347,8 @@ public class NPoint {
                 this.tlSDDep.add(io.param);
                 break;
             case 244: // Cute +#% SĐ cho mình và người xung quanh
-                this.cuteDamagePercent = Math.max(this.cuteDamagePercent, io.param);
+                this.cuteDamagePercent = (int) Math.min(Integer.MAX_VALUE,
+                        (long) this.cuteDamagePercent + Math.max(0, io.param));
                 break;
             case 147: // +#% sức đánh
                 this.tlDame.add(io.param);

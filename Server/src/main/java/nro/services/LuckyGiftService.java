@@ -6,6 +6,7 @@ import nro.models.item.CostumeAppearance;
 import nro.models.item.Item;
 import nro.models.item.ItemOption;
 import nro.models.item.ItemTemplate;
+import nro.models.item.VisualEquipment;
 import nro.models.player.Player;
 import nro.utils.Log;
 
@@ -26,8 +27,7 @@ public final class LuckyGiftService {
             Item reward;
             try {
                 reward = buildReward(LuckyGiftRewards.roll(kind, ThreadLocalRandom.current()));
-                if (reward.template.type == 5 && !CostumeAppearance.isReady(reward.template)
-                        || kind == LuckyGiftRewards.Kind.EGG && !InventoryService.usesMiniPet(reward.template)) {
+                if (!visualReady(reward.template)) {
                     throw new IllegalStateException("Missing visual mapping for reward " + reward.getId());
                 }
             } catch (RuntimeException error) {
@@ -46,6 +46,16 @@ public final class LuckyGiftService {
             }
         }
         return true;
+    }
+
+    private static boolean visualReady(ItemTemplate template) {
+        return switch (template.type) {
+            case 5 -> CostumeAppearance.isReady(template);
+            case 18, 21 -> InventoryService.usesMiniPet(template);
+            case 11, 17 -> FlagBagService.gI().forItem(template) != null;
+            case 23, 24 -> VisualEquipment.mount(template, 0, VisualEquipment::mountImages) >= 0;
+            default -> true;
+        };
     }
 
     static Item buildReward(LuckyGiftRewards.Reward spec) {
@@ -71,6 +81,9 @@ public final class LuckyGiftService {
         return switch (spec.templateId()) {
             case LuckyGiftRewards.PAN_ID -> template.type == 5 && template.iconID == 16131;
             case LuckyGiftRewards.CHICHI_ID -> template.type == 5 && template.iconID == 16102;
+            case LuckyGiftRewards.OTTER_ID -> (template.type == 18 || template.type == 21) && template.iconID == 13877;
+            case LuckyGiftRewards.DREAM_DINO_ID -> template.type == 11 && template.iconID == 14242 && template.part == 144;
+            case LuckyGiftRewards.DREAM_CLOUD_ID -> template.type == 24 && template.iconID == 14203 && template.part == 44;
             default -> spec.templateId() >= 1813 && spec.templateId() <= 1819
                     && (template.type == 18 || template.type == 21)
                     && template.iconID == 15125 - (spec.templateId() - 1813) * 8;

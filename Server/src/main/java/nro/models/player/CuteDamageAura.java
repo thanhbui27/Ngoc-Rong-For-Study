@@ -31,16 +31,17 @@ public final class CuteDamageAura {
     }
 
     private static int ownBonus(Player player) {
-        if (player.inventory == null || player.inventory.itemsBody.size() <= 5) return 0;
-        Item costume = player.inventory.itemsBody.get(5);
-        if (!costume.isNotNullItem() || costume.template.type != 5) return 0;
-        int result = 0;
-        for (ItemOption option : costume.itemOptions) {
-            if (option.optionTemplate != null && option.optionTemplate.id == 244) {
-                result = Math.max(result, option.param);
+        if (player.inventory == null) return 0;
+        long result = 0;
+        for (Item equipped : player.inventory.itemsBody) {
+            if (!equipped.isNotNullItem()) continue;
+            for (ItemOption option : equipped.itemOptions) {
+                if (option.optionTemplate != null && option.optionTemplate.id == 244) {
+                    result += Math.max(0, option.param);
+                }
             }
         }
-        return result;
+        return (int) Math.min(Integer.MAX_VALUE, result);
     }
 
 }

@@ -8,24 +8,33 @@ Apply migrations in order. No historical migration or reference JSON is modified
 | --- | --- | --- | --- |
 | 3091 | Hoa Ước Nguyện | 16144 | 27 / 3 |
 | 3092 | Trứng Rồng May Mắn | 15127 | 27 / 3 |
+| 3093 | Cân Đẩu Vân Thơ Mộng | 14203 | 24 / 3 |
+| 3094 | Khủng Long Thơ Mộng | 14242 | 11 / 3 |
 
 Shop prices and shop placement are not configured by this migration.
 Existing icon images at zoom 1–4 are reused.
 
 ## Flower rewards
 
-After adding Chi Chi to the requested Pan pool, the configured rates are:
+After adding the three requested accessories to the flower (no separate box),
+the configured rates are:
 
 | Outcome | Per-opening chance |
 | --- | ---: |
-| Pan VIP, 15 days | 59.6% |
-| Pan VIP, permanent | 0.4% |
-| Chi Chi Áo Cưới Mới, 15 days | 19.9% |
+| Pan VIP, 15 days | 59.7% |
+| Pan VIP, permanent | 0.3% |
+| Chi Chi Áo Cưới Mới, 15 days | 9.9% |
 | Chi Chi Áo Cưới Mới, permanent | 0.1% |
-| Materials | 20% |
+| Khủng Long Thơ Mộng, 15 days | 6.96% |
+| Khủng Long Thơ Mộng, permanent | 0.04% |
+| Cân Đẩu Vân Thơ Mộng, 15 days | 5.97% |
+| Cân Đẩu Vân Thơ Mộng, permanent | 0.03% |
+| Pet Hải Ly, 15 days | 6.97% |
+| Pet Hải Ly, permanent | 0.03% |
+| Materials | 10% |
 
 The permanent rate is 0.5% overall. Timed/permanent variants have the same stats.
-Both costumes are bound (option 30). A new timed costume starts with option 93 = 15;
+All five equipment rewards are bound (option 30). New timed equipment starts with option 93 = 15;
 the screenshots' displayed 14 days are not used as the initial duration.
 
 Stats follow the supplied screenshots, with fixed values rather than random rolls:
@@ -34,6 +43,24 @@ Stats follow the supplied screenshots, with fixed values rather than random roll
 | --- | --- | --- |
 | 1921 | Pan VIP | 95 = 14 (damage-to-HP), 269 = 100 (drop luck), 30 = 0 |
 | 1919 | Chi Chi Áo Cưới Mới | 50 = 24 (attack %), 77 = 23 (HP %), 103 = 29 (KI %), 244 = 21 (Cute attack aura), 14 = 7 (critical chance), 30 = 0 |
+| 3094 | Khủng Long Thơ Mộng | 50 = 18, 77 = 15, 103 = 15, 244 = 3, 269 = 15, 30 = 0 |
+| 3093 | Cân Đẩu Vân Thơ Mộng | 50 = 8, 77 = 8, 103 = 8, 85 = 0 (flying/KI recovery), 244 = 5, 269 = 10, 30 = 0 |
+| 1682 | Pet Hải Ly | 50 = 15, 77 = 15, 103 = 18, 269 = 15, 160 = 20 (disciple potential/power bonus), 30 = 0 |
+
+V42 imports the missing accessories from the complete local client capture
+`NRO-server14-assets/items-from-client.json`: original source ID 1711 (cloud,
+type 23, icon 14203, mount 44) and 1713 (dinosaur, type 11, icon 14242, flag 144).
+Those source item IDs are occupied by preserved legacy placeholders, so new
+current IDs 3093/3094 are allocated. The cloud uses type 24 for the requested KI
+recovery. No existing template is replaced; the pinned 599-item reference stays
+unchanged. The otter already exists in that reference at current ID 1682.
+
+The cloud's visible mount layer is an exact copy of original icon 14203 at each
+zoom, with a transparent rear layer and one frame registered for each layer.
+The dinosaur's flag 144 uses original icon 14242 as a static frame. No animation
+is invented and no neighbouring dinosaur/pet model is substituted. Occupied new
+item IDs, flag 144 or the mount-44 asset names abort V42 rather than overwriting
+an existing visual identity. The migration runner rolls back this DML transaction.
 
 The pre-existing Pan/Gohan combination description is unchanged; this change does
 not add a Pan-specific Gohan combination bonus. General Gohan set bonuses remain
@@ -46,7 +73,9 @@ These authored material IDs explicitly use the legacy namespace.
 
 Option 244 now adds to the wearer's ordinary attack-percentage options. Nearby
 players/pets receive the strongest equipped Cute aura within 200 map units when
-attacking, checked live on each attack. Multiple auras do not stack. Removing
+attacking, checked live on each attack. A wearer's equipped Cute options add
+together across costumes, backs, mounts and mini pets; different people's auras
+do not stack. Removing
 the costume, moving out of range, changing zones or the source dying stops the
 nearby bonus. Bosses and mini pets do not receive it. Nearby-only buffs affect
 combat damage; the character panel continues to show the wearer's own stats.
@@ -55,7 +84,27 @@ combat damage; the character panel continues to show the wearer's own stats.
 
 Every opening awards one baby dragon, equally likely among the seven stars:
 current JSON IDs 1813–1819. Each receives option 93 = 7 (seven days), with no
-permanent outcome and no additional stat options configured.
+permanent outcome. All are bound (option 30), with fixed screenshot stats:
+
+| Stars / current ID | Stats |
+| --- | --- |
+| 1 / 1813 | HP 22%, attack 22%, damage reduction 8%, critical damage 11%, critical chance 8%, cold resistance |
+| 2 / 1814 | HP 22%, attack 22%, damage reduction 8%, critical damage 11%, critical chance 8% |
+| 3 / 1815 | HP 18%, damage reduction 5%, dodge 7% |
+| 4 / 1816 | HP 18%, critical damage 7%, critical chance 5% |
+| 5 / 1817 | Attack 18%, damage reduction 5%, dodge 7% |
+| 6 / 1818 | Attack 18%, critical damage 7%, critical chance 5% |
+| 7 / 1819 | HP/attack/KI 16% each, luck 20% |
+
+Option 94 already contributes to actual damage reduction and is capped together
+with other reduction options by existing NPoint logic. V42 corrects its old
+`Giáp #%` label to `Giảm #% sát thương`, matching the client capture and actual
+behaviour. Other custom labels are preserved. The screenshots' different day
+counts do not override the explicitly requested seven-day egg duration.
+
+Historical descriptions about owning all seven dragons or combining dream
+accessories are preserved as descriptions; those collection/pair bonuses are not
+introduced here, just as the existing Pan/Gohan description is not a new bonus.
 
 **Never pass 1813–1819 to createLegacyItem.** In the reviewed V40 plan those
 legacy numbers point to preserved unrelated items at 3051–3057. The pet rewards

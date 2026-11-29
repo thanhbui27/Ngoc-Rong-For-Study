@@ -74,4 +74,43 @@ public class CuteDamageAuraTest {
         assertEquals(3388, calculate.invoke(player.nPoint, 30));
         assertEquals(9000, player.nPoint.dame);
     }
+
+    @Test public void backAccessoriesMountsAndMiniPetsCanProvideTheAura() {
+        Zone zone = new Zone(null, 0, 10);
+        Player recipient = wearer(zone, 0, 0);
+        Player source = wearer(zone, 10, 5);
+        Item auraItem = source.inventory.itemsBody.get(5);
+        source.inventory.itemsBody.set(5, new Item());
+        while (source.inventory.itemsBody.size() < 12) source.inventory.itemsBody.add(new Item());
+        for (int slot : new int[]{8, 9, 11}) {
+            auraItem.template.type = (byte) (slot == 8 ? 11 : slot == 9 ? 24 : 21);
+            source.inventory.itemsBody.set(slot, auraItem);
+            assertEquals(5, CuteDamageAura.strongestBonus(recipient));
+            source.inventory.itemsBody.set(slot, new Item());
+            assertEquals(0, CuteDamageAura.strongestBonus(recipient));
+        }
+    }
+
+    @Test public void equippedCuteOptionsAddTogetherButDifferentPeopleDoNotStack() {
+        Zone zone = new Zone(null, 0, 10);
+        Player recipient = wearer(zone, 0, 0);
+        Player source = wearer(zone, 10, 21);
+        while (source.inventory.itemsBody.size() < 12) source.inventory.itemsBody.add(new Item());
+        for (int slot : new int[]{8, 9}) {
+            Item accessory = new Item();
+            accessory.template = new ItemTemplate();
+            accessory.template.type = (byte) (slot == 8 ? 11 : 24);
+            ItemOption option = new ItemOption();
+            option.optionTemplate = new ItemOptionTemplate(244, "Cute +#%", 0);
+            option.param = slot == 8 ? 3 : 5;
+            accessory.itemOptions.add(option);
+            source.inventory.itemsBody.set(slot, accessory);
+        }
+        wearer(zone, 20, 21);
+        assertEquals(29, CuteDamageAura.strongestBonus(source));
+        assertEquals(29, CuteDamageAura.strongestBonus(recipient));
+        NPoint points = new NPoint(null);
+        for (Item item : source.inventory.itemsBody) for (ItemOption option : item.itemOptions) points.setPoint(option);
+        assertEquals(29, points.cuteDamagePercent);
+    }
 }

@@ -61,30 +61,45 @@ public class LuckyGiftServiceTest {
         try (var connection = DriverManager.getConnection("jdbc:h2:mem:lucky_dragon_namespace");
                 var sql = connection.createStatement()) {
             sql.execute("CREATE TABLE item_template(id INT PRIMARY KEY)");
-            sql.execute("INSERT INTO item_template VALUES (1813),(3051)");
+            sql.execute("INSERT INTO item_template VALUES (1682),(1813),(3034),(3051)");
             sql.execute("CREATE TABLE item_template_alias(old_id INT PRIMARY KEY,item_id INT)");
             sql.execute("CREATE TABLE item_template_legacy_id(legacy_id INT PRIMARY KEY,item_id INT)");
-            sql.execute("INSERT INTO item_template_legacy_id VALUES (1813,3051)");
+            sql.execute("INSERT INTO item_template_legacy_id VALUES (1813,3051),(1682,3034)");
             sql.execute("CREATE TABLE item_template_behavior(item_id INT PRIMARY KEY,behavior_id INT)");
             ItemIdAliases.load(connection);
             try {
                 assertEquals(3051, ItemIdAliases.fromLegacy(1813));
                 Manager.ITEM_TEMPLATES.clear();
-                for (int id = 0; id <= 3051; id++) {
+                for (int id = 0; id <= 3094; id++) {
                     Manager.ITEM_TEMPLATES.add(item(id, -1, 0).template);
                 }
                 Manager.ITEM_TEMPLATES.get(1813).type = 21;
                 Manager.ITEM_TEMPLATES.get(1813).iconID = 15125;
                 Manager.ITEM_TEMPLATES.get(3051).type = 27;
+                Manager.ITEM_TEMPLATES.get(1682).type = 21;
+                Manager.ITEM_TEMPLATES.get(1682).iconID = 13877;
+                Manager.ITEM_TEMPLATES.get(3093).type = 24;
+                Manager.ITEM_TEMPLATES.get(3093).iconID = 14203;
+                Manager.ITEM_TEMPLATES.get(3093).part = 44;
+                Manager.ITEM_TEMPLATES.get(3094).type = 11;
+                Manager.ITEM_TEMPLATES.get(3094).iconID = 14242;
+                Manager.ITEM_TEMPLATES.get(3094).part = 144;
                 Manager.ITEM_OPTION_TEMPLATES.clear();
-                for (int id = 0; id <= 93; id++) {
+                for (int id = 0; id <= 269; id++) {
                     Manager.ITEM_OPTION_TEMPLATES.add(new ItemOptionTemplate(id, "option #", 0));
                 }
                 Item reward = LuckyGiftService.buildReward(LuckyGiftRewards.dragon(0));
                 assertEquals(1813, reward.getId());
                 assertEquals(21, reward.template.type);
-                assertEquals(93, reward.itemOptions.get(0).optionTemplate.id);
-                assertEquals(7, reward.itemOptions.get(0).param);
+                assertTrue(reward.itemOptions.stream().anyMatch(option -> option.optionTemplate.id == 93 && option.param == 7));
+                assertTrue(reward.itemOptions.stream().anyMatch(option -> option.optionTemplate.id == 94 && option.param == 8));
+                assertTrue(reward.itemOptions.stream().anyMatch(option -> option.optionTemplate.id == 106));
+                assertEquals(3034, ItemIdAliases.fromLegacy(1682));
+                for (int id : new int[]{1682, 3093, 3094}) {
+                    Item accessory = LuckyGiftService.buildReward(LuckyGiftRewards.accessory(id, true));
+                    assertEquals(id, accessory.getId());
+                    assertTrue(accessory.itemOptions.stream().anyMatch(option -> option.optionTemplate.id == 93 && option.param == 15));
+                }
             } finally {
                 sql.execute("DELETE FROM item_template_legacy_id");
                 ItemIdAliases.load(connection);
