@@ -50,16 +50,16 @@ public final class LuckyGiftRewards {
     // All permanent outcomes combined remain 0.5% per opening.
     static Reward flower(int roll, RandomGenerator random) {
         if (roll < 0 || roll >= 10_000) throw new IllegalArgumentException("Invalid gift roll");
-        if (roll < 30) return costume(PAN_ID, false);
-        if (roll < 6_000) return costume(PAN_ID, true);
-        if (roll < 6_010) return costume(CHICHI_ID, false);
-        if (roll < 7_000) return costume(CHICHI_ID, true);
-        if (roll < 7_004) return accessory(DREAM_DINO_ID, false);
-        if (roll < 7_700) return accessory(DREAM_DINO_ID, true);
-        if (roll < 7_703) return accessory(DREAM_CLOUD_ID, false);
-        if (roll < 8_300) return accessory(DREAM_CLOUD_ID, true);
-        if (roll < 8_303) return accessory(OTTER_ID, false);
-        if (roll < 9_000) return accessory(OTTER_ID, true);
+        if (roll < 30) return equipment(PAN_ID, false);
+        if (roll < 6_000) return equipment(PAN_ID, true);
+        if (roll < 6_010) return equipment(CHICHI_ID, false);
+        if (roll < 7_000) return equipment(CHICHI_ID, true);
+        if (roll < 7_004) return equipment(DREAM_DINO_ID, false);
+        if (roll < 7_700) return equipment(DREAM_DINO_ID, true);
+        if (roll < 7_703) return equipment(DREAM_CLOUD_ID, false);
+        if (roll < 8_300) return equipment(DREAM_CLOUD_ID, true);
+        if (roll < 8_303) return equipment(OTTER_ID, false);
+        if (roll < 9_000) return equipment(OTTER_ID, true);
         return switch (random.nextInt(3)) {
             case 0 -> new Reward(1066 + random.nextInt(5), Namespace.LEGACY,
                     random.nextInt(20, 51), List.of());
@@ -90,35 +90,22 @@ public final class LuckyGiftRewards {
         return new Reward(1813 + index, Namespace.CURRENT, 1, bonuses);
     }
 
-    static Reward accessory(int id, boolean timed) {
+    static Reward equipment(int id, boolean timed) {
         List<Bonus> bonuses = new java.util.ArrayList<>(switch (id) {
+            case PAN_ID -> List.of(new Bonus(95, 14), new Bonus(269, 100));
+            case CHICHI_ID -> List.of(new Bonus(50, 24), new Bonus(77, 23), new Bonus(103, 29),
+                    new Bonus(244, 21), new Bonus(14, 7));
             case DREAM_DINO_ID -> List.of(new Bonus(50, 18), new Bonus(77, 15), new Bonus(103, 15),
                     new Bonus(244, 3), new Bonus(269, 15));
             case DREAM_CLOUD_ID -> List.of(new Bonus(50, 8), new Bonus(77, 8), new Bonus(103, 8),
                     new Bonus(85, 0), new Bonus(244, 5), new Bonus(269, 10));
             case OTTER_ID -> List.of(new Bonus(50, 15), new Bonus(77, 15), new Bonus(103, 18),
                     new Bonus(269, 15), new Bonus(160, 20));
-            default -> throw new IllegalArgumentException("Unknown flower accessory");
+            default -> throw new IllegalArgumentException("Unknown flower equipment");
         });
         bonuses.add(new Bonus(30, 0));
         if (timed) bonuses.add(new Bonus(93, 15));
         return new Reward(id, Namespace.CURRENT, 1, bonuses);
     }
 
-    private static Reward costume(int id, boolean timed) {
-        List<Bonus> bonuses = new java.util.ArrayList<>();
-        if (id == PAN_ID) {
-            bonuses.add(new Bonus(95, 14));
-            bonuses.add(new Bonus(269, 100));
-        } else {
-            bonuses.add(new Bonus(50, 24));
-            bonuses.add(new Bonus(77, 23));
-            bonuses.add(new Bonus(103, 29));
-            bonuses.add(new Bonus(244, 21));
-            bonuses.add(new Bonus(14, 7));
-        }
-        bonuses.add(new Bonus(30, 0));
-        if (timed) bonuses.add(new Bonus(93, 15));
-        return new Reward(id, Namespace.CURRENT, 1, bonuses);
-    }
 }

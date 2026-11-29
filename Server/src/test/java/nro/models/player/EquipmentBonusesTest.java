@@ -75,6 +75,51 @@ public class EquipmentBonusesTest extends nro.support.ItemTestCase {
         assertFalse(EquipmentBonuses.active(absoluteExpiry, NOW));
     }
 
+    @Test public void activationSetsKeepTheirOriginalTagFamiliesAndFirstTagWins() {
+        int[][] families = {{129,141}, {127,139}, {128,140}, {131,143}, {132,144}, {130,142},
+                {135,138}, {133,136}, {134,137}, {251}, {255}, {259}, {263}, {265}};
+        Player player = player();
+        for (int family = 0; family < families.length; family++) for (int tag : families[family]) {
+            for (int slot = 0; slot < 5; slot++) {
+                player.inventory.itemsBody.set(slot, item(slot, slot, 1, 73,0,tag,0,263,0));
+            }
+            player.setClothes.setup();
+            SetClothes set = player.setClothes;
+            int[] counts = {set.songoku,set.thienXinHang,set.kirin,set.ocTieu,set.pikkoroDaimao,set.picolo,
+                    set.nappa,set.kakarot,set.cadic,set.kaio,set.cadicM,set.nail,set.gohan,set.champa};
+            for (int index = 0; index < counts.length; index++) assertEquals(index == family ? 5 : 0, counts[index]);
+        }
+        player.inventory.itemsBody.set(0, item(0, 0, 1, 263,0,196,1));
+        player.setClothes.setup();
+        assertEquals(4, player.setClothes.champa);
+        assertEquals(0, player.setClothes.gohan);
+    }
+
+    @Test public void earliestExpiryWinsAndAnExpiredOrdinaryItemRefreshesCachedStatsWithoutAPairBonus() throws Exception {
+        Item timed = item(1919, 5, 16102, 50,24,77,23,93,15,196,(int) (NOW / 1000 + 60));
+        assertTrue(EquipmentBonuses.active(timed, NOW + 59_999));
+        assertFalse(EquipmentBonuses.active(timed, NOW + 60_000));
+        assertEquals(NOW + 60_000, EquipmentBonuses.expiresAt(timed));
+
+        Player player = player();
+        player.isBoss = true; // Isolate stat calculation from server-global attributes.
+        player.nPoint.dameg = 1000; player.nPoint.hpg = 1000;
+        timed.itemOptions.removeIf(option -> option.optionTemplate.id == 196);
+        timed.createTime = System.currentTimeMillis();
+        player.inventory.itemsBody.set(5, timed);
+        player.nPoint.calPoint();
+        assertEquals(1240, player.nPoint.dame);
+        assertEquals(1230, player.nPoint.hpMax);
+        timed.createTime -= 15 * 86_400_000L;
+        // Represent the cached deadline reached while the player remains online.
+        var deadline = NPoint.class.getDeclaredField("nextEquipmentExpiry");
+        deadline.setAccessible(true); deadline.setLong(player.nPoint, 0);
+        player.nPoint.refreshEquipmentBonuses();
+        assertEquals(1000, player.nPoint.dame);
+        assertEquals(1000, player.nPoint.hpMax);
+        assertEquals(Long.MAX_VALUE, deadline.getLong(player.nPoint));
+    }
+
     @Test public void dreamAndGiruPairsAreIndependentAndWeddingChichiDoesNotMatchArenaChichi() {
         Player player = player();
         player.inventory.itemsBody.set(5, item(1705, 5, 14149));

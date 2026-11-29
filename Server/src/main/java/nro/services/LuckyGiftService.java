@@ -111,14 +111,8 @@ public final class LuckyGiftService {
             // The generic adder rejects the first full matching stack before
             // considering empty slots. Still deliver this roll to an empty slot
             // so players cannot reroll unwanted materials without spending a gift.
-            for (int slot = 0; slot < bag.size(); slot++) {
-                if (!bag.get(slot).isNotNullItem()) {
-                    bag.set(slot, ItemService.gI().copyItem(reward));
-                    reward.quantity = 0;
-                    break;
-                }
-            }
-            if (reward.quantity != 0) return false;
+            if (!InventoryService.gI().addItemNotUpToUpQuantity(bag, ItemService.gI().copyItem(reward))) return false;
+            reward.quantity = 0;
         }
         return true;
     }

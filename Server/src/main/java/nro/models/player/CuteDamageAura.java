@@ -12,7 +12,8 @@ public final class CuteDamageAura {
 
     public static int strongestBonus(Player recipient) {
         if (recipient == null || recipient.isBoss || recipient.isMiniPet) return 0;
-        int strongest = ownBonus(recipient);
+        long now = System.currentTimeMillis();
+        int strongest = ownBonus(recipient, now);
         if (recipient.zone == null) return strongest;
         List<Player> nearby = recipient.zone.getNotBosses();
         synchronized (nearby) {
@@ -23,18 +24,18 @@ public final class CuteDamageAura {
                 long dx = (long) source.location.x - recipient.location.x;
                 long dy = (long) source.location.y - recipient.location.y;
                 if (dx * dx + dy * dy <= (long) RANGE * RANGE) {
-                    strongest = Math.max(strongest, ownBonus(source));
+                    strongest = Math.max(strongest, ownBonus(source, now));
                 }
             }
         }
         return strongest;
     }
 
-    private static int ownBonus(Player player) {
+    private static int ownBonus(Player player, long now) {
         if (player.inventory == null) return 0;
         long result = 0;
         for (Item equipped : player.inventory.itemsBody) {
-            if (!EquipmentBonuses.active(equipped, System.currentTimeMillis())) continue;
+            if (!EquipmentBonuses.active(equipped, now)) continue;
             for (ItemOption option : equipped.itemOptions) {
                 if (option.optionTemplate != null && option.optionTemplate.id == 244) {
                     result += Math.max(0, option.param);

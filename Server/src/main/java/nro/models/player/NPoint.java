@@ -147,6 +147,7 @@ public class NPoint {
     public int cuteDamagePercent;
     private EquipmentBonuses.State equipmentBonuses = EquipmentBonuses.State.NONE;
     private long lastEquipmentBonusCheck;
+    private long nextEquipmentExpiry = Long.MAX_VALUE;
 
     /**
      * Tỉ lệ giảm sức đánh
@@ -398,8 +399,11 @@ public class NPoint {
         boolean wasWearingDrabula = this.wearingDrabula;
         boolean hadChargedDameChuong = this.xDameChuong;
         resetPoint();
+        long now = System.currentTimeMillis();
+        nextEquipmentExpiry = Long.MAX_VALUE;
         for (Item item : this.player.inventory.itemsBody) {
-            if (EquipmentBonuses.active(item, System.currentTimeMillis())) {
+            if (EquipmentBonuses.active(item, now)) {
+                nextEquipmentExpiry = Math.min(nextEquipmentExpiry, EquipmentBonuses.expiresAt(item));
                 int tempID = nro.models.item.ItemIdAliases.behaviorId(item.template.id);
                 if (tempID >= 592 && tempID <= 594) {
                     teleport = true;
@@ -508,7 +512,7 @@ public class NPoint {
             this.player.effectSkin.lastTimeDrabula = System.currentTimeMillis();
         }
         this.xDameChuong = this.tlDameChuong > 0 && hadChargedDameChuong;
-        equipmentBonuses = EquipmentBonuses.evaluate(player, System.currentTimeMillis());
+        equipmentBonuses = EquipmentBonuses.evaluate(player, now);
         this.tlDame.add(equipmentBonuses.attack());
         this.tlHp.add(equipmentBonuses.hp());
         this.tlMp.add(equipmentBonuses.ki());
@@ -1559,8 +1563,9 @@ public class NPoint {
     private long lastTimeHoiStamina;
 
     public void refreshEquipmentBonuses() {
+        long now = System.currentTimeMillis();
         if (player != null && player.inventory != null && player.inventory.itemsBody.size() >= 6
-                && !equipmentBonuses.equals(EquipmentBonuses.evaluate(player, System.currentTimeMillis()))) {
+                && (now >= nextEquipmentExpiry || !equipmentBonuses.equals(EquipmentBonuses.evaluate(player, now)))) {
             Service.getInstance().point(player);
         }
     }

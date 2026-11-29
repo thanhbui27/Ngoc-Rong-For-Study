@@ -130,4 +130,19 @@ public class GiftShopServiceTest extends nro.support.ItemTestCase {
             assertEquals(0, player.inventory.gem); assertEquals(id, player.inventory.itemsBag.get(0).getId());
         }
     }
+
+    @Test public void gogetaComparesFlatStatsInTheSameUnitsAndNormalizesAttackAliasesWithoutAddingCopies() {
+        Player player = player();
+        player.inventory.itemsBag.set(0, item(1553,5,12898,49,35,6,499999,7,21000));
+        player.inventory.itemsBag.set(1, item(1693,5,13992,147,36,22,500,23,22));
+        var reward = GogetaRewards.inherit(player, NOW).orElseThrow();
+        Map<Integer,Integer> stats = new HashMap<>();
+        reward.bonuses().forEach(bonus -> stats.put(bonus.optionId(), bonus.value()));
+        assertEquals(Integer.valueOf(36), stats.get(50));
+        assertEquals(Integer.valueOf(500), stats.get(22));
+        assertEquals(Integer.valueOf(22), stats.get(23));
+        assertFalse(stats.containsKey(49)); assertFalse(stats.containsKey(147));
+        assertFalse(stats.containsKey(6)); assertFalse(stats.containsKey(7));
+        assertEquals(Integer.valueOf(499999), stats(player.inventory.itemsBag.get(0)).get(6));
+    }
 }

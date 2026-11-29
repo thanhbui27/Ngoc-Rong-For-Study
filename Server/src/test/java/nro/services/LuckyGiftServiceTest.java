@@ -36,11 +36,14 @@ public class LuckyGiftServiceTest extends nro.support.ItemTestCase {
         // A full matching stack still receives this roll in the available slot.
         bag.add(item(1066, 27, 9999));
         bag.add(new Item());
-        assertTrue(LuckyGiftService.grant(bag, gift, item(1066, 27, 20)));
+        Item material = item(1066, 27, 20);
+        assertTrue(LuckyGiftService.grant(bag, gift, material));
         assertEquals(1, gift.quantity);
         assertEquals(9999, bag.get(1).quantity);
         assertEquals(1066, bag.get(2).getId());
         assertEquals(20, bag.get(2).quantity);
+        assertNotSame(material, bag.get(2));
+        assertEquals(0, material.quantity);
     }
 
     @Test public void successfulOpenConsumesOneAndCannotReplayAnEmptyOrForeignGift() {
@@ -96,7 +99,7 @@ public class LuckyGiftServiceTest extends nro.support.ItemTestCase {
                 assertTrue(reward.itemOptions.stream().anyMatch(option -> option.optionTemplate.id == 106));
                 assertEquals(3034, ItemIdAliases.fromLegacy(1682));
                 for (int id : new int[]{1682, 3093, 3094}) {
-                    Item accessory = LuckyGiftService.buildReward(LuckyGiftRewards.accessory(id, true));
+                    Item accessory = LuckyGiftService.buildReward(LuckyGiftRewards.equipment(id, true));
                     assertEquals(id, accessory.getId());
                     assertTrue(accessory.itemOptions.stream().anyMatch(option -> option.optionTemplate.id == 93 && option.param == 15));
                 }

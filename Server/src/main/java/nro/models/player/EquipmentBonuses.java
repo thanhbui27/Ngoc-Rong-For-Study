@@ -15,18 +15,25 @@ public final class EquipmentBonuses {
     private EquipmentBonuses() { }
 
     public static boolean active(Item item, long now) {
-        if (item == null || !item.isNotNullItem() || item.quantity <= 0) return false;
+        return item != null && item.isNotNullItem() && item.quantity > 0 && now < expiresAt(item);
+    }
+
+    static long expiresAt(Item item) {
+        long expiry = Long.MAX_VALUE;
         for (ItemOption option : item.itemOptions) {
             if (option.optionTemplate == null) continue;
-            if (option.optionTemplate.id == 93
-                    && (option.param <= 0 || now - item.createTime >= (long) option.param * 86_400_000L)) return false;
-            if (option.optionTemplate.id == 196 && (long) option.param * 1000L <= now) return false;
+            if (option.optionTemplate.id == 93) {
+                if (option.param <= 0) return 0;
+                expiry = Math.min(expiry, item.createTime + (long) option.param * 86_400_000L);
+            }
+            if (option.optionTemplate.id == 196) expiry = Math.min(expiry, (long) option.param * 1000L);
         }
-        return true;
+        return expiry;
     }
 
     public static boolean is(Item item, int id, int icon, long now) {
-        return active(item, now) && ItemIdAliases.resolve(item.getId()) == id && item.template.iconID == icon;
+        return item != null && item.isNotNullItem() && ItemIdAliases.resolve(item.getId()) == id
+                && item.template.iconID == icon && active(item, now);
     }
 
     public static Item equipped(Player player, int slot) {
@@ -49,10 +56,10 @@ public final class EquipmentBonuses {
         int mask = 0;
         for (List<Item> list : List.of(inventory.itemsBody, inventory.itemsBag, inventory.itemsBox)) {
             for (Item item : list) {
-                if (!active(item, now)) continue;
+                if (item == null || !item.isNotNullItem()) continue;
                 int index = ItemIdAliases.resolve(item.getId()) - 1813;
                 if (index >= 0 && index < 7 && (item.template.type == 18 || item.template.type == 21)
-                        && item.template.iconID == 15125 - index * 8) mask |= 1 << index;
+                        && item.template.iconID == 15125 - index * 8 && active(item, now)) mask |= 1 << index;
             }
         }
         return mask == 127;
@@ -62,23 +69,15 @@ public final class EquipmentBonuses {
         if (player == null || player.inventory == null || player.isBoss || player.isMiniPet) return State.NONE;
         int attack = 0, hp = 0, ki = 0, luck = 0, crit = 0, criticalDamage = 0, reduction = 0;
         if (!player.isPet && completeDragons(player.inventory, now)) { attack++; hp++; ki++; }
-        int gohan = 0;
-        for (int slot = 0; slot < 5; slot++) {
-            Item item = equipped(player, slot);
-            if (!active(item, now) || item.template.type != slot) continue;
-            // Match SetClothes: only the first recognized activation-set tag
-            // on a piece counts, even if old/custom data carries multiple tags.
-            for (ItemOption option : item.itemOptions) {
-                if (option.optionTemplate == null) continue;
-                int tag = option.optionTemplate.id;
-                if (tag >= 127 && tag <= 144 || tag == SetClothes.SET_KAIO || tag == SetClothes.SET_CADIC_M
-                        || tag == SetClothes.SET_NAIL || tag == SetClothes.SET_GOHAN || tag == SetClothes.SET_CHAMPA) {
-                    if (tag == SetClothes.SET_GOHAN) gohan++;
-                    break;
-                }
+        if (wears(player, 5, 1921, 16131, now)) {
+            int gohan = 0;
+            for (int slot = 0; slot < 5; slot++) {
+                Item item = equipped(player, slot);
+                if (active(item, now) && item.template.type == slot
+                        && SetClothes.activationSet(item) == SetClothes.SET_GOHAN) gohan++;
             }
+            if (gohan == 5) { attack += 20; luck += 50; }
         }
-        if (gohan == 5 && wears(player, 5, 1921, 16131, now)) { attack += 20; luck += 50; }
         boolean cloud = wears(player, 9, 3093, 14203, now);
         boolean dinosaur = wears(player, 8, 3094, 14242, now);
         boolean chichi = wears(player, 5, 1705, 14149, now);

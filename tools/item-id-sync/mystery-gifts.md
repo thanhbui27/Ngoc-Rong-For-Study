@@ -101,8 +101,10 @@ unique original art/type identifies it without replacing the preserved old item 
 
 Bonuses are computed dynamically, not persisted into item options. Stats refresh
 when bag/box contents are sent and recheck once per second for expiry or other
-participant changes. Nearby effects check live range/zone/liveness. Base costume
-use is routed to equipment before legacy event/consumable dispatch, protecting
+participant changes. Nearby effects check live range/zone/liveness. Base equipment
+stats also refresh at the earliest equipped-item expiry, even if no pair bonus
+changes; expired pieces stop counting toward ordinary activation sets as well.
+Costume use is routed to equipment before legacy event/consumable dispatch, protecting
 current Goku 2020 from the older capsule-2020 switch.
 
 V43 is forward-only DML, scoped by item identity and Santa's canonical tab. Previous

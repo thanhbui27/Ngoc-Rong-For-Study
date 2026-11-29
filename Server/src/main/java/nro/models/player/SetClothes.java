@@ -46,11 +46,12 @@ public class SetClothes {
 
     public void setup() {
         setDefault();
-        setupSKT();
+        long now = System.currentTimeMillis();
+        setupSKT(now);
         this.godClothes = true;
         for (int i = 0; i < 5; i++) {
             Item item = this.player.inventory.itemsBody.get(i);
-            if (item.isNotNullItem()) {
+            if (EquipmentBonuses.active(item, now)) {
                 if (item.template.behaviorId() > 567 || item.template.behaviorId() < 555) {
                     this.godClothes = false;
                     break;
@@ -61,7 +62,7 @@ public class SetClothes {
             }
         }
         Item ct = this.player.inventory.itemsBody.get(5);
-        if (ct.isNotNullItem()) {
+        if (EquipmentBonuses.active(ct, now)) {
             switch (nro.models.item.ItemIdAliases.behaviorId(ct.template.id)) {
                 case 618:
                 case 619:
@@ -78,85 +79,39 @@ public class SetClothes {
         }
     }
 
-    private void setupSKT() {
+    private void setupSKT(long now) {
         for (int i = 0; i < 5; i++) {
             Item item = this.player.inventory.itemsBody.get(i);
-            if (item.isNotNullItem()) {
-                boolean isActSet = false;
-                for (ItemOption io : item.itemOptions) {
-                    switch (io.optionTemplate.id) {
-                        case 129:
-                        case 141:
-                            isActSet = true;
-                            songoku++;
-                            break;
-                        case 127:
-                        case 139:
-                            isActSet = true;
-                            thienXinHang++;
-                            break;
-                        case 128:
-                        case 140:
-                            isActSet = true;
-                            kirin++;
-                            break;
-                        case 131:
-                        case 143:
-                            isActSet = true;
-                            ocTieu++;
-                            break;
-                        case 132:
-                        case 144:
-                            isActSet = true;
-                            pikkoroDaimao++;
-                            break;
-                        case 130:
-                        case 142:
-                            isActSet = true;
-                            picolo++;
-                            break;
-                        case 135:
-                        case 138:
-                            isActSet = true;
-                            nappa++;
-                            break;
-                        case 133:
-                        case 136:
-                            isActSet = true;
-                            kakarot++;
-                            break;
-                        case 134:
-                        case 137:
-                            isActSet = true;
-                            cadic++;
-                            break;
-                        case SET_KAIO:
-                            isActSet = true;
-                            kaio++;
-                            break;
-                        case SET_CADIC_M:
-                            isActSet = true;
-                            cadicM++;
-                            break;
-                        case SET_NAIL:
-                            isActSet = true;
-                            nail++;
-                            break;
-                        case SET_GOHAN:
-                            isActSet = true;
-                            gohan++;
-                            break;
-                        case SET_CHAMPA:
-                            isActSet = true;
-                            champa++;
-                            break;
-                    }
-                    if (isActSet) {
-                        break;
-                    }
+            if (EquipmentBonuses.active(item, now)) {
+                switch (activationSet(item)) {
+                    case 129, 141 -> songoku++;
+                    case 127, 139 -> thienXinHang++;
+                    case 128, 140 -> kirin++;
+                    case 131, 143 -> ocTieu++;
+                    case 132, 144 -> pikkoroDaimao++;
+                    case 130, 142 -> picolo++;
+                    case 135, 138 -> nappa++;
+                    case 133, 136 -> kakarot++;
+                    case 134, 137 -> cadic++;
+                    case SET_KAIO -> kaio++;
+                    case SET_CADIC_M -> cadicM++;
+                    case SET_NAIL -> nail++;
+                    case SET_GOHAN -> gohan++;
+                    case SET_CHAMPA -> champa++;
                 }
             }
         }
+    }
+
+    /** Only the first recognized activation tag on a piece counts. */
+    static int activationSet(Item item) {
+        for (ItemOption option : item.itemOptions) {
+            if (option.optionTemplate == null) continue;
+            int id = option.optionTemplate.id;
+            if (id >= 127 && id <= 144 || id == SET_KAIO || id == SET_CADIC_M
+                    || id == SET_NAIL || id == SET_GOHAN || id == SET_CHAMPA) return id;
+        }
+        return -1;
     }
 
     private void setDefault() {
