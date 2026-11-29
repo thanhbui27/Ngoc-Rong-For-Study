@@ -144,10 +144,13 @@ public class KiGuiRegressionTest extends nro.support.ItemTestCase {
         for(int type:new int[]{11,21,23,24}) {Manager.ITEM_TEMPLATES.get(103).type=(byte)type;assertFalse(item(103,1,86,0).canConsign());}
     }
     @Test public void postingFailureRestoresOriginalObjectsAndFee() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Synthetic consignment save failure")) {
         Player p=player();Item source=item(100,5),fee=item(457,2);p.inventory.itemsBag.set(0,source);p.inventory.itemsBag.set(1,fee);
         List<Item> original=p.inventory.itemsBag;shop.fail=true;consign(p,0,0,10,2);
         assertSame(original,p.inventory.itemsBag);assertSame(source,p.inventory.itemsBag.get(0));assertSame(fee,p.inventory.itemsBag.get(1));
         assertEquals(5,source.quantity);assertEquals(2,fee.quantity);assertTrue(shop.getList().isEmpty());
+
+        }
     }
     @Test public void purchaseRejectsForgedPriceCurrencyAndSelfPurchase() {
         Player owner=player(),buyer=player();listing(owner,55,100,3,0,20);buyer.inventory.itemsBag.set(0,item(457,100));
@@ -196,13 +199,19 @@ public class KiGuiRegressionTest extends nro.support.ItemTestCase {
         shop.getMoney(owner,(short)11);assertEquals(Integer.MAX_VALUE,owner.inventory.gem);assertEquals(1,shop.getList().size());
     }
     @Test public void purchaseSaveFailureRestoresMoneyAndListing() {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Synthetic consignment save failure")) {
         Player owner=player(),buyer=player();listing(owner,10,100,2,1,5);shop.fail=true;shop.buy(buyer,(short)10,(byte)1,5);
         assertEquals(1000,buyer.inventory.gem);assertEquals(0,count(buyer,100));assertEquals(0,shop.findItemConsign(owner.id,(short)10).getSold());
+
+        }
     }
     @Test public void cancelAndClaimSaveFailuresRetainBothEscrows() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Synthetic consignment save failure")) {
         Player owner=player();KiGuiItem item=listing(owner,10,100,2,0,5);shop.fail=true;
         request(owner,1,10,0,0,0);assertEquals(0,count(owner,100));assertEquals(1,shop.getList().size());
         item.setSold(1);shop.getMoney(owner,(short)10);assertEquals(0,count(owner,457));assertEquals(1,shop.getList().size());
+
+        }
     }
     @Test public void parallelBuyersCanPurchaseTheSameListingOnlyOnce() throws Exception {
         Player owner=player(),a=player(),b=player();listing(owner,10,100,2,1,5);
@@ -298,14 +307,18 @@ public class KiGuiRegressionTest extends nro.support.ItemTestCase {
         }
     }
     @Test public void missingPlayerRowRollsBackListingAndInventoryTogether() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Missing trade participant 1")) {
         database("consignment_rollback");Player seller=player();seller.inventory.itemsBag.set(0,item(100,5));seller.inventory.itemsBag.set(1,item(457,2));
         try(var con=DriverManager.getConnection(shop.database);var sql=con.createStatement()) {sql.execute("DELETE FROM player WHERE id=1");}
         consign(seller,0,0,25,2);assertEquals(5,count(seller,100));assertEquals(2,count(seller,457));assertTrue(shop.getList().isEmpty());
         try(var con=DriverManager.getConnection(shop.database);var sql=con.createStatement();var rows=sql.executeQuery("SELECT COUNT(*) FROM consignment_shop")) {
             assertTrue(rows.next());assertEquals(0,rows.getInt(1));
         }
+
+        }
     }
     @Test public void failedBuyAndFailedClaimRollBackTheListingStateInTheDatabase() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Missing trade participant 2", "Missing trade participant 1")) {
         database("consignment_failed_settlement");Player owner=player(),buyer=player();
         owner.inventory.itemsBag.set(0,item(100,3));owner.inventory.itemsBag.set(1,item(457,2));consign(owner,0,1,25,2);
         short id=(short)shop.getList().get(0).getConsignID();
@@ -320,6 +333,8 @@ public class KiGuiRegressionTest extends nro.support.ItemTestCase {
         shop.getMoney(owner,id);assertEquals(1000,owner.inventory.gem);assertEquals(1,shop.getList().size());
         try(var con=DriverManager.getConnection(shop.database);var sql=con.createStatement();var row=sql.executeQuery("SELECT sold FROM consignment_shop")) {
             assertTrue(row.next());assertEquals(1,row.getInt(1));
+        }
+
         }
     }
     @Test public void reloadKeepsStableListingIdsOptionsExpiryAndSoldEntitlements() throws Exception {

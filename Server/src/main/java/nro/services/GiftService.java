@@ -34,6 +34,11 @@ public class GiftService {
             List<Item> before = new ArrayList<>(bag);
             long oldGold = player.inventory.gold;
             int oldGem = player.inventory.gem, oldRuby = player.inventory.ruby;
+            long oldGoldLimit = player.inventory.goldLimit;
+            List<Item> boxBefore = new ArrayList<>(player.inventory.itemsBox);
+            boolean oldTennis = player.haveTennisSpaceShip;
+            var oldEgg = player.mabuEgg;
+            List<Item> immediateRewards = new ArrayList<>();
             StringBuilder text = new StringBuilder("Bạn nhận được\n");
             boolean committed = false;
             try (Connection con = openConnection()) {
@@ -75,7 +80,15 @@ public class GiftService {
                                     if (bonus.optionTemplate == null) throw new SQLException("Unknown gift option");
                                     reward.itemOptions.add(bonus);
                                 }
-                                rewards.add(reward); text.append(quantity).append(' ').append(reward.template.name).append('\n');
+                                int behavior = reward.template.behaviorId();
+                                if (java.util.Set.of(453, 517, 518, 568, 988).contains(behavior)) immediateRewards.add(reward);
+                                else rewards.add(reward);
+                                text.append(quantity).append(' ').append(reward.template.name).append('\n');
+                            }
+                            // Preserve addItemBag's activation semantics for permanent unlock rewards.
+                            // Their state is rolled back with the code and saved in this same transaction.
+                            for (Item reward : immediateRewards) {
+                                if (!InventoryService.gI().addItemBag(player, reward, 0)) return;
                             }
                             long gold = row.getLong("gold"); int gem = row.getInt("gem"), ruby = row.getInt("ruby");
                             if (!InventoryService.gI().exchangeRewards(player, null, rewards, gold, gem, ruby)) {
@@ -89,6 +102,7 @@ public class GiftService {
                                 if (update.executeUpdate() != 1) throw new SQLException("Gift code already used");
                             }
                             PlayerDAO.saveBag(con, player);
+                            if (!immediateRewards.isEmpty()) PlayerDAO.saveGiftRewardState(con, player);
                             if (gold > 0) text.append(gold).append(" vàng\n");
                             if (gem > 0) text.append(gem).append(" ngọc xanh\n");
                             if (ruby > 0) text.append(ruby).append(" hồng ngọc\n");
@@ -104,11 +118,15 @@ public class GiftService {
                 if (!committed) {
                     synchronized (bag) { bag.clear(); bag.addAll(before); }
                     player.inventory.gold = oldGold; player.inventory.gem = oldGem; player.inventory.ruby = oldRuby;
+                    player.inventory.goldLimit = oldGoldLimit;
+                    player.inventory.itemsBox.clear(); player.inventory.itemsBox.addAll(boxBefore);
+                    player.haveTennisSpaceShip = oldTennis; player.mabuEgg = oldEgg;
                 }
             }
             // A client refresh failure must never roll back an already committed claim.
             if (committed) try {
                 Service.gI().sendMoney(player); InventoryService.gI().sendItemBags(player);
+                if (!immediateRewards.isEmpty()) InventoryService.gI().sendItemBox(player);
                 Service.gI().sendThongBaoOK(player, text.toString());
             } catch (RuntimeException error) { Log.error(GiftService.class, error); }
         }

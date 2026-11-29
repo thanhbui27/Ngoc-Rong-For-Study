@@ -523,4 +523,18 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
     }
 
     @Test(expected = IllegalArgumentException.class) public void snakeRoadRejectsInvalidLevel() { new SnakeRoad(0); }
+    @Test public void mabuAdvanceCancelsTradeBeforeTakingThePlayerLock() {
+        Player p=player(1,zone(114),null),other=player(2,zone(114),null);
+        p.sendMenuGotoNextFloorMabuWar=true;p.addPercentPowerPoint(20);
+        int[] cancellations={0};
+        var trade=new nro.services.func.Trade(p,other) {
+            @Override public synchronized void cancelTrade() {
+                assertFalse("Taking trade lock while holding player lock can deadlock settlement",Thread.holdsLock(p));
+                cancellations[0]++;super.cancelTrade();
+            }
+        };
+        try { MabuWar.gI().advanceFloor(p);assertEquals(1,cancellations[0]);assertSame(zone(115),p.zone); }
+        finally { trade.dispose(); }
+    }
+
 }

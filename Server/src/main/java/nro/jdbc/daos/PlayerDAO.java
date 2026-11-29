@@ -25,6 +25,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.Date;
+import java.util.List;
 import java.util.logging.Level;
 import nro.services.InventoryService;
 
@@ -1296,36 +1297,56 @@ public class PlayerDAO {
         if (player.loaded) saveInventory(con, player);
     }
 
+    private static String serializeInventoryItems(List<Item> items) {
+        JSONArray dataBag = new JSONArray();
+        for (Item item : items) {
+            JSONObject dataItem = new JSONObject();
+
+            if (item.isNotNullItem()) {
+                dataItem.put("temp_id", item.template.id);
+                dataItem.put("quantity", item.quantity);
+                dataItem.put("create_time", item.createTime);
+                JSONArray options = new JSONArray();
+                for (ItemOption io : item.itemOptions) {
+                    JSONArray option = new JSONArray();
+                    option.add(io.optionTemplate.id);
+                    option.add(io.param);
+                    options.add(option);
+                }
+                dataItem.put("option", options);
+            } else {
+                JSONArray options = new JSONArray();
+                dataItem.put("temp_id", -1);
+                dataItem.put("quantity", 0);
+                dataItem.put("create_time", 0);
+                dataItem.put("option", options);
+            }
+            dataBag.add(dataItem);
+        }
+        return dataBag.toJSONString();
+    }
+
+    public static void saveGiftRewardState(Connection con, Player player) throws SQLException {
+        JSONObject egg = new JSONObject();
+        if (player.mabuEgg != null) {
+            egg.put("create_time", player.mabuEgg.lastTimeCreate);
+            egg.put("time_done", player.mabuEgg.timeDone);
+        }
+        try (PreparedStatement update = con.prepareStatement(
+                "UPDATE player SET items_box=?,have_tennis_space_ship=?,data_mabu_egg=? WHERE id=?")) {
+            update.setString(1, serializeInventoryItems(player.inventory.itemsBox));
+            update.setBoolean(2, player.haveTennisSpaceShip);
+            update.setString(3, egg.toJSONString());
+            update.setLong(4, player.id);
+            if (update.executeUpdate() != 1) throw new SQLException("Missing gift reward player " + player.id);
+        }
+    }
+
     private static void saveInventory(Connection con, Player player) throws SQLException {
         if (player.inventory != null) {
             PreparedStatement ps = null;
             try {
-                JSONArray dataBag = new JSONArray();
-                for (Item item : player.inventory.itemsBag) {
-                    JSONObject dataItem = new JSONObject();
-
-                    if (item.isNotNullItem()) {
-                        dataItem.put("temp_id", item.template.id);
-                        dataItem.put("quantity", item.quantity);
-                        dataItem.put("create_time", item.createTime);
-                        JSONArray options = new JSONArray();
-                        for (ItemOption io : item.itemOptions) {
-                            JSONArray option = new JSONArray();
-                            option.add(io.optionTemplate.id);
-                            option.add(io.param);
-                            options.add(option);
-                        }
-                        dataItem.put("option", options);
-                    } else {
-                        JSONArray options = new JSONArray();
-                        dataItem.put("temp_id", -1);
-                        dataItem.put("quantity", 0);
-                        dataItem.put("create_time", 0);
-                        dataItem.put("option", options);
-                    }
-                    dataBag.add(dataItem);
-                }
-                String itemsBag = dataBag.toJSONString();
+                String itemsBag = serializeInventoryItems(player.inventory.itemsBag);
 
                 ps = con.prepareStatement("update player set items_bag = ?, data_inventory = ? where id = ?");
                 ps.setString(1, itemsBag);

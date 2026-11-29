@@ -49,8 +49,11 @@ public class SessionLifecycleRegressionTest extends nro.support.ItemTestCase {
         assertEquals(1,client.saves);assertEquals(1,client.accounts);assertEquals(1,client.prepares);
     }
     @Test public void cleanupErrorStillAttemptsAFinalSave() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("synthetic cleanup failure")) {
         TestClient client=new TestClient();Session s=session(client,4,10);client.throwCleanup=true;client.kickSession(s);
         assertEquals(1,client.saves);assertTrue(s.logoutComplete);assertEquals(1,client.releases);
+
+        }
     }
     @Test public void failedSaveRemainsVisibleToDuplicateAccountDetection() throws Exception {
         TestClient client=new TestClient();Session s=session(client,5,11);client.fail=true;client.kickSession(s);
@@ -112,8 +115,11 @@ public class SessionLifecycleRegressionTest extends nro.support.ItemTestCase {
         assertNull(client.getSession(12));assertTrue(client.getSessions().isEmpty());
     }
     @Test public void postSaveLoginNotificationFailureCannotRepeatFinalSave() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("synthetic login notification failure")) {
         TestClient client=new TestClient();Session s=session(client,13,19);client.throwRelease=true;client.kickSession(s);client.kickSession(s);
         assertTrue(s.logoutComplete);assertEquals(1,client.saves);assertEquals(1,client.accounts);assertNull(s.player);
+
+        }
     }
     @Test public void authenticatedDisconnectBeforeCharacterEntryRetriesTheAccountUnlock() throws Exception {
         TestClient client=new TestClient();Session s=allocate(Session.class);s.id=14;s.userId=20;s.loginSuccess=s.connected=true;client.put(s);
@@ -124,4 +130,29 @@ public class SessionLifecycleRegressionTest extends nro.support.ItemTestCase {
         TestClient client=new TestClient();session(client,15,21);Session s=allocate(Session.class);s.id=16;s.userId=21;s.loginSuccess=s.connected=true;client.put(s);client.kickSession(s);
         assertEquals(0,client.accountSaves);assertNotNull(client.getPlayerByUser(21));
     }
+    @Test public void duplicateLoginNeverKicksPeerWhileHoldingTheNewSessionsLock() throws Exception {
+        var singleton=Client.class.getDeclaredField("i");singleton.setAccessible(true);Object previous=singleton.get(null);
+        Session[] candidate={null};int[] peers={0};
+        TestClient client=new TestClient() {
+            @Override public void kickSession(Session target) {
+                if(target!=candidate[0]) {
+                    assertFalse("Cross-session kicks must not hold the current session lock",Thread.holdsLock(candidate[0]));
+                    assertTrue("Remove the rejected session before releasing the authenticated account",candidate[0].logoutComplete);
+                    peers[0]++;
+                }
+                super.kickSession(target);
+            }
+        };
+        try {
+            singleton.set(null,client);Session active=session(client,50,77);
+            Session fresh=allocate(Session.class);fresh.id=51;fresh.connected=true;fresh.setLogging(true);candidate[0]=fresh;client.put(fresh);
+            var request=new nro.server.io.Message();var out=request.writer();
+            out.writeInt(51);out.writeByte(0);out.writeInt(77);out.writeBoolean(false);out.writeBoolean(true);
+            out.writeInt(0);out.writeLong(0);out.writeLong(0);out.writeUTF("");
+            for(int i=0;i<7;i++)out.writeInt(0);
+            new nro.login.LoginController(null).login(new nro.server.io.Message((byte)0,request.getData()));
+            assertEquals(1,peers[0]);assertTrue(active.logoutComplete);assertTrue(fresh.logoutComplete);
+        } finally { singleton.set(null,previous); }
+    }
+
 }

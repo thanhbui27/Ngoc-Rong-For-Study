@@ -265,6 +265,8 @@ public class MabuWar {
     }
 
     public void advanceFloor(Player player) {
+        // Trade settlement takes its own lock before the player locks.
+        nro.services.func.TransactionService.gI().cancelTrade(player);
         synchronized (player) {
             if (player.zone == null || !MapService.gI().isMapMabuWar(player.zone.map.mapId)
                     || !isTimeMabuWar() || !player.sendMenuGotoNextFloorMabuWar || player.isDie()) return;

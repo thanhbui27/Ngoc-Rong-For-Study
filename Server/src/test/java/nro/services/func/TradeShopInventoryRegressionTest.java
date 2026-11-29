@@ -170,9 +170,12 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         confirm(t, a, b); assertEquals(0, t.commits); assertEquals(5, count(a.inventory.itemsBag, 100)); assertEquals(0, count(b.inventory.itemsBag, 100));
     }
     @Test public void saveFailureRestoresOriginalReferencesAndBalances() {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Synthetic save failure")) {
         Player a = player(), b = player(); a.inventory.itemsBag.set(0, item(100, 5)); List<Item> original = a.inventory.itemsBag;
         TestTrade t = new TestTrade(a, b); t.fail = true; t.addItemTrade(a, (byte)0, 5); t.addItemTrade(b, (byte)-1, 100);
         confirm(t, a, b); assertSame(original, a.inventory.itemsBag); assertEquals(5, count(original, 100)); assertEquals(1000, a.inventory.gold); assertEquals(1000, b.inventory.gold);
+
+        }
     }
     @Test public void expiredTradeCleansRegistryFromPlayerTickWithoutWorkerThread() throws Exception {
         Player a = player(), b = player(); TestTrade t = new TestTrade(a, b);
@@ -190,6 +193,7 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         assertEquals(1, t.commits); assertEquals(900, a.inventory.gold); assertEquals(1100, b.inventory.gold);
     }
     @Test public void refreshFailureAfterCommitCannotReplayAGoldOnlyTrade() {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Synthetic refresh failure")) {
         Player a=player(), b=player(); TestTrade t=new TestTrade(a,b); t.addItemTrade(a,(byte)-1,100);
         boolean[] recipientRefreshed={false};
         a.nPoint=new NPoint(a) {
@@ -206,6 +210,8 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         assertEquals(1,t.commits); assertEquals(900,a.inventory.gold); assertEquals(1100,b.inventory.gold);
         assertTrue(recipientRefreshed[0]);
         assertTrue(TransactionService.PLAYER_TRADE.isEmpty());
+
+        }
     }
     @Test public void changedProtectionOrLogoutStateCancelsBeforeSettlement() {
         for(int mode=0;mode<4;mode++) {
@@ -233,6 +239,7 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         assertTrue(TransactionService.PLAYER_TRADE.isEmpty()); assertEquals(0,t.commits);
     }
     @Test public void databaseCommitSurvivesARefreshFailureWithoutDuplicateHistoryOrPayment() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("Synthetic post-commit refresh failure")) {
         String url="jdbc:h2:mem:tradeRefreshFailure;DB_CLOSE_DELAY=-1";
         Player a=player(), b=player();
         try(Connection connection=DriverManager.getConnection(url)) { createTables(connection,true); }
@@ -252,6 +259,8 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
                 assertTrue(rows.next()); assertTrue(rows.getString(1).startsWith("[900,"));
                 assertTrue(rows.next()); assertTrue(rows.getString(1).startsWith("[1100,"));
             }
+        }
+
         }
     }
     @Test public void protectionChangedWhileWaitingForInventoryLocksCancelsBeforeCommit() throws Exception {
@@ -297,12 +306,15 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         }
     }
     @Test public void auditFailureRollsBackBothDatabaseWritesAndMemory() throws Exception {
+        try (var capturedErrors = new nro.support.ExpectedErrorLog("HISTORY_TRANSACTION")) {
         String url = "jdbc:h2:mem:tradeRollback;DB_CLOSE_DELAY=-1"; Player a = player(), b = player();
         try (Connection c = DriverManager.getConnection(url)) { createTables(c, false); }
         TestTrade t = new TestTrade(a, b); t.database = url; t.addItemTrade(a, (byte)-1, 100); confirm(t, a, b);
         assertEquals(1000, a.inventory.gold); assertEquals(1000, b.inventory.gold);
         try (Connection c = DriverManager.getConnection(url); var st = c.createStatement(); var rs = st.executeQuery("select data_inventory from player order by id")) {
             while (rs.next()) assertEquals("original", rs.getString(1));
+        }
+
         }
     }
     private static void createTables(Connection c, boolean history) throws SQLException {
@@ -514,4 +526,18 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         p.inventory.itemsBoxCrackBall.clear(); p.inventory.itemsBoxCrackBall.add(new Item()); p.inventory.itemsBoxCrackBall.add(item(100, 5));
         ShopService.gI().buyItem(p, (byte)2, 0); assertEquals(5, count(p.inventory.itemsBag, 100)); assertFalse(p.inventory.itemsBoxCrackBall.get(1).isNotNullItem());
     }
+    @Test public void peaHarvestStillFillsAvailableSpaceAcrossBagAndBox() {
+        Player p=player(); Manager.ITEM_TEMPLATES.get(13).type=6;
+        p.inventory.itemsBag=new ArrayList<>(List.of(item(13,98,48,nro.models.npc.specialnpc.MagicTree.PEA_PARAM[0])));
+        p.inventory.itemsBox=new ArrayList<>(List.of(item(13,98,48,nro.models.npc.specialnpc.MagicTree.PEA_PARAM[0])));
+        int remainder=inventory.addPeaHarvest(p,(byte)1,2);
+        assertEquals(0,remainder);assertEquals(99,count(p.inventory.itemsBag,13));assertEquals(99,count(p.inventory.itemsBox,13));
+    }
+    @Test public void partiallyFullPeaStorageLeavesOnlyUncollectedPeasOnTree() {
+        Player p=player(); Manager.ITEM_TEMPLATES.get(13).type=6;
+        p.inventory.itemsBag=new ArrayList<>(List.of(item(13,99,48,nro.models.npc.specialnpc.MagicTree.PEA_PARAM[0])));
+        p.inventory.itemsBox=new ArrayList<>(List.of(item(13,98,48,nro.models.npc.specialnpc.MagicTree.PEA_PARAM[0])));
+        assertEquals(4,inventory.addPeaHarvest(p,(byte)1,5));assertEquals(99,count(p.inventory.itemsBox,13));
+    }
+
 }
