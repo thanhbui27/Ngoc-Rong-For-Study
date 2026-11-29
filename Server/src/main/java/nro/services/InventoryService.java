@@ -42,10 +42,12 @@ public class InventoryService {
     }
 
     public List<Item> copyItemsBag(Player player) {
-        return copyList(player.inventory.itemsBag);
+        synchronized (player) {
+            synchronized (player.inventory.itemsBag) { return copyList(player.inventory.itemsBag); }
+        }
     }
 
-    private List<Item> copyList(List<Item> items) {
+    public List<Item> copyList(List<Item> items) {
         List<Item> list = new ArrayList<>();
         for (Item item : items) {
             list.add(ItemService.gI().copyItem(item));
@@ -77,85 +79,85 @@ public class InventoryService {
     }
 
     public boolean addItemBag(Player player, Item item, int maxQuantity) {
-        if (ItemMapService.gI().isBlackBall(item.template.id)) {
-            return BlackBallWar.gI().pickBlackBall(player, item);
-        }
-
-        // quả trứng
-        if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 568)) {
-            if (player.mabuEgg == null) {
-                MabuEgg.createMabuEgg(player);
+        synchronized (player) {
+            if (item == null || !item.isNotNullItem() || item.quantity <= 0) return false;
+            if (ItemMapService.gI().isBlackBall(item.template.id)) {
+                return BlackBallWar.gI().pickBlackBall(player, item);
             }
-            return true;
-        }
 
-        // tennis spaceship
-        if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 453)) {
-            player.haveTennisSpaceShip = true;
-            return true;
-        }
-        // đùi gà nướng
-        if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 74)) {
-            player.nPoint.setFullHpMp();
-            PlayerService.gI().sendInfoHpMp(player);
-            return true;
-        }
+            // quả trứng
+            if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 568)) {
+                if (player.mabuEgg == null) {
+                    MabuEgg.createMabuEgg(player);
+                }
+                return true;
+            }
 
-        // gold, gem, ruby
-        switch (item.template.type) {
-            case 9:
-                if (player.inventory.gold + item.quantity <= player.inventory.getGoldLimit()) {
-                    if (player.playerIntrinsic.intrinsic.id == 23) {
-                        player.inventory.gold += player.nPoint.calPercent(item.quantity,
-                                player.playerIntrinsic.intrinsic.param1);
-                    } else {
-                        player.inventory.gold += item.quantity;
+            // tennis spaceship
+            if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 453)) {
+                player.haveTennisSpaceShip = true;
+                return true;
+            }
+            // đùi gà nướng
+            if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 74)) {
+                player.nPoint.setFullHpMp();
+                PlayerService.gI().sendInfoHpMp(player);
+                return true;
+            }
+
+            // gold, gem, ruby
+            switch (item.template.type) {
+                case 9:
+                    long amount = item.quantity;
+                    if (player.playerIntrinsic.intrinsic != null && player.playerIntrinsic.intrinsic.id == 23) {
+                        amount += (long) item.quantity * Math.max(0, player.playerIntrinsic.intrinsic.param1) / 100;
                     }
+                    if (amount > player.inventory.getGoldLimit() - player.inventory.gold) return false;
+                    player.inventory.gold += amount;
                     Service.getInstance().sendMoney(player);
                     return true;
+                case 10:
+                    if ((long) player.inventory.gem + item.quantity > Integer.MAX_VALUE) return false;
+                    player.inventory.gem += item.quantity;
+                    Service.getInstance().sendMoney(player);
+                    return true;
+                case 34:
+                    if ((long) player.inventory.ruby + item.quantity > Integer.MAX_VALUE) return false;
+                    player.inventory.ruby += item.quantity;
+                    Service.getInstance().sendMoney(player);
+                    return true;
+            }
+
+            // mở rộng hành trang - rương đồ
+            if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 517)) {
+                if (player.inventory.itemsBag.size() < 60) {
+                    player.inventory.itemsBag.add(ItemService.gI().createItemNull());
+                    return true;
                 } else {
-                    Service.getInstance().sendThongBao(player, "Vàng sau khi nhặt quá giới hạn cho phép");
+                    Service.getInstance().sendThongBaoOK(player, "Hành trang của bạn đã đạt tối đa");
                     return false;
                 }
-            case 10:
-                player.inventory.gem += item.quantity;
-                Service.getInstance().sendMoney(player);
-                return true;
-            case 34:
-                player.inventory.ruby += item.quantity;
-                Service.getInstance().sendMoney(player);
-                return true;
+            } else if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 518)) {
+                if (player.inventory.itemsBox.size() < 60) {
+                    player.inventory.itemsBox.add(ItemService.gI().createItemNull());
+                    return true;
+                } else {
+                    Service.getInstance().sendThongBaoOK(player, "Rương đồ của bạn đã đạt tối đa");
+                    return false;
+                }
+            } else if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 988)) {
+                if (player.inventory.getGoldLimit() < 10000000000L) {
+                    player.inventory.goldLimit += 100000000;
+                    Service.getInstance().sendThongBao(player, "Giới hạn vàng của bạn đã tăng lên 100Tr\n"
+                            + "Giới hạn vàng hiện tại của bạn là " + Util.numberToMoney(player.inventory.getGoldLimit()));
+                    return true;
+                } else {
+                    Service.getInstance().sendThongBaoOK(player, "Giới hạn vàng của bạn đã đạt tối đa");
+                    return false;
+                }
+            }
+            return addItemList(player.inventory.itemsBag, item, maxQuantity);
         }
-
-        // mở rộng hành trang - rương đồ
-        if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 517)) {
-            if (player.inventory.itemsBag.size() < 60) {
-                player.inventory.itemsBag.add(ItemService.gI().createItemNull());
-                return true;
-            } else {
-                Service.getInstance().sendThongBaoOK(player, "Hành trang của bạn đã đạt tối đa");
-                return false;
-            }
-        } else if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 518)) {
-            if (player.inventory.itemsBox.size() < 60) {
-                player.inventory.itemsBox.add(ItemService.gI().createItemNull());
-                return true;
-            } else {
-                Service.getInstance().sendThongBaoOK(player, "Rương đồ của bạn đã đạt tối đa");
-                return false;
-            }
-        } else if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 988)) {
-            if (player.inventory.getGoldLimit() < 10000000000L) {
-                player.inventory.goldLimit += 100000000;
-                Service.getInstance().sendThongBao(player, "Giới hạn vàng của bạn đã tăng lên 100Tr\n"
-                        + "Giới hạn vàng hiện tại của bạn là " + Util.numberToMoney(player.inventory.getGoldLimit()));
-                return true;
-            } else {
-                Service.getInstance().sendThongBaoOK(player, "Giới hạn vàng của bạn đã đạt tối đa");
-                return false;
-            }
-        }
-        return addItemList(player.inventory.itemsBag, item, maxQuantity);
     }
 
     public boolean addItemBody(Player player, Item item) {
@@ -172,7 +174,9 @@ public class InventoryService {
     }
 
     public boolean addItemBox(Player player, Item item, int maxQuantity) {
-        return addItemList(player.inventory.itemsBox, item, maxQuantity);
+        synchronized (player) {
+            return addItemList(player.inventory.itemsBox, item, maxQuantity);
+        }
     }
 
     public boolean addItemBody(Player player, Item item, int maxQuantity) {
@@ -190,86 +194,97 @@ public class InventoryService {
     }
 
     public boolean addItemList(List<Item> items, Item item, int maxQuantity) {
-        // nếu item ko có option, add option rỗng vào
-        if (item.itemOptions.isEmpty()) {
-            item.itemOptions.add(new ItemOption(73, 0));
-        }
-        // item cộng thêm chỉ số param: tự động luyện tập
-        int optionId = isItemIncrementalOption(item);
-        if (optionId != -1) {
-            ItemOption itemo = null;
-            for (ItemOption io : item.itemOptions) {
-                if (io.optionTemplate.id == optionId) {
-                    itemo = io;
-                }
-            }
-            assert itemo != null;
-            for (Item it : items) {
-                if (it.isNotNullItem() && nro.models.item.ItemIdAliases.same(it.template.id, item.template.id)) {
-                    for (ItemOption io : it.itemOptions) {
-                        if (io.optionTemplate.id == optionId) {
-                            if (itemo.param > 0) {
-                                io.param += itemo.param;
-                                itemo.param = 0;
-                            }
-                        }
-                    }
-                    item.quantity = 0;
-                    return true;
-                }
-            }
-        }
-
-        // item tăng số lượng
-        if (isItemIncremental(item)) {
-            for (Item it : items) {
-                if (it.isNotNullItem() && nro.models.item.ItemIdAliases.same(it.template.id, item.template.id)) {
-                    if (item.template.behaviorId() != 457
-                            && item.template.type != 14
-                            && item.template.behaviorId() != 590
-                            && item.template.behaviorId() != 462
-                            && item.template.behaviorId() != 472
-                            && item.template.behaviorId() != 903
-                            && item.template.behaviorId() != 900
-                            && item.template.behaviorId() != 2144
-                            && item.template.behaviorId() != 2138
-                            && item.template.behaviorId() != 1071
-                            && item.template.behaviorId() != 1072
-                            && item.template.behaviorId() != 1073
-                            && item.template.behaviorId() != 934
-                            && item.template.behaviorId() != 2130
-                            && item.template.behaviorId() != 2013
-                            && item.template.behaviorId() != 2014
-                            && item.template.behaviorId() != 2015
-                            && it.quantity + item.quantity > maxQuantity && maxQuantity != 0) {
-                        if (maxQuantity == 999) {
-                            int add = 999 - it.quantity;
-                            it.quantity = 999;
-                            item.quantity -= add;
-                            return true;
-                        } else {
-                            return false;
-                        }
-                    } else {
-                        it.quantity += item.quantity;
-                        if (maxQuantity > 0) {
+        if (items == null || item == null || !item.isNotNullItem() || item.quantity <= 0 || maxQuantity < 0) return false;
+        synchronized (items) {
+            if (items.contains(item)) return false;
+            int optionId = isItemIncrementalOption(item);
+            if (optionId != -1) {
+                ItemOption incoming = item.itemOptions.stream().filter(o -> o.optionTemplate.id == optionId).findFirst().orElse(null);
+                if (incoming == null || incoming.param <= 0) return false;
+                for (Item existing : items) {
+                    if (existing.isNotNullItem() && nro.models.item.ItemIdAliases.same(existing.template.id, item.template.id)
+                            && sameOptions(existing, item, optionId)) {
+                        ItemOption current = existing.itemOptions.stream().filter(o -> o.optionTemplate.id == optionId).findFirst().orElse(null);
+                        if (current != null) {
+                            long total = (long) current.param + incoming.param;
+                            if (total > Integer.MAX_VALUE) return false;
+                            current.param = (int) total;
                             item.quantity = 0;
+                            return true;
                         }
-                        return true;
                     }
                 }
             }
-        }
-
-        // add item vào ô mới
-        for (int i = 0; i < items.size(); i++) {
-            if (!items.get(i).isNotNullItem()) {
-                items.set(i, ItemService.gI().copyItem(item));
-                item.quantity = 0;
-                return true;
+            boolean stackable = isItemIncremental(item) && optionId == -1;
+            int limit = stackable ? stackLimit(item, maxQuantity) : 1;
+            long capacity = 0;
+            for (Item existing : items) {
+                if (!existing.isNotNullItem()) capacity += limit;
+                else if (stackable && canStack(existing, item)) capacity += Math.max(0L, (long) limit - existing.quantity);
             }
+            if (capacity < item.quantity) return false;
+            int remaining = item.quantity;
+            if (stackable) {
+                for (Item existing : items) {
+                    if (existing.isNotNullItem() && canStack(existing, item)) {
+                        int amount = (int) Math.min(remaining, Math.max(0L, (long) limit - existing.quantity));
+                        existing.quantity += amount;
+                        remaining -= amount;
+                    }
+                }
+            }
+            for (int i = 0; i < items.size() && remaining > 0; i++) {
+                if (!items.get(i).isNotNullItem()) {
+                    Item added = ItemService.gI().copyItem(item);
+                    added.quantity = Math.min(remaining, limit);
+                    if (added.itemOptions.isEmpty()) added.itemOptions.add(new ItemOption(73, 0));
+                    items.set(i, added);
+                    remaining -= added.quantity;
+                }
+            }
+            item.quantity = 0;
+            return true;
         }
-        return false;
+    }
+
+    private int stackLimit(Item item, int maxQuantity) {
+        if (maxQuantity == 0 || item.template.type == 14) return Integer.MAX_VALUE;
+        return switch (item.template.behaviorId()) {
+            case 457, 590, 462, 472, 903, 900, 2144, 2138, 1071, 1072, 1073, 934, 2130, 2013, 2014, 2015 -> Integer.MAX_VALUE;
+            default -> maxQuantity;
+        };
+    }
+
+    private boolean canStack(Item first, Item second) {
+        return nro.models.item.ItemIdAliases.same(first.template.id, second.template.id)
+                && sameOptions(first, second, -1)
+                && (first.itemOptions.stream().noneMatch(o -> o.optionTemplate.id == 93) || first.createTime == second.createTime);
+    }
+
+    private boolean sameOptions(Item first, Item second, int ignoredId) {
+        List<ItemOption> unmatched = new ArrayList<>(second.itemOptions);
+        unmatched.removeIf(o -> o.optionTemplate.id == ignoredId || o.optionTemplate.id == 73);
+        for (ItemOption option : first.itemOptions) {
+            int id = option.optionTemplate.id;
+            if (id == ignoredId || id == 73) continue;
+            int match = -1;
+            for (int i = 0; i < unmatched.size(); i++) {
+                ItemOption other = unmatched.get(i);
+                if (id == other.optionTemplate.id && option.param == other.param && option.activeCard == other.activeCard) {
+                    match = i; break;
+                }
+            }
+            if (match == -1) return false;
+            unmatched.remove(match);
+        }
+        return unmatched.isEmpty();
+    }
+
+    public boolean sameItem(Item first, Item second) {
+        if (first == null || second == null) return first == second;
+        if (!first.isNotNullItem() || !second.isNotNullItem()) return first.isNotNullItem() == second.isNotNullItem();
+        return first.template.id == second.template.id && first.quantity == second.quantity
+                && first.createTime == second.createTime && sameOptions(first, second, -1);
     }
 
     private boolean isItemIncremental(Item item) { // item cộng dồn số lượng
@@ -314,40 +329,42 @@ public class InventoryService {
     }
 
     public void throwItem(Player player, int where, int index) {
-        Item itemThrow = null;
-        if (where == 0) {
-            if (index >= 0 && index <= player.inventory.itemsBody.size()) {
-                itemThrow = player.inventory.itemsBody.get(index);
-                if (itemThrow.isNotNullItem()) {
-                    removeItemBody(player, index);
-                    sendItemBody(player);
+        synchronized (player) {
+            Item itemThrow = null;
+            if (where == 0) {
+                if (index >= 0 && index < player.inventory.itemsBody.size()) {
+                    itemThrow = player.inventory.itemsBody.get(index);
+                    if (itemThrow.isNotNullItem()) {
+                        removeItemBody(player, index);
+                        sendItemBody(player);
+                    }
                 }
-            }
-        } else if (where == 1) {
-            if (index >= 0 && index <= player.inventory.itemsBag.size()) {
-                itemThrow = player.inventory.itemsBag.get(index);
-                if (itemThrow.isNotNullItem()) {
-                    if (itemThrow.template.behaviorId() != 457) {
-                        removeItemBag(player, index);
-                        sortItemBag(player);
-                        sendItemBags(player);
-                    } else {
-                        Service.getInstance().sendThongBao(player, "Thưa ngài");
+            } else if (where == 1) {
+                if (index >= 0 && index < player.inventory.itemsBag.size()) {
+                    itemThrow = player.inventory.itemsBag.get(index);
+                    if (itemThrow.isNotNullItem()) {
+                        if (itemThrow.template.behaviorId() != 457) {
+                            removeItemBag(player, index);
+                            sortItemBag(player);
+                            sendItemBags(player);
+                        } else {
+                            Service.getInstance().sendThongBao(player, "Thưa ngài");
+                        }
                     }
                 }
             }
-        }
-        if (!itemThrow.isNotNullItem()) {
-            return;
-        } else {
-            Service.getInstance().point(player);
-        }
+            if (itemThrow == null || !itemThrow.isNotNullItem()) {
+                return;
+            } else {
+                Service.getInstance().point(player);
+            }
 
-        // ItemMap itemMap = new ItemMap(player.map, itemThrow.template.id,
-        // itemThrow.quantity, player.location.x, player.location.y, player.id);
-        // itemMap.options = itemThrow.itemOptions;
-        // Service.getInstance().dropItemMap(player.map, itemMap);
-        Service.getInstance().Send_Caitrang(player);
+            // ItemMap itemMap = new ItemMap(player.map, itemThrow.template.id,
+            // itemThrow.quantity, player.location.x, player.location.y, player.id);
+            // itemMap.options = itemThrow.itemOptions;
+            // Service.getInstance().dropItemMap(player.map, itemMap);
+            Service.getInstance().Send_Caitrang(player);
+        }
     }
 
     public void arrangeItems(List<Item> list) {
@@ -451,7 +468,6 @@ public class InventoryService {
                         for (ItemOption io : item.itemOptions) {
                             if (io.optionTemplate.id == 21) {
                                 powerRequire = io.param * 1000000000L;
-                                break;
                             } else if (io.optionTemplate.id == 197 && !player.isPet) {
                                 forPet = true;
                             }
@@ -517,233 +533,234 @@ public class InventoryService {
     }
 
     public void itemBagToBody(Player player, int index) {
-        if (index < 0 || index >= player.inventory.itemsBag.size()) {
-            return;
-        }
-        Item item = player.inventory.itemsBag.get(index);
-        if (item.isNotNullItem()) {
-            PetFollow pet = null;
-            boolean miniPet = usesMiniPet(item.template);
-            if ((item.template.type == 18 || item.template.type == 21) && !miniPet) {
-                Service.getInstance().sendThongBaoOK(player,
-                        "Pet " + item.getId() + " chưa có đủ dữ liệu hình ảnh hoặc part.");
-                return;
-            }
-            if (item.template.type == 72) {
-                pet = PetFollowManager.gI().findByID(item.getId());
-                if (pet == null) {
-                    Service.getInstance().sendThongBaoOK(player,
-                            "Pet " + item.getId() + " chưa được cấu hình trong pet_follow.");
-                    return;
-                }
-            }
-            Item itemSwap = putItemBody(player, item);
-            if (itemSwap == item) {
-                return;
-            }
-            player.inventory.itemsBag.set(index, itemSwap);
-            if (miniPet) {
-                MiniPet.callMiniPet(player, item.getId());
-            }
-            if (pet != null) {
-                player.setPetFollow(pet);
-                PlayerService.gI().sendPetFollow(player);
-            }
-            if (item.template.type == 39) {
-                if (itemSwap.isNotNullItem() && itemSwap.template.type == 39) {
-                    Service.getInstance().removeTitleEffect(player, itemSwap.template.part);
-                }
-                Service.getInstance().sendTitle1(player, item.template.part);
-            }
-            sendItemBags(player);
-            sendItemBody(player);
-            player.zone.load_Me_To_Another(player);
-            player.zone.loadAnotherToMe(player);
-            Service.getInstance().Send_Caitrang(player);
-            Service.getInstance().point(player);
-            Service.getInstance().sendFlagBag(player);
-        }
-    }
-
-    public void itemBodyToBag(Player player, int index) {
-        if (index < 0 || index >= player.inventory.itemsBody.size()) {
-            return;
-        }
-        Item item = player.inventory.itemsBody.get(index);
-        if (item.isNotNullItem()) {
-            Item emptySlot = putItemBag(player, item);
-            if (emptySlot == item) {
-                Service.getInstance().sendThongBaoOK(player, "Hành trang đã đầy");
-                return;
-            }
-            if (item.template.type == 39) {
-                Service.getInstance().removeTitleEffect(player, item.template.part);
-            }
-            player.inventory.itemsBody.set(index, emptySlot);
-            if (index == 10) {
-                player.setPetFollow(null);
-                PlayerService.gI().sendPetFollow(player);
-            }
-            sendItemBags(player);
-            sendItemBody(player);
-            player.zone.load_Me_To_Another(player);
-            player.zone.loadAnotherToMe(player);
-            Service.getInstance().Send_Caitrang(player);
-            Service.getInstance().point(player);
-            Service.getInstance().sendFlagBag(player);
-        }
-    }
-
-    public void itemBagToPetBody(Player player, int index) {
-        if (player.pet != null && player.pet.nPoint.power >= 1500000) {
+        synchronized (player) {
             if (index < 0 || index >= player.inventory.itemsBag.size()) {
                 return;
             }
             Item item = player.inventory.itemsBag.get(index);
             if (item.isNotNullItem()) {
-                Item itemSwap = putItemBody(player.pet, item);
+                PetFollow pet = null;
+                boolean miniPet = usesMiniPet(item.template);
+                if ((item.template.type == 18 || item.template.type == 21) && !miniPet) {
+                    Service.getInstance().sendThongBaoOK(player,
+                            "Pet " + item.getId() + " chưa có đủ dữ liệu hình ảnh hoặc part.");
+                    return;
+                }
+                if (item.template.type == 72) {
+                    pet = PetFollowManager.gI().findByID(item.getId());
+                    if (pet == null) {
+                        Service.getInstance().sendThongBaoOK(player,
+                                "Pet " + item.getId() + " chưa được cấu hình trong pet_follow.");
+                        return;
+                    }
+                }
+                Item itemSwap = putItemBody(player, item);
                 if (itemSwap == item) {
                     return;
                 }
                 player.inventory.itemsBag.set(index, itemSwap);
+                if (miniPet) {
+                    MiniPet.callMiniPet(player, item.getId());
+                }
+                if (pet != null) {
+                    player.setPetFollow(pet);
+                    PlayerService.gI().sendPetFollow(player);
+                }
+                if (item.template.type == 39) {
+                    if (itemSwap.isNotNullItem() && itemSwap.template.type == 39) {
+                        Service.getInstance().removeTitleEffect(player, itemSwap.template.part);
+                    }
+                    Service.getInstance().sendTitle1(player, item.template.part);
+                }
                 sendItemBags(player);
                 sendItemBody(player);
+                player.zone.load_Me_To_Another(player);
+                player.zone.loadAnotherToMe(player);
+                Service.getInstance().Send_Caitrang(player);
+                Service.getInstance().point(player);
+                Service.getInstance().sendFlagBag(player);
+            }
+        }
+    }
 
+    public void itemBodyToBag(Player player, int index) {
+        synchronized (player) {
+            if (index < 0 || index >= player.inventory.itemsBody.size()) {
+                return;
+            }
+            Item item = player.inventory.itemsBody.get(index);
+            if (item.isNotNullItem()) {
+                Item emptySlot = putItemBag(player, item);
+                if (emptySlot == item) {
+                    Service.getInstance().sendThongBaoOK(player, "Hành trang đã đầy");
+                    return;
+                }
+                if (item.template.type == 39) {
+                    Service.getInstance().removeTitleEffect(player, item.template.part);
+                }
+                player.inventory.itemsBody.set(index, emptySlot);
+                if (index == 10) {
+                    player.setPetFollow(null);
+                    PlayerService.gI().sendPetFollow(player);
+                }
+                sendItemBags(player);
+                sendItemBody(player);
+                player.zone.load_Me_To_Another(player);
+                player.zone.loadAnotherToMe(player);
+                Service.getInstance().Send_Caitrang(player);
+                Service.getInstance().point(player);
+                Service.getInstance().sendFlagBag(player);
+            }
+        }
+    }
+
+    public void itemBagToPetBody(Player player, int index) {
+        synchronized (player) {
+            if (player.pet != null && player.pet.nPoint.power >= 1500000) {
+                if (index < 0 || index >= player.inventory.itemsBag.size()) {
+                    return;
+                }
+                Item item = player.inventory.itemsBag.get(index);
+                if (item.isNotNullItem()) {
+                    Item itemSwap = putItemBody(player.pet, item);
+                    if (itemSwap == item) {
+                        return;
+                    }
+                    player.inventory.itemsBag.set(index, itemSwap);
+                    sendItemBags(player);
+                    sendItemBody(player);
+
+                    Service.getInstance().Send_Caitrang(player.pet);
+                    Service.getInstance().Send_Caitrang(player);
+                    Service.getInstance().point(player);
+                    Service.getInstance().showInfoPet(player);
+                }
+            } else {
+                Service.getInstance().sendThongBaoOK(player, "Đệ tử phải đạt 1tr5 sức mạnh mới có thể mặc");
+            }
+        }
+    }
+
+    public void itemPetBodyToBag(Player player, int index) {
+        synchronized (player) {
+            if (player.pet == null || index < 0 || index >= player.pet.inventory.itemsBody.size()) {
+                return;
+            }
+            Item item = player.pet.inventory.itemsBody.get(index);
+            if (item.isNotNullItem()) {
+                Item emptySlot = putItemBag(player, item);
+                if (emptySlot == item) {
+                    Service.getInstance().sendThongBaoOK(player, "Hành trang đã đầy");
+                    return;
+                }
+                player.pet.inventory.itemsBody.set(index, emptySlot);
+                sendItemBags(player);
+                sendItemBody(player);
                 Service.getInstance().Send_Caitrang(player.pet);
                 Service.getInstance().Send_Caitrang(player);
                 Service.getInstance().point(player);
                 Service.getInstance().showInfoPet(player);
             }
-        } else {
-            Service.getInstance().sendThongBaoOK(player, "Đệ tử phải đạt 1tr5 sức mạnh mới có thể mặc");
-        }
-    }
-
-    public void itemPetBodyToBag(Player player, int index) {
-        if (player.pet == null || index < 0 || index >= player.pet.inventory.itemsBody.size()) {
-            return;
-        }
-        Item item = player.pet.inventory.itemsBody.get(index);
-        if (item.isNotNullItem()) {
-            Item emptySlot = putItemBag(player, item);
-            if (emptySlot == item) {
-                Service.getInstance().sendThongBaoOK(player, "Hành trang đã đầy");
-                return;
-            }
-            player.pet.inventory.itemsBody.set(index, emptySlot);
-            sendItemBags(player);
-            sendItemBody(player);
-            Service.getInstance().Send_Caitrang(player.pet);
-            Service.getInstance().Send_Caitrang(player);
-            Service.getInstance().point(player);
-            Service.getInstance().showInfoPet(player);
         }
     }
 
     // --------------------------------------------------------------------------
     public void itemBoxToBodyOrBag(Player player, int index) {
-        if (index < 0 || index >= player.inventory.itemsBox.size()) {
-            return;
-        }
-        Item item = player.inventory.itemsBox.get(index);
-        if (item.isNotNullItem()) {
-            boolean done = false;
-            if ((item.template.type >= 0 && item.template.type <= 5 || item.template.type == 32)
-                    && (item.template.type != 5 || CostumeAppearance.isReady(item.template))) {
-                Item itemBody = player.inventory.itemsBody.get(item.template.type == 32 ? 6 : item.template.type);
-                if (!itemBody.isNotNullItem()) {
-                    if (item.template.gender == player.gender || item.template.gender == 3) {
-                        long powerRequire = item.template.strRequire;
-                        for (ItemOption io : item.itemOptions) {
-                            if (io.optionTemplate.id == 21) {
-                                powerRequire = io.param * 1000000000L;
-                                break;
-                            }
-                        }
-                        if (powerRequire <= player.nPoint.power) {
-                            player.inventory.itemsBody.set(item.template.type == 32 ? 6 : item.template.type, item);
-                            player.inventory.itemsBox.set(index, itemBody);
-                            done = true;
-
-                            sendItemBody(player);
-                            Service.getInstance().Send_Caitrang(player);
-                            Service.getInstance().point(player);
-                        }
+        synchronized (player) {
+            if (index < 0 || index >= player.inventory.itemsBox.size()) {
+                return;
+            }
+            Item item = player.inventory.itemsBox.get(index);
+            if (item.isNotNullItem()) {
+                boolean done = false;
+                int bodyIndex = item.template.type == 32 ? 6 : item.template.type;
+                if ((item.template.type >= 0 && item.template.type <= 5 || item.template.type == 32)
+                        && bodyIndex < player.inventory.itemsBody.size()
+                        && !player.inventory.itemsBody.get(bodyIndex).isNotNullItem()) {
+                    Item swapped = putItemBody(player, item);
+                    if (swapped != item) {
+                        player.inventory.itemsBox.set(index, swapped); done = true;
+                        sendItemBody(player); Service.getInstance().Send_Caitrang(player); Service.getInstance().point(player);
                     }
                 }
-            }
-            if (!done) {
-                if (addItemBag(player, item, 99)) {
-                    if (item.quantity == 0) {
-                        Item sItem = ItemService.gI().createItemNull();
-                        player.inventory.itemsBox.set(index, sItem);
+                if (!done) {
+                    if (addItemBag(player, item, 99)) {
+                        player.inventory.itemsBox.set(index, ItemService.gI().createItemNull());
+                        sendItemBags(player);
                     }
-                    sendItemBags(player);
                 }
-            }
-            sendItemBox(player);
-        }
-    }
-
-    public void itemBagToBox(Player player, int index) {
-        if (index < 0 || index >= player.inventory.itemsBag.size()) {
-            return;
-        }
-        Item item = player.inventory.itemsBag.get(index);
-        if (item.isNotNullItem()) {
-            if (addItemBox(player, item, 99)) {
-                if (item.quantity == 0) {
-                    Item sItem = ItemService.gI().createItemNull();
-                    player.inventory.itemsBag.set(index, sItem);
-                }
-                arrangeItems(player.inventory.itemsBag);
-                sendItemBags(player);
                 sendItemBox(player);
             }
         }
     }
 
-    public void itemBodyToBox(Player player, int index) {
-        if (index < 0 || index >= player.inventory.itemsBody.size()) {
-            return;
-        }
-        Item item = player.inventory.itemsBody.get(index);
-        if (item.isNotNullItem()) {
-            Item emptySlot = putItemBox(player, item);
-            if (emptySlot == item) {
-                Service.getInstance().sendThongBaoOK(player, "Rương đã đầy");
+    public void itemBagToBox(Player player, int index) {
+        synchronized (player) {
+            if (index < 0 || index >= player.inventory.itemsBag.size()) {
                 return;
             }
-            player.inventory.itemsBody.set(index, emptySlot);
-            if (item.template.type == 39) {
-                Service.getInstance().removeTitleEffect(player, item.template.part);
+            Item item = player.inventory.itemsBag.get(index);
+            if (item.isNotNullItem()) {
+                if (addItemBox(player, item, 99)) {
+                    if (item.quantity == 0) {
+                        Item sItem = ItemService.gI().createItemNull();
+                        player.inventory.itemsBag.set(index, sItem);
+                    }
+                    arrangeItems(player.inventory.itemsBag);
+                    sendItemBags(player);
+                    sendItemBox(player);
+                }
             }
-            if (index == 10) {
-                player.setPetFollow(null);
-                PlayerService.gI().sendPetFollow(player);
+        }
+    }
+
+    public void itemBodyToBox(Player player, int index) {
+        synchronized (player) {
+            if (index < 0 || index >= player.inventory.itemsBody.size()) {
+                return;
             }
-            arrangeItems(player.inventory.itemsBag);
-            sendItemBody(player);
-            sendItemBox(player);
-            player.zone.load_Me_To_Another(player);
-            player.zone.loadAnotherToMe(player);
-            Service.getInstance().Send_Caitrang(player);
-            Service.getInstance().point(player);
-            Service.getInstance().sendFlagBag(player);
+            Item item = player.inventory.itemsBody.get(index);
+            if (item.isNotNullItem()) {
+                Item emptySlot = putItemBox(player, item);
+                if (emptySlot == item) {
+                    Service.getInstance().sendThongBaoOK(player, "Rương đã đầy");
+                    return;
+                }
+                player.inventory.itemsBody.set(index, emptySlot);
+                if (item.template.type == 39) {
+                    Service.getInstance().removeTitleEffect(player, item.template.part);
+                }
+                if (index == 10) {
+                    player.setPetFollow(null);
+                    PlayerService.gI().sendPetFollow(player);
+                }
+                arrangeItems(player.inventory.itemsBag);
+                sendItemBody(player);
+                sendItemBox(player);
+                player.zone.load_Me_To_Another(player);
+                player.zone.loadAnotherToMe(player);
+                Service.getInstance().Send_Caitrang(player);
+                Service.getInstance().point(player);
+                Service.getInstance().sendFlagBag(player);
+            }
         }
     }
 
     // --------------------------------------------------------------------------
     public void subQuantityItemsBag(Player player, Item item, int quantity) {
-        subQuantityItem(player.inventory.itemsBag, item, quantity);
+        synchronized (player) {
+            subQuantityItem(player.inventory.itemsBag, item, quantity);
+        }
     }
 
     public void subQuantityItemsBody(Player player, Item item, int quantity) {
-        subQuantityItem(player.inventory.itemsBody, item, quantity);
+        synchronized (player) {
+            subQuantityItem(player.inventory.itemsBody, item, quantity);
+        }
     }
 
     public void subQuantityItem(List<Item> items, Item item, int quantity) {
-        if (item != null) {
+        if (item != null && quantity > 0) {
             for (Item it : items) {
                 if (item.equals(it)) {
                     if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 933)) {

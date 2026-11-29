@@ -24,6 +24,7 @@ public class ItemOption {
 
     public ItemOption(ItemOption io) {
         this.param = io.param;
+        this.activeCard = io.activeCard;
         this.optionTemplate = io.optionTemplate;
     }
 

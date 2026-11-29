@@ -45,6 +45,9 @@ public class ItemShop {
         this.gold = itemShop.gold;
         this.gem = itemShop.gem;
         this.isNew = itemShop.isNew;
+        this.itemExchange = itemShop.itemExchange;
+        this.costSpec = itemShop.costSpec;
+        this.iconSpec = itemShop.iconSpec;
         this.options = new ArrayList<>();
         for (ItemOption io : itemShop.options) {
             this.options.add(new ItemOption(io));

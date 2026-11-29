@@ -262,30 +262,7 @@ public class Input {
                     break;
 
                 case BAN_THOI_VANG:
-                    long soLuong = Long.parseLong(text[0]);
-                    Item thoiVang = InventoryService.gI().findItemBagByTemp(player, (short) 457);
-                    if (soLuong < 0) {
-                        Service.getInstance().sendThongBao(player,
-                                "Đã bán " + soLuong + " bãi cứt" + " thu được 1" + " vàng");
-                        return;
-                    }
-                    if (soLuong <= thoiVang.quantity) {
-                        long goldNhanDuoc = soLuong * 25_000_000;
-                        long soGoldAll = goldNhanDuoc + player.inventory.gold;
-                        if (soGoldAll <= player.inventory.getGoldLimit()) {
-                            player.inventory.gold += (soLuong * 25_000_000);
-                            InventoryService.gI().subQuantityItemsBag(player, thoiVang, (int) soLuong);
-                            InventoryService.gI().sendItemBags(player);
-                            Service.getInstance().sendMoney(player);
-                            Service.getInstance().sendThongBao(player, "Đã bán " + soLuong + " " + thoiVang.getName()
-                                    + " thu được " + Util.numberToMoney(goldNhanDuoc) + " vàng");
-                        } else {
-                            Service.getInstance().sendThongBao(player,
-                                    "Số vàng sau khi bán vượt quá số vàng có thể lưu trữ");
-                        }
-                    } else {
-                        Service.getInstance().sendThongBao(player, "Không đủ thỏi vàng để bán");
-                    }
+                    ShopService.gI().sellGoldBars(player, Long.parseLong(text[0]));
                     break;
                 case GIAI_TAN_BANG:
                     if (text[0] != null) {

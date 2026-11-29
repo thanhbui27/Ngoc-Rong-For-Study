@@ -538,6 +538,7 @@ public class Player {
                     }
 
                     if (!this.isBoss && !this.isPet && !this.isMiniPet) {
+                        nro.services.func.TransactionService.gI().update(this);
                         MabuWar.gI().update(this);
                         if (this.server != Manager.SERVER) {
                             PlayerService.gI().banPlayer(this);

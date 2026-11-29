@@ -6,7 +6,7 @@ import nro.services.Service;
 import nro.utils.Log;
 import nro.utils.Util;
 
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 
 /**
@@ -15,11 +15,11 @@ import java.util.Map;
  * 
  *
  */
-public class TransactionService implements Runnable {
+public class TransactionService {
 
     private static final int TIME_DELAY_TRADE = 30000;
 
-    static final Map<Player, Trade> PLAYER_TRADE = new HashMap<Player, Trade>();
+    static final Map<Player, Trade> PLAYER_TRADE = new ConcurrentHashMap<Player, Trade>();
 
     private static final byte SEND_INVITE_TRADE = 0;
     private static final byte ACCEPT_TRADE = 1;
@@ -37,7 +37,6 @@ public class TransactionService implements Runnable {
     public static TransactionService gI() {
         if (i == null) {
             i = new TransactionService();
-            new Thread(i).start();
         }
         return i;
     }
@@ -61,7 +60,7 @@ public class TransactionService implements Runnable {
                 case ACCEPT_TRADE:
                     playerId = msg.reader().readInt();
                     plMap = pl.zone.getPlayerInMap(playerId);
-                    if (plMap != null) {
+                    if (plMap != null && plMap != pl && plMap.getSession() != null && plMap.getSession().actived) {
                         trade = PLAYER_TRADE.get(pl);
                         if (trade == null) {
                             trade = PLAYER_TRADE.get(plMap);
@@ -97,9 +96,6 @@ public class TransactionService implements Runnable {
                             trade.cancelTrade();
                             break;
                         }
-                        if (quantity == 0) {// do
-                            quantity = 1;
-                        }
                         trade.addItemTrade(pl, index, quantity);
                     }
                     break;
@@ -120,10 +116,7 @@ public class TransactionService implements Runnable {
                     break;
                 case ACCEPT:
                     if (trade != null) {
-                        trade.acceptTrade();
-                        if (trade.accept == 2) {
-                            trade.dispose();
-                        }
+                        trade.acceptTrade(pl);
                     }
                     break;
             }
@@ -157,18 +150,8 @@ public class TransactionService implements Runnable {
         }
     }
 
-    @Override
-    public void run() {
-        // while (true) {
-        // try {
-        // long st = System.currentTimeMillis();
-        // Set<Map.Entry<Player, Trade>> entrySet = PLAYER_TRADE.entrySet();
-        // for (Map.Entry entry : entrySet) {
-        // ((Trade) entry.getValue()).update();
-        // }
-        // Thread.sleep(300 - (System.currentTimeMillis() - st));
-        // } catch (Exception e) {
-        // }
-        // }
+    public void update(Player player) {
+        Trade trade = PLAYER_TRADE.get(player);
+        if (trade != null) trade.update();
     }
 }

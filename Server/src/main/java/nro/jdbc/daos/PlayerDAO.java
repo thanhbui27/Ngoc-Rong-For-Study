@@ -354,6 +354,10 @@ public class PlayerDAO {
     }
 
     public static void updatePlayer(Player player, Connection connection) {
+        synchronized (player) { updatePlayerLocked(player, connection); }
+    }
+
+    private static void updatePlayerLocked(Player player, Connection connection) {
         if (player.isDisposed() || player.isSaving()) {
             return;
         }
@@ -1233,7 +1237,7 @@ public class PlayerDAO {
         }
     }
 
-    public static void saveBag(Connection con, Player player) {
+    public static void saveBag(Connection con, Player player) throws SQLException {
         if (player.loaded) {
             PreparedStatement ps = null;
             try {
@@ -1264,16 +1268,19 @@ public class PlayerDAO {
                 }
                 String itemsBag = dataBag.toJSONString();
 
-                ps = con.prepareStatement("update player set items_bag = ? where id = ?");
+                ps = con.prepareStatement("update player set items_bag = ?, data_inventory = ? where id = ?");
                 ps.setString(1, itemsBag);
-                ps.setInt(2, (int) player.id);
-                ps.executeUpdate();
-                ps.close();
+                JSONArray money = new JSONArray();
+                money.add(player.inventory.gold); money.add(player.inventory.gem);
+                money.add(player.inventory.ruby); money.add(player.inventory.goldLimit);
+                ps.setString(2, money.toJSONString());
+                ps.setInt(3, (int) player.id);
+                if (ps.executeUpdate() != 1) throw new SQLException("Missing trade participant " + player.id);
             } catch (Exception e) {
-                Log.error(PlayerDAO.class, e, "Lỗi save bag player " + player.name);
+                throw new SQLException("Cannot save trade participant " + player.id, e);
             } finally {
                 try {
-                    ps.close();
+                    if (ps != null) ps.close();
                 } catch (SQLException ex) {
                     java.util.logging.Logger.getLogger(PlayerDAO.class.getName()).log(Level.SEVERE, null, ex);
                 }

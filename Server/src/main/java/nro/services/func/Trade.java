@@ -16,8 +16,6 @@ import nro.utils.Util;
 
 import java.io.DataOutputStream;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,29 +45,37 @@ public class Trade {
     private int goldTrade1;
     private int goldTrade2;
 
-    public byte accept;
+    private boolean locked1, locked2, accepted1, accepted2, closed;
 
     private long lastTimeStart;
     private boolean start;
 
     public Trade(Player pl1, Player pl2) {
+        if (pl1 == null || pl2 == null || pl1 == pl2 || pl1.id == pl2.id
+                || pl1.zone == null || pl1.zone != pl2.zone) throw new IllegalArgumentException("Invalid trade participants");
         this.player1 = pl1;
         this.player2 = pl2;
         this.gold1Before = pl1.inventory.gold;
         this.gold2Before = pl2.inventory.gold;
         this.bag1Before = InventoryService.gI().copyItemsBag(player1);
         this.bag2Before = InventoryService.gI().copyItemsBag(player2);
-        this.itemsBag1 = InventoryService.gI().copyItemsBag(player1);
-        this.itemsBag2 = InventoryService.gI().copyItemsBag(player2);
+        this.itemsBag1 = InventoryService.gI().copyList(bag1Before);
+        this.itemsBag2 = InventoryService.gI().copyList(bag2Before);
         this.itemsTrade1 = new ArrayList<>();
         this.itemsTrade2 = new ArrayList<>();
         this.itemTradeIndexes1 = new ArrayList<>();
         this.itemTradeIndexes2 = new ArrayList<>();
-        TransactionService.PLAYER_TRADE.put(pl1, this);
-        TransactionService.PLAYER_TRADE.put(pl2, this);
+        synchronized (TransactionService.PLAYER_TRADE) {
+            if (TransactionService.PLAYER_TRADE.containsKey(pl1) || TransactionService.PLAYER_TRADE.containsKey(pl2)) {
+                throw new IllegalStateException("Player already trading");
+            }
+            TransactionService.PLAYER_TRADE.put(pl1, this);
+            TransactionService.PLAYER_TRADE.put(pl2, this);
+        }
     }
 
-    public void openTabTrade() {
+    public synchronized void openTabTrade() {
+        if (closed || start) return;
         this.lastTimeStart = System.currentTimeMillis();
         this.start = true;
         Message msg;
@@ -91,78 +97,30 @@ public class Trade {
         }
     }
 
-    public void addItemTrade(Player pl, byte index, int quantity) {
-        // System.out.println("quantity: " + quantity);
-        if (pl.getSession().actived) {
-            // if (pl.nPoint.power >= 40_000_000_000L) {
-            if (index == -1) {
-                if (pl.equals(this.player1)) {
-                    goldTrade1 = quantity;
-                } else {
-                    goldTrade2 = quantity;
-                }
-            } else {
-                Item item = null;
-                if (pl.equals(this.player1)) {
-                    item = itemsBag1.get(index);
-                } else {
-                    item = itemsBag2.get(index);
-                }
-                if (quantity > item.quantity || quantity < 0) {
-                    return;
-                }
-                if (isItemCannotTran(item)) {
-                    removeItemTrade(pl, index);
-                } else {
-                    if (quantity > 999999999) {
-                        int n = quantity / 999999999;
-                        int left = quantity % 999999999;
-                        for (int i = 0; i < n; i++) {
-                            Item itemTrade = ItemService.gI().copyItem(item);
-                            itemTrade.quantity = 999999999;
-                            if (pl.equals(this.player1)) {
-                                InventoryService.gI().subQuantityItem(itemsBag1, item, itemTrade.quantity);
-                                itemsTrade1.add(itemTrade);
-                                itemTradeIndexes1.add(index);
-                            } else {
-                                InventoryService.gI().subQuantityItem(itemsBag2, item, itemTrade.quantity);
-                                itemsTrade2.add(itemTrade);
-                                itemTradeIndexes2.add(index);
-                            }
-                        }
-                        if (left > 0) {
-                            Item itemTrade = ItemService.gI().copyItem(item);
-                            itemTrade.quantity = left;
-                            if (pl.equals(this.player1)) {
-                                InventoryService.gI().subQuantityItem(itemsBag1, item, itemTrade.quantity);
-                                itemsTrade1.add(itemTrade);
-                                itemTradeIndexes1.add(index);
-                            } else {
-                                InventoryService.gI().subQuantityItem(itemsBag2, item, itemTrade.quantity);
-                                itemsTrade2.add(itemTrade);
-                                itemTradeIndexes2.add(index);
-                            }
-                        }
-                    } else {
-                        Item itemTrade = ItemService.gI().copyItem(item);
-                        itemTrade.quantity = quantity != 0 ? quantity : 1;
-                        if (pl.equals(this.player1)) {
-                            InventoryService.gI().subQuantityItem(itemsBag1, item, itemTrade.quantity);
-                            itemsTrade1.add(itemTrade);
-                            itemTradeIndexes1.add(index);
-                        } else {
-                            InventoryService.gI().subQuantityItem(itemsBag2, item, itemTrade.quantity);
-                            itemsTrade2.add(itemTrade);
-                            itemTradeIndexes2.add(index);
-                        }
-                    }
-                }
-            }
-        } else {
-            Service.getInstance().sendThongBaoFromAdmin(pl,
-                    "|2|Vui Lòng Kích Hoạt Tài Khoản Để Sửa Dụng Chức Năng!");
-            removeItemTrade(pl, index);
+    public synchronized void addItemTrade(Player pl, byte index, int quantity) {
+        if (!participant(pl) || (pl == player1 ? locked1 : locked2) || quantity < 0) return;
+        if (index == -1) {
+            if (quantity > pl.inventory.gold) return;
+            if (pl == player1) goldTrade1 = quantity; else goldTrade2 = quantity;
+            return;
         }
+        List<Item> bag = pl == player1 ? itemsBag1 : itemsBag2;
+        if (index < 0 || index >= bag.size()) return;
+        Item item = bag.get(index);
+        quantity = quantity == 0 ? 1 : quantity;
+        Player other = pl == player1 ? player2 : player1;
+        if (!item.isNotNullItem() || quantity > item.quantity || (!other.isVersionAbove(222) && quantity > 255)
+                || (pl == player1 ? itemsTrade1 : itemsTrade2).size() >= bag.size()) return;
+        if (isItemCannotTran(item)) { removeItemTrade(pl, index); return; }
+        Item offered = ItemService.gI().copyItem(item); offered.quantity = quantity;
+        if (item.quantity == quantity) bag.set(index, ItemService.gI().createItemNull());
+        else item.quantity -= quantity;
+        (pl == player1 ? itemsTrade1 : itemsTrade2).add(offered);
+        (pl == player1 ? itemTradeIndexes1 : itemTradeIndexes2).add(index);
+    }
+
+    private boolean participant(Player pl) {
+        return !closed && (pl == player1 || pl == player2);
     }
 
     private void removeItemTrade(Player pl, byte index) {
@@ -178,7 +136,8 @@ public class Trade {
         }
     }
 
-    public void removeOfferedItem(Player pl, byte index) {
+    public synchronized void removeOfferedItem(Player pl, byte index) {
+        if (!participant(pl) || (pl == player1 ? locked1 : locked2)) return;
         List<Item> items = pl.equals(player1) ? itemsTrade1 : itemsTrade2;
         List<Byte> indexes = pl.equals(player1) ? itemTradeIndexes1 : itemTradeIndexes2;
         List<Item> bag = pl.equals(player1) ? itemsBag1 : itemsBag2;
@@ -196,7 +155,7 @@ public class Trade {
         }
         if (removed) {
             bag.set(index, ItemService.gI().copyItem(originalBag.get(index)));
-            accept = 0;
+            accepted1 = accepted2 = false;
         }
     }
 
@@ -262,7 +221,8 @@ public class Trade {
         return false;
     }
 
-    public void cancelTrade() {
+    public synchronized void cancelTrade() {
+        if (closed) return;
         String notifiText = "Giao dịch bị hủy bỏ";
         Service.getInstance().sendThongBao(player1, notifiText);
         Service.getInstance().sendThongBao(player2, notifiText);
@@ -282,11 +242,13 @@ public class Trade {
         }
     }
 
-    public void dispose() {
+    public synchronized void dispose() {
+        if (closed) return;
+        closed = true;
         player1.playerTradeId = -1;
         player2.playerTradeId = -1;
-        TransactionService.PLAYER_TRADE.put(player1, null);
-        TransactionService.PLAYER_TRADE.put(player2, null);
+        TransactionService.PLAYER_TRADE.remove(player1, this);
+        TransactionService.PLAYER_TRADE.remove(player2, this);
         this.player1 = null;
         this.player2 = null;
         this.itemsBag1 = null;
@@ -297,7 +259,9 @@ public class Trade {
         this.itemTradeIndexes2 = null;
     }
 
-    public void lockTran(Player pl) {
+    public synchronized void lockTran(Player pl) {
+        if (!participant(pl) || (pl == player1 ? locked1 : locked2)) return;
+        if (pl == player1) locked1 = true; else locked2 = true;
         Message msg;
         try {
             msg = new Message(-86);
@@ -348,79 +312,99 @@ public class Trade {
         }
     }
 
-    public void acceptTrade() {
-        this.accept++;
-        if (this.accept == 2) {
-            this.startTrade();
+    public synchronized void acceptTrade(Player pl) {
+        if (!participant(pl) || !locked1 || !locked2) return;
+        if (pl == player1) accepted1 = true; else accepted2 = true;
+        if (!accepted1 || !accepted2) return;
+        Player first = player1.id < player2.id ? player1 : player2;
+        Player second = first == player1 ? player2 : player1;
+        synchronized (first) {
+            synchronized (second) {
+                synchronized (first.inventory.itemsBag) {
+                    synchronized (second.inventory.itemsBag) {
+                        startTrade();
+                    }
+                }
+            }
         }
+    }
+
+    private boolean unchanged(List<Item> current, List<Item> before) {
+        if (current.size() != before.size()) return false;
+        for (int i = 0; i < current.size(); i++) {
+            if (!InventoryService.gI().sameItem(current.get(i), before.get(i))) return false;
+        }
+        return true;
     }
 
     private void startTrade() {
-        byte tradeStatus = SUCCESS;
-        if (player1.inventory.gold + goldTrade2 > player1.inventory.getGoldLimit()) {
-            tradeStatus = FAIL_MAX_GOLD_PLAYER1;
-        } else if (player2.inventory.gold + goldTrade1 > player2.inventory.getGoldLimit()) {
-            tradeStatus = FAIL_MAX_GOLD_PLAYER2;
-        }
-        if (tradeStatus != SUCCESS) {
-            sendNotifyTrade(tradeStatus);
-        } else {
+        byte status = SUCCESS;
+        if (player1.zone == null || player1.zone != player2.zone || player1.isDie() || player2.isDie()
+                || Util.canDoWithTime(lastTimeStart, TIME_TRADE)
+                || !unchanged(player1.inventory.itemsBag, bag1Before)
+                || !unchanged(player2.inventory.itemsBag, bag2Before)
+                || goldTrade1 > player1.inventory.gold || goldTrade2 > player2.inventory.gold) status = FAIL_CHANGED;
+        else if (player1.inventory.gold - goldTrade1 > player1.inventory.getGoldLimit() - goldTrade2) status = FAIL_MAX_GOLD_PLAYER1;
+        else if (player2.inventory.gold - goldTrade2 > player2.inventory.getGoldLimit() - goldTrade1) status = FAIL_MAX_GOLD_PLAYER2;
+        if (status == SUCCESS) {
             for (Item item : itemsTrade1) {
-                if (!InventoryService.gI().addItemList(itemsBag2, item, 0)) {
-                    tradeStatus = FAIL_NOT_ENOUGH_BAG_P1;
-                    break;
+                if (!InventoryService.gI().addItemList(itemsBag2, ItemService.gI().copyItem(item), 0)) {
+                    status = FAIL_NOT_ENOUGH_BAG_P2; break;
                 }
-            }
-            if (tradeStatus != SUCCESS) {
-                sendNotifyTrade(tradeStatus);
-            } else {
-                for (Item item : itemsTrade2) {
-                    if (!InventoryService.gI().addItemList(itemsBag1, item, 0)) {
-                        tradeStatus = FAIL_NOT_ENOUGH_BAG_P2;
-                        break;
-                    }
-                }
-                if (tradeStatus == SUCCESS) {
-                    player1.inventory.gold += goldTrade2;
-                    player2.inventory.gold += goldTrade1;
-                    player1.inventory.gold -= goldTrade1;
-                    player2.inventory.gold -= goldTrade2;
-                    player1.inventory.itemsBag = itemsBag1;
-                    player2.inventory.itemsBag = itemsBag2;
-
-                    InventoryService.gI().sendItemBags(player1);
-                    InventoryService.gI().sendItemBags(player2);
-                    PlayerService.gI().sendInfoHpMpMoney(player1);
-                    PlayerService.gI().sendInfoHpMpMoney(player2);
-
-                    HistoryTransactionDAO.insert(player1, player2, goldTrade1, goldTrade2, itemsTrade1, itemsTrade2,
-                            bag1Before, bag2Before, this.player1.inventory.itemsBag, this.player2.inventory.itemsBag,
-                            gold1Before, gold2Before, this.player1.inventory.gold, this.player2.inventory.gold);
-                    PreparedStatement ps = null;
-                    ResultSet rs = null;
-                    try (Connection con = DBService.gI().getConnectionForSaveHistory();) {
-                        PlayerDAO.saveBag(con, player1);
-                        PlayerDAO.saveBag(con, player2);
-                    } catch (Exception e) {
-                    } finally {
-                        try {
-                            if (rs != null) {
-                                rs.close();
-                            }
-                            if (ps != null) {
-                                ps.close();
-                            }
-                        } catch (SQLException ex) {
-                        }
-                    }
-                }
-                sendNotifyTrade(tradeStatus);
             }
         }
+        if (status == SUCCESS) {
+            for (Item item : itemsTrade2) {
+                if (!InventoryService.gI().addItemList(itemsBag1, ItemService.gI().copyItem(item), 0)) {
+                    status = FAIL_NOT_ENOUGH_BAG_P1; break;
+                }
+            }
+        }
+        if (status == SUCCESS) {
+            gold1Before = player1.inventory.gold; gold2Before = player2.inventory.gold;
+            List<Item> original1 = player1.inventory.itemsBag, original2 = player2.inventory.itemsBag;
+            player1.inventory.gold = gold1Before - goldTrade1 + goldTrade2;
+            player2.inventory.gold = gold2Before - goldTrade2 + goldTrade1;
+            List<Item> rollback1 = new ArrayList<>(original1), rollback2 = new ArrayList<>(original2);
+            original1.clear(); original1.addAll(itemsBag1); original2.clear(); original2.addAll(itemsBag2);
+            try {
+                persistTrade();
+            } catch (Exception error) {
+                player1.inventory.gold = gold1Before; player2.inventory.gold = gold2Before;
+                original1.clear(); original1.addAll(rollback1); original2.clear(); original2.addAll(rollback2);
+                status = FAIL_SAVE;
+                Log.error(Trade.class, error);
+            }
+            InventoryService.gI().sendItemBags(player1); InventoryService.gI().sendItemBags(player2);
+            PlayerService.gI().sendInfoHpMpMoney(player1); PlayerService.gI().sendInfoHpMpMoney(player2);
+        }
+        sendNotifyTrade(status);
+        closeTab();
+        dispose();
+    }
 
+    void persistTrade() throws SQLException {
+        try (Connection con = DBService.gI().getConnectionForSaveHistory()) { persistTrade(con); }
+    }
+
+    void persistTrade(Connection con) throws SQLException {
+        con.setAutoCommit(false);
+        try {
+            if (!player1.loaded || !player2.loaded) throw new SQLException("Trade participant is not loaded");
+            PlayerDAO.saveBag(con, player1); PlayerDAO.saveBag(con, player2);
+            HistoryTransactionDAO.insert(con, player1, player2, goldTrade1, goldTrade2, itemsTrade1, itemsTrade2,
+                    bag1Before, bag2Before, itemsBag1, itemsBag2, gold1Before, gold2Before,
+                    player1.inventory.gold, player2.inventory.gold);
+            con.commit();
+        } catch (Exception error) {
+            con.rollback();
+            if (error instanceof SQLException sql) throw sql;
+            throw new SQLException("Cannot persist trade", error);
+        }
     }
 
     private static final byte SUCCESS = 0;
+    private static final byte FAIL_CHANGED = 5, FAIL_SAVE = 6;
     private static final byte FAIL_MAX_GOLD_PLAYER1 = 1;
     private static final byte FAIL_MAX_GOLD_PLAYER2 = 2;
     private static final byte FAIL_NOT_ENOUGH_BAG_P1 = 3;
@@ -428,6 +412,11 @@ public class Trade {
 
     private void sendNotifyTrade(byte status) {
         switch (status) {
+            case FAIL_CHANGED:
+            case FAIL_SAVE:
+                Service.getInstance().sendThongBao(player1, "Giao dịch bị hủy, vật phẩm hoặc số dư đã thay đổi hoặc chưa lưu được dữ liệu");
+                Service.getInstance().sendThongBao(player2, "Giao dịch bị hủy, vật phẩm hoặc số dư đã thay đổi hoặc chưa lưu được dữ liệu");
+                break;
             case SUCCESS:
                 Service.getInstance().sendThongBao(player1, "Giao dịch thành công");
                 Service.getInstance().sendThongBao(player2, "Giao dịch thành công");
@@ -457,8 +446,9 @@ public class Trade {
         }
     }
 
-    public void update() {
-        if (this.start && Util.canDoWithTime(lastTimeStart, TIME_TRADE)) {
+    public synchronized void update() {
+        if (!closed && this.start && (Util.canDoWithTime(lastTimeStart, TIME_TRADE)
+                || player1.zone == null || player1.zone != player2.zone || player1.isDie() || player2.isDie())) {
             this.cancelTrade();
         }
     }

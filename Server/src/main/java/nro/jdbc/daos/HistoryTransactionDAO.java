@@ -22,14 +22,14 @@ import java.util.logging.Level;
  */
 public class HistoryTransactionDAO {
 
-    public static void insert(Player player1, Player player2,
+    public static void insert(Connection con, Player player1, Player player2,
             int goldP1, int goldP2, List<Item> itemP1, List<Item> itemP2,
             List<Item> bag1Before, List<Item> bag2Before,
             List<Item> bag1After,
             List<Item> bag2After,
-            long gold1Before, long gold2Before, long gold1After, long gold2After) {
+            long gold1Before, long gold2Before, long gold1After, long gold2After) throws SQLException {
         PreparedStatement ps = null;
-        try (Connection con = DBService.gI().getConnectionForSaveHistory();) {
+        try {
             String itemsTrade1 = "Gold: " + goldP1;
             String itemsTrade2 = "Gold: " + goldP2;
             for (Item item : itemP1) {
@@ -41,7 +41,7 @@ public class HistoryTransactionDAO {
 
             String itemsBefore1 = "Gold: " + gold1Before + ", ";
             String itemsBefore2 = "Gold: " + gold2Before + ", ";
-            for (Item item : bag1After) {
+            for (Item item : bag1Before) {
                 if (item.isNotNullItem()) {
                     String info = item.template.name;
                     String option = "[";
@@ -66,8 +66,8 @@ public class HistoryTransactionDAO {
                 }
             }
 
-            String itemsAfter1 = "Gold: " + gold1Before + ", ";
-            String itemsAfter2 = "Gold: " + gold2Before + ", ";
+            String itemsAfter1 = "Gold: " + gold1After + ", ";
+            String itemsAfter2 = "Gold: " + gold2After + ", ";
             for (Item item : bag1After) {
                 if (item.isNotNullItem()) {
                     String info = item.template.name;
@@ -103,11 +103,9 @@ public class HistoryTransactionDAO {
             ps.setString(8, itemsAfter2);
             ps.setTimestamp(9, new Timestamp(System.currentTimeMillis()));
             ps.executeUpdate();
-        } catch (Exception e) {
-            Log.error(HistoryTransactionDAO.class, e);
         } finally {
             try {
-                ps.close();
+                if (ps != null) ps.close();
             } catch (SQLException ex) {
                 java.util.logging.Logger.getLogger(HistoryTransactionDAO.class.getName()).log(Level.SEVERE, null, ex);
             }
