@@ -27,7 +27,6 @@ echo "=== Build Login ==="
 echo "=== Build Server ==="
 (cd Server && mvn clean package -DskipTests)
 
-echo "=== Copy JAR files ==="
 shopt -s nullglob
 
 login_jars=(Login/target/*-jar-with-dependencies.jar)
@@ -51,6 +50,7 @@ else
   java -cp "${server_jars[0]}" nro.db.MigrationRunner --apply
 fi
 
+echo "=== Copy JAR files ==="
 cp "${login_jars[0]}" Login/Login.jar
 cp "${server_jars[0]}" Server/Server.jar
 

@@ -84,7 +84,7 @@ public final class MigrationRunner {
                 return;
             }
             for (Migration migration : pending) {
-                System.out.println((apply ? "Applying " : "Pending ") + migration.path.getFileName());
+                System.out.println("Pending " + migration.path.getFileName());
             }
             if (!apply) {
                 System.out.println("Dry run only. Pass --apply to execute pending migrations.");
@@ -99,6 +99,7 @@ public final class MigrationRunner {
             if (!historyExists) ensureHistoryTable(connection);
 
             for (Migration migration : pending) {
+                System.out.println("Applying " + migration.path.getFileName());
                 applyMigration(connection, migration);
             }
             System.out.println("Database migrations complete.");
