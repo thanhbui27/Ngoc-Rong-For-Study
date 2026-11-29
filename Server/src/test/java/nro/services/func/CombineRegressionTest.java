@@ -1,0 +1,318 @@
+package nro.services.func;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import nro.consts.ConstNpc;
+import nro.models.item.Item;
+import nro.models.item.ItemOption;
+import nro.models.item.ItemOptionTemplate;
+import nro.models.item.ItemTemplate;
+import nro.models.map.ItemMap;
+import nro.models.map.Map;
+import nro.models.map.MapTemplate;
+import nro.models.map.Zone;
+import nro.models.npc.Npc;
+import nro.models.player.NPoint;
+import nro.models.player.Player;
+import nro.server.Manager;
+import nro.server.io.Message;
+import nro.services.InventoryService;
+import nro.services.RewardService;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import static org.junit.Assert.*;
+import static nro.services.func.CombineServiceNew.*;
+
+/** Offline combine menus, real inventory operations, deterministic success/failure. */
+public class CombineRegressionTest extends nro.support.ItemTestCase {
+    private List<ItemTemplate> items;
+    private List<ItemOptionTemplate> options;
+    private List<Map> maps;
+    private List<Npc> npcs;
+    private MapTemplate[] mapTemplates;
+    private Zone zone;
+    private TestService service;
+    private MenuNpc menu;
+    private static class TestService extends CombineServiceNew {
+        boolean success; int successOn = 1, calls, total; float chance;
+        @Override boolean roll(float chance, int total) {
+            this.chance = chance; this.total = total; calls++; return success && calls >= successOn;
+        }
+    }
+    private static class MenuNpc extends Npc {
+        String text; String[] buttons;
+        MenuNpc(int id) { super(0, 15, 0, 0, id, 0); }
+        @Override public void openBaseMenu(Player p) { }
+        @Override public void confirmMenu(Player p, int select) { }
+        @Override public void createOtherMenu(Player p, int index, String text, String... buttons) {
+            p.iDMark.setIndexMenu(index); this.text = text; this.buttons = buttons;
+        }
+    }
+    private static class TestPlayer extends Player {
+        final List<byte[]> combinePackets = new ArrayList<>();
+        @Override public int version() { return 223; }
+        @Override public boolean isAdmin() { return false; }
+        @Override public void sendMessage(Message message) {
+            if (message.command == -81) combinePackets.add(message.getData().clone());
+        }
+    }
+    @Before public void setup() {
+        items = new ArrayList<>(Manager.ITEM_TEMPLATES); options = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
+        maps = new ArrayList<>(Manager.MAPS); npcs = new ArrayList<>(Manager.NPCS); mapTemplates = Manager.MAP_TEMPLATES;
+        Manager.ITEM_TEMPLATES.clear(); Manager.ITEM_OPTION_TEMPLATES.clear(); Manager.MAPS.clear(); Manager.NPCS.clear(); Manager.MAP_TEMPLATES = new MapTemplate[0];
+        for (int i = 0; i < 2400; i++) {
+            ItemTemplate t = new ItemTemplate(); t.id = (short)i; t.type = 27; t.gender = 0; t.name = "fixture" + i; t.description = "";
+            Manager.ITEM_TEMPLATES.add(t);
+        }
+        for (int i = 0; i < 300; i++) Manager.ITEM_OPTION_TEMPLATES.add(new ItemOptionTemplate(i, "#", 0));
+        type(100,0); type(101,0); type(241,0); type(555,0); type(556,1); type(557,0);
+        type(650,0); type(651,1); type(652,0); type(653,1); type(654,0); type(655,1); type(656,4);
+        type(657,2); type(658,3); type(659,2); type(660,3); type(661,2); type(662,3);
+        type(220,14); type(221,14); type(222,14); type(223,14); type(224,14);
+        for (int i=441;i<=447;i++) type(i,30);
+        for (int i=1285;i<=1290;i++) type(i,35);
+        for (int i=1048;i<=1062;i++) type(i, (i-1048)/3);
+        Map m = new Map(0, "fixture", (byte)0, (byte)0, (byte)0, (byte)0, (byte)0,
+                new int[60][80], new int[]{0}, 1, false, 256, new ArrayList<>(), new ArrayList<>());
+        m.npcs = new ArrayList<>(); Manager.MAPS.add(m); zone = m.zones.get(0);
+        menu = new MenuNpc(ConstNpc.BA_HAT_MIT); new MenuNpc(ConstNpc.WHIS); new MenuNpc(ConstNpc.OBITO);
+        service = new TestService();
+    }
+    @After public void cleanup() {
+        Manager.ITEM_TEMPLATES.clear(); Manager.ITEM_TEMPLATES.addAll(items);
+        Manager.ITEM_OPTION_TEMPLATES.clear(); Manager.ITEM_OPTION_TEMPLATES.addAll(options);
+        Manager.MAPS.clear(); Manager.MAPS.addAll(maps); Manager.NPCS.clear(); Manager.NPCS.addAll(npcs); Manager.MAP_TEMPLATES = mapTemplates;
+    }
+    private static void type(int id, int type) { Manager.ITEM_TEMPLATES.get(id).type = (byte)type; }
+    private TestPlayer player() {
+        TestPlayer p = new TestPlayer(); p.id = -1; p.name = "fixture"; p.zone = zone;
+        p.nPoint = new NPoint(p) { @Override public void calPoint() { } };
+        p.nPoint.hp = p.nPoint.hpMax = 1000; p.nPoint.mp = p.nPoint.mpMax = 1000;
+        p.inventory.gold = 20000000000L; p.inventory.gem = 100000;
+        for (int i=0;i<8;i++) p.inventory.itemsBag.add(new Item());
+        for (int i=0;i<13;i++) p.inventory.itemsBody.add(new Item());
+        return p;
+    }
+    private static Item item(int id, int quantity, int... pairs) {
+        Item i = new Item(); i.template = Manager.ITEM_TEMPLATES.get(id); i.quantity = quantity;
+        for (int p=0;p<pairs.length;p+=2) i.itemOptions.add(new ItemOption(pairs[p], pairs[p+1])); return i;
+    }
+    private static int stat(Item i, int id) { return i.itemOptions.stream().filter(o -> o.optionTemplate.id == id).mapToInt(o -> o.param).findFirst().orElse(0); }
+    private static long options(Item i, int id) { return i.itemOptions.stream().filter(o -> o.optionTemplate.id == id).count(); }
+    private static Item find(Player p, int id) { return p.inventory.itemsBag.stream().filter(i -> i.isNotNullItem() && i.getId() == id).findFirst().orElse(null); }
+    private void preview(Player p, int type, int... indices) { service.openTabCombine(p,type); service.showInfoCombine(p,indices); }
+    private void ready(Player p, int type, int... indices) { preview(p,type,indices); assertEquals(type,p.combineNew.preparedType); }
+    private TestPlayer upgrade(int level, boolean protection) {
+        TestPlayer p=player(); p.inventory.itemsBag.set(0,item(100,1,47,1000,72,level)); p.inventory.itemsBag.set(1,item(223,100));
+        if (protection) p.inventory.itemsBag.set(2,item(987,100));
+        ready(p,NANG_CAP_VAT_PHAM, protection ? new int[]{0,1,2} : new int[]{0,1}); return p;
+    }
+    private TestPlayer socket(int used, int slots) {
+        TestPlayer p=player(); p.inventory.itemsBag.set(0,item(100,1,47,1000,102,used,107,slots)); p.inventory.itemsBag.set(1,item(441,2,95,5));
+        ready(p,EP_SAO_TRANG_BI,0,1); return p;
+    }
+
+    @Test public void invalidDuplicateAndEmptySelectionNeverCreatesAQuote() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(555,1,47,100));
+        for (int[] indices : new int[][]{{0,0,0},{-1},{8},{1}}) {
+            preview(p,NANG_CAP_DO_TL,indices); assertEquals(-1,p.combineNew.preparedType); assertTrue(p.combineNew.itemsCombine.isEmpty());
+        }
+    }
+    @Test public void switchingTabsClearsPreviousQuoteAndProtectionCost() {
+        Player p=upgrade(2,true); assertEquals(3,p.combineNew.countDaBaoVe);
+        service.openTabCombine(p,EP_SAO_TRANG_BI); assertTrue(p.combineNew.itemsCombine.isEmpty()); assertEquals(0,p.combineNew.countDaBaoVe); assertEquals(-1,p.combineNew.preparedType);
+    }
+    @Test public void unpreviewedConfirmationCannotUpgradeForFree() {
+        Player p=player(); p.combineNew.typeCombine=NANG_CAP_VAT_PHAM; Item gear=item(100,1,47,1000), stone=item(223,100);
+        p.inventory.itemsBag.set(0,gear); p.inventory.itemsBag.set(1,stone); p.combineNew.itemsCombine.add(gear); p.combineNew.itemsCombine.add(stone);
+        service.success=true; service.startCombine(p,0); assertEquals(0,service.calls); assertEquals(1000,stat(gear,47)); assertEquals(20000000000L,p.inventory.gold);
+    }
+    @Test public void movedIngredientCancelsInsteadOfUpgradingUnownedGear() {
+        Player p=upgrade(0,false); Item gear=p.inventory.itemsBag.get(0); p.inventory.itemsBody.set(0,gear); p.inventory.itemsBag.set(0,new Item());
+        service.startCombine(p,0); assertEquals(0,service.calls); assertEquals(1000,stat(gear,47)); assertEquals(100,p.inventory.itemsBag.get(1).quantity);
+    }
+    @Test public void changedIngredientQuantityOrStatsInvalidatesQuote() {
+        Player p=upgrade(0,false); p.inventory.itemsBag.get(1).quantity--;
+        service.startCombine(p,0); assertEquals(0,service.calls); assertEquals(20000000000L,p.inventory.gold);
+        ready(p,NANG_CAP_VAT_PHAM,0,1); p.inventory.itemsBag.get(0).itemOptions.get(0).param++;
+        service.startCombine(p,0); assertEquals(0,service.calls);
+    }
+    @Test public void cancelButtonNeverSpendsMoneyOrMaterials() {
+        Player p=upgrade(0,false); service.startCombine(p,1); service.startCombine(p,0);
+        assertEquals(0,service.calls); assertEquals(20000000000L,p.inventory.gold); assertEquals(100,p.inventory.itemsBag.get(1).quantity);
+    }
+    @Test public void upgradeSuccessUsesAuthoritativeCostAndConsumesStoneCount() {
+        Player p=upgrade(0,false); service.success=true; p.combineNew.goldCombine=0; p.combineNew.countDaNangCap=0; p.combineNew.ratioCombine=0;
+        service.startCombine(p,0); Item gear=p.inventory.itemsBag.get(0);
+        assertEquals(1100,stat(gear,47)); assertEquals(1,stat(gear,72)); assertEquals(97,p.inventory.itemsBag.get(1).quantity);
+        assertEquals(19999990000L,p.inventory.gold); assertEquals(80f,service.chance,0); assertEquals(100,service.total);
+    }
+    @Test public void repeatConfirmationRequiresANewQuoteAndNewLevelPrice() {
+        Player p=upgrade(0,false); service.success=true; service.startCombine(p,0); p.combineNew.lastTimeCombine=0; service.startCombine(p,0);
+        assertEquals(1,service.calls); assertEquals(19999990000L,p.inventory.gold);
+        ready(p,NANG_CAP_VAT_PHAM,0,1); service.startCombine(p,0); assertEquals(2,service.calls); assertEquals(19999920000L,p.inventory.gold); assertEquals(90,p.inventory.itemsBag.get(1).quantity);
+    }
+    @Test public void failureDropsEligibleLevelAndStatsAndStillChargesOneAttempt() {
+        Player p=upgrade(2,false); service.startCombine(p,0); assertEquals(1,stat(p.inventory.itemsBag.get(0),72)); assertEquals(850,stat(p.inventory.itemsBag.get(0),47));
+        assertEquals(89,p.inventory.itemsBag.get(1).quantity); assertEquals(19999700000L,p.inventory.gold);
+    }
+    @Test public void protectionPreventsLevelDropButIsConsumedOnFailure() {
+        Player p=upgrade(2,true); service.startCombine(p,0); assertEquals(2,stat(p.inventory.itemsBag.get(0),72)); assertEquals(1000,stat(p.inventory.itemsBag.get(0),47)); assertEquals(97,p.inventory.itemsBag.get(2).quantity);
+    }
+    @Test public void insufficientProtectionOrMoneyNeverConsumesAnything() {
+        Player p=upgrade(2,true); p.inventory.gold=0; service.startCombine(p,0); assertEquals(0,service.calls); assertEquals(100,p.inventory.itemsBag.get(1).quantity);
+        p=upgrade(2,true); p.inventory.itemsBag.get(2).quantity=2; service.startCombine(p,0); assertEquals(0,service.calls); assertEquals(100,p.inventory.itemsBag.get(1).quantity);
+    }
+    @Test public void maxLevelNegativeLevelAndMissingStatsCannotBeUpgraded() {
+        for (int level : new int[]{-1,7,8}) { Player p=player(); p.inventory.itemsBag.set(0,item(100,1,47,100,72,level)); p.inventory.itemsBag.set(1,item(223,100)); preview(p,NANG_CAP_VAT_PHAM,0,1); service.startCombine(p,0); }
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,72,0)); p.inventory.itemsBag.set(1,item(223,100)); preview(p,NANG_CAP_VAT_PHAM,0,1); service.startCombine(p,0); assertEquals(0,service.calls);
+    }
+    @Test public void upgradingLargeStatsSaturatesWithoutOverflow() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,47,Integer.MAX_VALUE-1)); p.inventory.itemsBag.set(1,item(223,10));
+        ready(p,NANG_CAP_VAT_PHAM,0,1); service.success=true; service.startCombine(p,0); assertEquals(Integer.MAX_VALUE,stat(p.inventory.itemsBag.get(0),47));
+    }
+    @Test public void parallelConfirmationsSpendOnlyOneAttempt() throws Exception {
+        Player p=upgrade(0,false); service.success=true; var pool=Executors.newFixedThreadPool(2); CountDownLatch start=new CountDownLatch(1);
+        try {
+            var a=pool.submit(() -> { start.await(); service.startCombine(p,0); return null; }); var b=pool.submit(() -> { start.await(); service.startCombine(p,0); return null; });
+            start.countDown(); a.get(5,TimeUnit.SECONDS); b.get(5,TimeUnit.SECONDS);
+        } finally { pool.shutdownNow(); }
+        assertEquals(1,service.calls); assertEquals(19999990000L,p.inventory.gold);
+    }
+    @Test public void socketConsumesExactlyOneCrystalAndCorrectGems() {
+        Player p=socket(0,2); service.startCombine(p,0); assertEquals(5,stat(p.inventory.itemsBag.get(0),95)); assertEquals(1,stat(p.inventory.itemsBag.get(0),102)); assertEquals(1,p.inventory.itemsBag.get(1).quantity); assertEquals(99999,p.inventory.gem);
+    }
+    @Test public void eighthSocketChargesConfiguredFeeInsteadOfZero() {
+        Player p=socket(7,8); assertEquals(200,p.combineNew.gemCombine); service.startCombine(p,0); assertEquals(99800,p.inventory.gem); assertEquals(8,stat(p.inventory.itemsBag.get(0),102));
+    }
+    @Test public void invalidSocketCountersAndOverflowDoNotCharge() {
+        Player p=socket(0,2); p.inventory.itemsBag.get(0).itemOptions.add(new ItemOption(95,Integer.MAX_VALUE));
+        ready(p,EP_SAO_TRANG_BI,0,1); service.startCombine(p,0); assertEquals(100000,p.inventory.gem); assertEquals(2,p.inventory.itemsBag.get(1).quantity);
+        p=socket(0,2); p.inventory.itemsBag.get(0).itemOptions.add(new ItemOption(107,3)); ready(p,EP_SAO_TRANG_BI,0,1); service.startCombine(p,0); assertEquals(100000,p.inventory.gem);
+    }
+    @Test public void metadataAheadOfCrystalStatCannotAlterBindingOrCounters() {
+        Player p=socket(0,2); p.inventory.itemsBag.set(1,item(441,1,30,1,73,0,95,5)); ready(p,EP_SAO_TRANG_BI,0,1);
+        service.startCombine(p,0); assertEquals(5,stat(p.inventory.itemsBag.get(0),95)); assertEquals(0,options(p.inventory.itemsBag.get(0),30));
+    }
+    @Test public void malformedCrystalWithoutStatsIsRejectedAtPreview() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,1)); p.inventory.itemsBag.set(1,item(441,1,30,1,73,0));
+        preview(p,EP_SAO_TRANG_BI,0,1); assertEquals(-1,p.combineNew.preparedType); service.startCombine(p,0); assertEquals(100000,p.inventory.gem);
+    }
+    @Test public void dragonBallCrystalKeepsItsDefinedSocketBonus() {
+        Player p=socket(0,1); p.inventory.itemsBag.set(1,item(16,1)); ready(p,EP_SAO_TRANG_BI,0,1); service.startCombine(p,0); assertEquals(3,stat(p.inventory.itemsBag.get(0),50)); assertNull(find(p,16));
+    }
+    @Test public void tenDrillingAttemptsNeedTenAttemptBudgetAndChargeTenFailures() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,47,100)); p.inventory.gold=50000000; p.inventory.gem=100;
+        ready(p,PHA_LE_HOA_TRANG_BI,0); assertTrue(menu.text.contains("19.75%")); assertTrue(menu.buttons[1].contains("10 ngọc"));
+        service.startCombine(p,1); assertEquals(10,service.calls); assertEquals(0,p.inventory.gold); assertEquals(0,p.inventory.gem); assertEquals(0,stat(p.inventory.itemsBag.get(0),107));
+    }
+    @Test public void batchStopsAtFirstSuccessAndChargesOnlyUsedAttempts() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,47,100)); ready(p,PHA_LE_HOA_TRANG_BI,0); service.success=true; service.successOn=3;
+        service.startCombine(p,0); assertEquals(3,service.calls); assertEquals(19985000000L,p.inventory.gold); assertEquals(99970,p.inventory.gem); assertEquals(1,stat(p.inventory.itemsBag.get(0),107)); assertEquals(1,options(p.inventory.itemsBag.get(0),107));
+    }
+    @Test public void singleDrillingUsesServerPriceAndPreservesExistingRate() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,47,100)); ready(p,PHA_LE_HOA_TRANG_BI,0); p.combineNew.goldCombine=0; p.combineNew.gemCombine=0; service.success=true;
+        service.startCombine(p,2); assertEquals(19995000000L,p.inventory.gold); assertEquals(99990,p.inventory.gem); assertEquals(79f,service.chance,0); assertEquals(400,service.total);
+    }
+    @Test public void maxDrillingAndBatchCancelCannotCharge() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,8)); preview(p,PHA_LE_HOA_TRANG_BI,0); service.startCombine(p,0); assertEquals(0,service.calls);
+        p.inventory.itemsBag.set(0,item(100,1)); ready(p,PHA_LE_HOA_TRANG_BI,0); service.startCombine(p,3); assertEquals(0,service.calls); assertEquals(20000000000L,p.inventory.gold);
+    }
+    @Test public void reopenedPacketCountsOnlyStillOwnedIngredients() {
+        TestPlayer p=player(); p.inventory.itemsBag.set(0,item(100,1,107,1)); p.inventory.itemsBag.set(1,item(441,1,95,5)); ready(p,EP_SAO_TRANG_BI,0,1);
+        service.startCombine(p,0); byte[] packet=p.combinePackets.stream().filter(b -> b.length>0 && b[0]==1).reduce((a,b)->b).orElseThrow();
+        assertEquals(1,packet[1]); assertEquals(3,packet.length); assertEquals(0,packet[2]);
+    }
+    @Test public void goldTransferReplacesTwoItemsInAFullBagWithoutDuplicatingOptions() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(241,1,47,100,72,4,107,2,102,1,95,5),item(555,1,47,1000)));
+        ready(p,CHUYEN_HOA_BANG_VANG,0,1); service.startCombine(p,0); Item result=find(p,555);
+        assertNotNull(result); assertNull(find(p,241)); assertEquals(1400,stat(result,47)); assertEquals(4,stat(result,72)); assertEquals(2,stat(result,107)); assertEquals(1,options(result,95)); assertEquals(18000000000L,p.inventory.gold);
+    }
+    @Test public void gemTransferWritesTheReducedLevelAdvertisedByPreview() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(241,1,47,100,72,4)); p.inventory.itemsBag.set(1,item(555,1,47,1000));
+        ready(p,CHUYEN_HOA_BANG_NGOC,0,1); service.startCombine(p,0); Item result=find(p,555); assertEquals(3,stat(result,72)); assertEquals(1300,stat(result,47)); assertEquals(95000,p.inventory.gem);
+    }
+    @Test public void upgradedRecipientCannotBeUsedForTransfer() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(241,1,47,100,72,4)); p.inventory.itemsBag.set(1,item(555,1,47,1000,107,1));
+        preview(p,CHUYEN_HOA_BANG_VANG,0,1); assertEquals(-1,p.combineNew.preparedType); service.startCombine(p,0); assertEquals(20000000000L,p.inventory.gold); assertNotNull(find(p,241));
+    }
+    @Test public void activationUpgradeUsesFirstOptionAndCapsLevel() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,127,1,136,100)); p.inventory.itemsBag.set(1,item(650,1)); p.inventory.itemsBag.set(2,item(1314,1));
+        ready(p,NANG_CAP_SKH,0,1,2); service.success=true; service.startCombine(p,0);
+        assertEquals(2,stat(p.inventory.itemsBag.get(0),127)); assertEquals(110,stat(p.inventory.itemsBag.get(0),136)); assertEquals(18000000000L,p.inventory.gold);
+        p.inventory.itemsBag.get(0).itemOptions.get(0).param=10; p.inventory.itemsBag.set(1,item(650,1)); p.inventory.itemsBag.set(2,item(1314,1));
+        preview(p,NANG_CAP_SKH,0,1,2); assertEquals(-1,p.combineNew.preparedType);
+    }
+    @Test public void activationGearCannotAlsoServeAsItsSacrificialIngredient() {
+        Player p=player(); Item gear=item(650,1,127,1,136,100); p.inventory.itemsBag.set(0,gear); p.inventory.itemsBag.set(1,item(1314,1)); p.inventory.itemsBag.set(2,item(200,1));
+        ready(p,NANG_CAP_SKH,0,1,2); service.startCombine(p,0); assertEquals(0,service.calls); assertEquals(20000000000L,p.inventory.gold); assertSame(gear,p.inventory.itemsBag.get(0));
+    }
+    @Test public void advancedActivationRecipeAcceptsTheTwoPiecesItsMenuRequests() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(650,1),item(652,1)));
+        ready(p,DAP_SET_KICH_HOAT_CAO_CAP,0,1); service.startCombine(p,0); assertEquals(19500000000L,p.inventory.gold);
+        assertEquals(1,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).count());
+    }
+    @Test public void threeGodPiecesCreateTheMatchingDestroyEquipment() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(556,1),item(555,1),item(557,1)));
+        ready(p,NANG_CAP_DO_TL,0,1,2); service.startCombine(p,0); assertNotNull(find(p,651)); assertEquals(19500000000L,p.inventory.gold);
+    }
+    @Test public void craftingAngelGearRechecksFullCountsAndUsesFreedSlots() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(1071,99),item(1311,99),item(1066,999)));
+        ready(p,CHE_TAO_DO_THIEN_SU,0,1,2); service.startCombine(p,0); assertNotNull(find(p,1048)); assertEquals(19500000000L,p.inventory.gold);
+    }
+    @Test public void changedCraftingCountCannotConsumePartialIngredients() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(1071,99)); p.inventory.itemsBag.set(1,item(1311,99)); p.inventory.itemsBag.set(2,item(1066,999));
+        ready(p,CHE_TAO_DO_THIEN_SU,0,1,2); p.inventory.itemsBag.get(0).quantity=98; service.startCombine(p,0); assertNull(find(p,1048)); assertEquals(20000000000L,p.inventory.gold); assertEquals(99,p.inventory.itemsBag.get(1).quantity);
+    }
+    @Test public void dragonBallFusionUsesTheSameRewardAsItsPreview() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(14,7))); ready(p,NHAP_NGOC_RONG,0); service.startCombine(p,0);
+        assertNotNull(find(p,925)); assertNull(find(p,1015)); assertNull(find(p,14)); assertEquals(19500000000L,p.inventory.gold);
+    }
+    @Test public void bookUpgradeFailureConsumesToolsButKeepsBook() {
+        Player p=player(); Item book=item(1285,1,50,10,230,3,231,1000); p.inventory.itemsBag.set(0,book); p.inventory.itemsBag.set(1,item(1282,10));
+        ready(p,NANG_CAP_SACH_TUYET_KY,0,1); service.startCombine(p,0); assertSame(book,p.inventory.itemsBag.get(0)); assertNull(find(p,1282)); assertNull(find(p,1286)); assertEquals(10f,service.chance,0);
+    }
+    @Test public void successfulBookUpgradeWorksInFullBagAndPreservesOptions() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(1285,1,50,10,230,3,231,1000),item(1282,10)));
+        ready(p,NANG_CAP_SACH_TUYET_KY,0,1); service.success=true; service.startCombine(p,0); assertNotNull(find(p,1286)); assertNull(find(p,1285)); assertNull(find(p,1282)); assertEquals(10,stat(find(p,1286),50));
+    }
+    @Test public void failedBookReplacementDoesNotEraseTheOriginalOrTools() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(1285,2,50,10,230,3,231,1000),item(1282,11)));
+        ready(p,NANG_CAP_SACH_TUYET_KY,0,1); service.success=true; service.startCombine(p,0); assertEquals(2,p.inventory.itemsBag.get(0).quantity); assertEquals(11,p.inventory.itemsBag.get(1).quantity); assertNull(find(p,1286));
+    }
+    @Test public void washingBookInFullBagPreservesRestrictionsAndUsesOneWash() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(1285,1,50,10,230,3,231,1000,30,1)));
+        p.inventory.itemsBag.get(0).createTime=123;
+        ready(p,TAY_SACH,0); service.startCombine(p,0); Item book=find(p,1285); assertEquals(2,stat(book,230)); assertEquals(1,options(book,229)); assertEquals(1,stat(book,30));
+        assertEquals(123,book.createTime);
+    }
+    @Test public void earringUpgradePreservesBindingExpiryAndOriginalTimestamp() {
+        Player p=player(); Item earring=item(454,1,72,1,30,1,93,7); earring.createTime=123;
+        p.inventory.itemsBag.set(0,earring); p.inventory.itemsBag.set(1,item(933,1,31,9999)); ready(p,NANG_CAP_BONG_TAI,0,1);
+        service.success=true; service.startCombine(p,0); assertEquals(921,earring.getId()); assertEquals(1,stat(earring,30)); assertEquals(7,stat(earring,93)); assertEquals(123,earring.createTime); assertEquals(99980,p.inventory.gem); assertEquals(19995000000L,p.inventory.gold);
+    }
+    @Test public void dropCrystals444And445AlwaysHaveValidSocketAttributes() throws Exception {
+        Method init=RewardService.class.getDeclaredMethod("initBaseOptionSaoPhaLe",ItemMap.class); init.setAccessible(true);
+        for (int id:new int[]{444,445}) { ItemMap drop=new ItemMap(zone,id,1,0,0,-1); init.invoke(RewardService.gI(),drop); assertEquals(id==444?98:99,drop.options.get(0).optionTemplate.id); assertEquals(3,drop.options.get(0).param); }
+    }
+    @Test public void unfinishedAdvancedCrystalMenusNeverOpenAnEmptyCombineTab() {
+        TestPlayer p=player();
+        for (int type:new int[]{NANG_CAP_SAO_PHA_LE,DANH_BONG_SAO_PHA_LE,CUONG_HOA_LO_SAO_PHA_LE,TAO_DA_HEMATILE}) {
+            p.combinePackets.clear(); service.openTabCombine(p,type); assertTrue(p.combinePackets.isEmpty()); assertEquals(-1,p.combineNew.preparedType);
+        }
+    }
+    @Test public void angelUpgradeMissingRecipeIsRejectedBeforePayment() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(1048,1,47,1000)); p.inventory.itemsBag.set(1,item(1074,1));
+        preview(p,NANG_CAP_DO_THIEN_SU,0,1); service.startCombine(p,0); assertEquals(0,service.calls); assertEquals(20000000000L,p.inventory.gold);
+    }
+    @Test public void angelUpgradeFailureConsumesOnlyMaterialsAndKeepsTheArmor() {
+        Player p=player(); Item gear=item(1048,1,47,1000); p.inventory.itemsBag.set(0,gear); p.inventory.itemsBag.set(1,item(1071,2));
+        ready(p,NANG_CAP_DO_THIEN_SU,0,1); service.startCombine(p,0); assertSame(gear,p.inventory.itemsBag.get(0)); assertEquals(1,p.inventory.itemsBag.get(1).quantity);
+        assertEquals(19500000000L,p.inventory.gold); assertEquals(150,service.total); assertEquals(20f,service.chance,0);
+    }
+}

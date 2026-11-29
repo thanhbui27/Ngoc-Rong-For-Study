@@ -84,22 +84,14 @@ public class ItemService {
         return it;
     }
 
-    public void OpenDHD2(Player player, int gender, int itemtype) {
+    public Item createDestroyClothes(int gender, int itemtype) {
 
         int[][] items = {
             {650, 651, 657, 658, 656},
             {652, 653, 659, 660, 656},
             {654, 655, 661, 662, 656}
         }; // td, namec,xd
-        Item item = randomCS_DHD(items[gender][itemtype], gender);
-
-        if (item != null && InventoryService.gI().getCountEmptyBag(player) > 0) {
-            InventoryService.gI().addItemBag(player, item, 1);
-            InventoryService.gI().sendItemBags(player);
-            Service.getInstance().sendThongBao(player, "Bạn đã nhận được " + item.template.name);
-        } else {
-            Service.getInstance().sendThongBao(player, "Bạn phải có ít nhất 1 ô trống hành trang");
-        }
+        return randomCS_DHD(items[gender][itemtype], gender);
     }
 
     public Item copyItem(Item item) {

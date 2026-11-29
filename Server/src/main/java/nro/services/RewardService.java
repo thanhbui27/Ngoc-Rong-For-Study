@@ -1063,8 +1063,10 @@ public class RewardService {
                 optionId = 97;
                 break;
             case 444:
+                optionId = 98;
                 break;
             case 445:
+                optionId = 99;
                 break;
             case 446: // vàng
                 optionId = 100;
@@ -1073,7 +1075,7 @@ public class RewardService {
                 optionId = 101;
                 break;
         }
-        item.options.add(new ItemOption(optionId, 5));
+        if (optionId != -1) item.options.add(new ItemOption(optionId, optionId == 98 || optionId == 99 ? 3 : 5));
     }
 
     public void initBaseOptionSaoPhaLe(Item item) {
