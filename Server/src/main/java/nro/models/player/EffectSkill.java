@@ -20,6 +20,7 @@ import nro.utils.Util;
 public class EffectSkill {
 
     private Player player;
+    public final java.util.concurrent.atomic.AtomicLong transformationSequence = new java.util.concurrent.atomic.AtomicLong();
 
     private Boss boss;
 
@@ -65,7 +66,7 @@ public class EffectSkill {
 
       // MIEN TROI
     public boolean mienTroi;
-    
+
     // dịch chuyển tức thời
     public boolean isBlindDCTT;
     public long lastTimeBlindDCTT;
@@ -105,42 +106,59 @@ public class EffectSkill {
     }
 
     public void removeSkillEffectWhenDie() {
-        if (anTroi) {
-            EffectSkillService.gI().removeAnTroi(player);
-        }
-        if (isCharging) {
-            EffectSkillService.gI().stopCharge(player);
-        }
-        if (isMonkey) {
-            EffectSkillService.gI().monkeyDown(player);
-        }
-        if (isShielding) {
-            EffectSkillService.gI().removeShield(player);
-            ItemTimeService.gI().removeItemTime(player, 3784);
-        }
-        if (useTroi) {
-            EffectSkillService.gI().removeUseTroi(this.player);
-        }
-        if (isStun) {
-            EffectSkillService.gI().removeStun(this.player);
-        }
-        if (isThoiMien) {
-            EffectSkillService.gI().removeThoiMien(this.player);
-        }
-        if (isBlindDCTT) {
-            EffectSkillService.gI().removeBlindDCTT(this.player);
-        }
-        if (isMafuba) {
-            EffectSkillService.gI().removeMafuba(this.player);
+        synchronized (player) {
+            transformationSequence.incrementAndGet();
+            if (isBienHinh) EffectSkillService.gI().downBienHinh(player);
+            if (isSocola) EffectSkillService.gI().removeSocola(player);
+            if (isMaPhongBa) EffectSkillService.gI().removeMaPhongBa(player);
+            if (tiLeHPHuytSao != 0) EffectSkillService.gI().removeHuytSao(player);
+            if (isBiNgo) {
+                isBiNgo = false;
+                Service.gI().Send_Caitrang(player);
+            }
+            if (anTroi) {
+                EffectSkillService.gI().removeAnTroi(player);
+            }
+            if (isCharging) {
+                EffectSkillService.gI().stopCharge(player);
+            }
+            if (isMonkey) {
+                EffectSkillService.gI().monkeyDown(player);
+            }
+            if (isShielding) {
+                EffectSkillService.gI().removeShield(player);
+                ItemTimeService.gI().removeItemTime(player, 3784);
+            }
+            if (useTroi) {
+                EffectSkillService.gI().removeUseTroi(this.player);
+            }
+            if (isStun) {
+                EffectSkillService.gI().removeStun(this.player);
+            }
+            if (isThoiMien) {
+                EffectSkillService.gI().removeThoiMien(this.player);
+            }
+            if (isBlindDCTT) {
+                EffectSkillService.gI().removeBlindDCTT(this.player);
+            }
+            if (isMafuba) {
+                EffectSkillService.gI().removeMafuba(this.player);
+            }
+
         }
     }
 
     public void update() {
-        if (isBienHinh && (Util.canDoWithTime(lastTimeBienHinh, timeBienHinh))) {
-            EffectSkillService.gI().downBienHinh(player);
-        }
-        if (isMonkey && (Util.canDoWithTime(lastTimeUpMonkey, timeMonkey))) {
-            EffectSkillService.gI().monkeyDown(player);
+        synchronized (player) {
+            if (isBienHinh && (Util.canDoWithTime(lastTimeBienHinh, timeBienHinh))) {
+                EffectSkillService.gI().downBienHinh(player);
+            }
+            if (isMonkey && (Util.canDoWithTime(lastTimeUpMonkey, timeMonkey))) {
+                EffectSkillService.gI().monkeyDown(player);
+            }
+            if (tiLeHPHuytSao != 0 && Util.canDoWithTime(lastTimeHuytSao, 30000)) {
+                EffectSkillService.gI().removeHuytSao(this.player);
+            }
         }
         if (isShielding && (Util.canDoWithTime(lastTimeShieldUp, timeShield))) {
             EffectSkillService.gI().removeShield(player);
@@ -176,9 +194,6 @@ public class EffectSkill {
         if (isMafuba && Util.canDoWithTime(lastTimeMafuba, timeMafuba)) {
             EffectSkillService.gI().removeMafuba(this.player);
         }
-        if (tiLeHPHuytSao != 0 && Util.canDoWithTime(lastTimeHuytSao, 30000)) {
-            EffectSkillService.gI().removeHuytSao(this.player);
-        }
         // BiNgo
         if (isBiNgo && Util.canDoWithTime(lastBiNgo, 30_000)) {
             isBiNgo = false;
@@ -189,6 +204,7 @@ public class EffectSkill {
         // BiNgo
         handleDmgByEffect();
     }
+
 
     public long lastTimeBurn;
 

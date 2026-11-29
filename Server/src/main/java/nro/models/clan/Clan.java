@@ -130,14 +130,14 @@ public class Clan {
     private Zone clanArea;
 
     public Clan() {
-        this.id = NEXT_ID++;
+        synchronized (Clan.class) { this.id = NEXT_ID++; }
         this.name = "";
         this.slogan = "";
         this.maxMember = 15;
         this.createTime = (int) (System.currentTimeMillis() / 1000);
-        this.members = new ArrayList<>();
-        this.membersInGame = new ArrayList<>();
-        this.clanMessages = new ArrayList<>();
+        this.members = new java.util.concurrent.CopyOnWriteArrayList<>();
+        this.membersInGame = new java.util.concurrent.CopyOnWriteArrayList<>();
+        this.clanMessages = new java.util.concurrent.CopyOnWriteArrayList<>();
         initialize();
     }
 
@@ -230,7 +230,7 @@ public class Clan {
         }
     }
 
-    public void addClanMessage(ClanMessage cmg) {
+    public synchronized void addClanMessage(ClanMessage cmg) {
         this.clanMessages.add(0, cmg);
     }
 
@@ -287,11 +287,12 @@ public class Clan {
         }
     }
 
-    public void addMemberOnline(Player player) {
-        this.membersInGame.add(player);
+    public synchronized void addMemberOnline(Player player) {
+        if (player.clan == this && getClanMember((int) player.id) != null
+                && getPlayerOnline((int) player.id) == null) this.membersInGame.add(player);
     }
 
-    public void removeMemberOnline(ClanMember cm, Player player) {
+    public synchronized void removeMemberOnline(ClanMember cm, Player player) {
         if (player != null) {
             this.membersInGame.remove(player);
         }
@@ -315,19 +316,19 @@ public class Clan {
     }
 
     // load db danh sách member
-    public void addClanMember(ClanMember cm) {
+    public synchronized void addClanMember(ClanMember cm) {
         this.members.add(cm);
     }
 
     // thêm vào khi player tạo mới clan or mới vào clan
-    public void addClanMember(Player player, byte role) {
+    public synchronized void addClanMember(Player player, byte role) {
         ClanMember cm = new ClanMember(player, this, role);
         this.members.add(cm);
         player.clanMember = cm;
     }
 
     // xóa khi member rời clan or bị kích
-    public void removeClanMember(ClanMember cm) {
+    public synchronized void removeClanMember(ClanMember cm) {
         this.members.remove(cm);
     }
 
@@ -357,7 +358,17 @@ public class Clan {
         }
     }
 
-    public void insert() {
+    public boolean insert() {
+        try (Connection con = DBService.gI().getConnectionForClan()) {
+            insert(con);
+            return true;
+        } catch (Exception e) {
+            Log.error(Clan.class, e, "Có lỗi khi insert clan vào db");
+            return false;
+        }
+    }
+
+    private void insert(Connection con) throws java.sql.SQLException {
         JSONArray dataArray = new JSONArray();
         for (ClanMember cm : this.members) {
             JSONObject dataObject = new JSONObject();
@@ -383,11 +394,9 @@ public class Clan {
         String thongTinLeader = "[" + getLeader().id + "," + getLeader().name + "," + getLeader().head + ","
                 + getLeader().body + "," + getLeader().leg + "]";
 
-        PreparedStatement ps = null;
-        try (Connection con = DBService.gI().getConnectionForClan();) {
-            ps = con.prepareStatement("insert into clan_sv" + Manager.SERVER
+        try (PreparedStatement ps = con.prepareStatement("insert into clan_sv" + Manager.SERVER
                     + "(id, name, slogan, img_id, power_point, max_member, clan_point, level, members, thanhTichBDKB, thongTinLeader) "
-                    + "values (?,?,?,?,?,?,?,?,?,?,?)");
+                    + "values (?,?,?,?,?,?,?,?,?,?,?)")) {
             ps.setInt(1, this.id);
             ps.setString(2, this.name);
             ps.setString(3, this.slogan);
@@ -399,10 +408,7 @@ public class Clan {
             ps.setString(9, member);
             ps.setString(10, topBanDoKhoBau);
             ps.setString(11, thongTinLeader);
-            ps.executeUpdate();
-            ps.close();
-        } catch (Exception e) {
-            Log.error(Clan.class, e, "Có lỗi khi insert clan vào db");
+            if (ps.executeUpdate() != 1) throw new java.sql.SQLException("Clan insert did not create one row");
         }
     }
 

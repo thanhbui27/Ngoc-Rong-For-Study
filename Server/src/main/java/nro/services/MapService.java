@@ -379,6 +379,8 @@ public class MapService {
     public void exitMap(Player player) {
         if (player.zone != null) {
             Zone oldZone = player.zone;
+            player.effectSkill.transformationSequence.incrementAndGet();
+            if (player.effectSkill.isCharging) EffectSkillService.gI().stopCharge(player);
             BlackBallWar.gI().dropBlackBall(player);
             if (player.effectSkill.useTroi) {
                 EffectSkillService.gI().removeUseTroi(player);

@@ -13,7 +13,7 @@ import nro.utils.Util;
 
 /**
  * @author 💖 YTB ThanhBN 💖
- * 
+ *
  */
 public class Pet extends Player {
 
@@ -145,70 +145,82 @@ public class Pet extends Player {
     }
 
     public void fusion(boolean porata) {
-        if (master == null || master.isDie() || goingHome || master.fusion.typeFusion != 0 || this.isDie()) {
-            Service.getInstance().sendThongBao(master, "Không thể thực hiện");
-            return;
-        }
-        if (Util.canDoWithTime(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION)) {
-            if (porata) {
-                master.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA;
-            } else {
-                master.fusion.lastTimeFusion = System.currentTimeMillis();
-                master.fusion.typeFusion = ConstPlayer.LUONG_LONG_NHAT_THE;
-                ItemTimeService.gI().sendItemTime(master, master.gender == ConstPlayer.NAMEC ? 3901 : 3790,
-                        Fusion.TIME_FUSION / 1000);
+        if (master == null) return;
+        synchronized (master) {
+            if (master.pet != this || master.beforeDispose || master.isDisposed() || master.isDie() || goingHome || master.fusion.typeFusion != 0 || this.isDie()) {
+                Service.getInstance().sendThongBao(master, "Không thể thực hiện");
+                return;
             }
-            this.status = FUSION;
-            exitMapFusion();
-            fusionEffect(master.fusion.typeFusion);
-            // Service.getInstance().player(master);
-            Service.getInstance().Send_Caitrang(master);
-            master.nPoint.calPoint();
-            master.nPoint.setFullHpMp();
-            Service.getInstance().point(master);
-        } else {
-            Service.getInstance().sendThongBao(this.master, "Vui lòng đợi "
-                    + TimeUtil.getTimeLeft(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION / 1000) + " nữa");
+            if (Util.canDoWithTime(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION)) {
+                if (porata) {
+                    master.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA;
+                } else {
+                    master.fusion.lastTimeFusion = System.currentTimeMillis();
+                    master.fusion.typeFusion = ConstPlayer.LUONG_LONG_NHAT_THE;
+                    ItemTimeService.gI().sendItemTime(master, master.gender == ConstPlayer.NAMEC ? 3901 : 3790,
+                    Fusion.TIME_FUSION / 1000);
+                }
+                this.status = FUSION;
+                exitMapFusion();
+                fusionEffect(master.fusion.typeFusion);
+                // Service.getInstance().player(master);
+                Service.getInstance().Send_Caitrang(master);
+                master.nPoint.calPoint();
+                master.nPoint.setFullHpMp();
+                Service.getInstance().point(master);
+            } else {
+                Service.getInstance().sendThongBao(this.master, "Vui lòng đợi "
+                        + TimeUtil.getTimeLeft(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION / 1000) + " nữa");
+            }
+
         }
     }
 
     public void fusion2(boolean porata2) {
-        if (master == null || master.isDie() || goingHome || master.fusion.typeFusion != 0 || this.isDie()) {
-            Service.getInstance().sendThongBao(master, "Không thể thực hiện");
-            return;
-        }
-        if (Util.canDoWithTime(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION)) {
-            if (porata2) {
-                master.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA2;
-            } else {
-                master.fusion.lastTimeFusion = System.currentTimeMillis();
-                master.fusion.typeFusion = ConstPlayer.LUONG_LONG_NHAT_THE;
-                ItemTimeService.gI().sendItemTime(master, master.gender == ConstPlayer.NAMEC ? 3901 : 3790,
-                        Fusion.TIME_FUSION / 1000);
+        if (master == null) return;
+        synchronized (master) {
+            if (master.pet != this || master.beforeDispose || master.isDisposed() || master.isDie() || goingHome || master.fusion.typeFusion != 0 || this.isDie()) {
+                Service.getInstance().sendThongBao(master, "Không thể thực hiện");
+                return;
             }
-            this.status = FUSION;
-            exitMapFusion();
-            fusionEffect(master.fusion.typeFusion);
-            // Service.getInstance().player(master);
-            Service.getInstance().Send_Caitrang(master);
-            master.nPoint.calPoint();
-            master.nPoint.setFullHpMp();
-            Service.getInstance().point(master);
-        } else {
-            Service.getInstance().sendThongBao(this.master, "Vui lòng đợi "
-                    + TimeUtil.getTimeLeft(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION / 1000) + " nữa");
+            if (Util.canDoWithTime(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION)) {
+                if (porata2) {
+                    master.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA2;
+                } else {
+                    master.fusion.lastTimeFusion = System.currentTimeMillis();
+                    master.fusion.typeFusion = ConstPlayer.LUONG_LONG_NHAT_THE;
+                    ItemTimeService.gI().sendItemTime(master, master.gender == ConstPlayer.NAMEC ? 3901 : 3790,
+                    Fusion.TIME_FUSION / 1000);
+                }
+                this.status = FUSION;
+                exitMapFusion();
+                fusionEffect(master.fusion.typeFusion);
+                // Service.getInstance().player(master);
+                Service.getInstance().Send_Caitrang(master);
+                master.nPoint.calPoint();
+                master.nPoint.setFullHpMp();
+                Service.getInstance().point(master);
+            } else {
+                Service.getInstance().sendThongBao(this.master, "Vui lòng đợi "
+                        + TimeUtil.getTimeLeft(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION / 1000) + " nữa");
+            }
+
         }
     }
 
     public void unFusion() {
-        master.fusion.typeFusion = 0;
-        this.status = PROTECT;
-        Service.getInstance().point(master);
-        joinMapMaster();
-        fusionEffect(master.fusion.typeFusion);
-        Service.getInstance().Send_Caitrang(master);
-        Service.getInstance().point(master);
-        this.lastTimeUnfusion = System.currentTimeMillis();
+        if (master == null) return;
+        synchronized (master) {
+            if (master.pet != this || master.fusion.typeFusion == 0) return;
+            master.fusion.typeFusion = 0;
+            this.status = PROTECT;
+            Service.getInstance().point(master);
+            joinMapMaster();
+            fusionEffect(master.fusion.typeFusion);
+            Service.getInstance().Send_Caitrang(master);
+            this.lastTimeUnfusion = System.currentTimeMillis();
+
+        }
     }
 
     private void fusionEffect(int type) {

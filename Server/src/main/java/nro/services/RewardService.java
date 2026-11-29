@@ -312,11 +312,18 @@ public class RewardService {
                 if (Event.isEvent()) {
                     Event.getInstance().dropItem(player, mob, list, x, yEnd);
                 }
-                if (mapid == 153) {// map bang
+                if (mapid == 153 && player.clan != null && player.clanMember != null) {// map bang
                     int numMenber = player.zone.getPlayersSameClan(player.clan.id).size();
                     if (numMenber >= 2) {
                         if (Util.isTrue(1, 500)) {
-                            player.clanMember.memberPoint++;
+                            synchronized (player) {
+                                var clan = player.clan;
+                                if (clan != null) synchronized (clan) {
+                                    var member = clan.getClanMember((int) player.id);
+                                    if (member != null && member == player.clanMember && member.memberPoint < Integer.MAX_VALUE)
+                                        member.memberPoint++;
+                                }
+                            }
                             Service.getInstance().sendThongBao(player, "Bạn nhận được capsule bang hội");
                         }
                     }

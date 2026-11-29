@@ -620,24 +620,13 @@ public class NpcFactory {
                                                 Service.getInstance().sendThongBao(player, "Chưa có bang hội");
                                                 return;
                                             }
-                                            Item capsulebang = InventoryService.gI().findItemBagByTemp(player,
-                                                    (short) 2137);
-                                            Clan clan = player.clan;
-
-                                            if (capsulebang == null || capsulebang.quantity < 100) {
-                                                Service.getInstance().sendThongBao(player, "Không đủ capsule");
-                                                return;
+                                            if (ClanService.gI().upgradeClan(player, true)) {
+                                                InventoryService.gI().sendItemBags(player);
+                                                Service.gI().sendThongBao(player, "Bang hội đã được nâng cấp lên cấp " + player.clan.level);
+                                            } else {
+                                                Service.gI().sendThongBao(player, "Chỉ bang chủ có thể nâng cấp khi đủ 100 capsule và bang chưa đạt cấp 5");
                                             }
-                                            if (clan.level >= 5) {
-                                                Service.getInstance().sendThongBao(player,
-                                                        "Bang hội của bạn đã đạt cấp tối đa");
-                                                return;
-                                            }
-                                            InventoryService.gI().subQuantityItemsBag(player, capsulebang, 100);
-                                            InventoryService.gI().sendItemBags(player);
-                                            clan.level++;
-                                            clan.maxMember++;
-                                            Service.getInstance().sendLogout(player);
+                                            break;
 
                                     }
                                 } else if (player.iDMark.getIndexMenu() == ConstNpc.MENU_NOI_CHUYEN) {
@@ -1113,11 +1102,12 @@ public class NpcFactory {
                                 } else if (this.mapId == 153) {
                                     Clan clan = pl.clan;
                                     ClanMember cm = pl.clanMember;
-                                    if (cm.role == Clan.LEADER) {
+                                    if (clan == null || cm == null || clan.getClanMember((int) pl.id) != cm) return;
+                                    if (clan.isLeader(pl)) {
                                         this.createOtherMenu(pl, ConstNpc.BASE_MENU,
                                                 "Cần 1000 capsule bang [đang có " + clan.clanPoint
                                                         + " capsule bang] để nâng cấp bang hội lên cấp "
-                                                        + (clan.level++) + "\n"
+                                                        + (clan.level + 1) + "\n"
                                                         + "+1 tối đa số lượng thành viên",
                                                 "Về\nĐảoKame", "Góp " + cm.memberPoint + " capsule", "Nâng cấp",
                                                 "Từ chối");
@@ -1152,26 +1142,14 @@ public class NpcFactory {
                                     }
                                     Clan clan = player.clan;
                                     ClanMember cm = player.clanMember;
+                                    if (clan == null || cm == null) return;
                                     if (select == 1) {
-                                        player.clan.clanPoint += cm.memberPoint;
-                                        cm.clanPoint += cm.memberPoint;
-                                        cm.memberPoint = 0;
-                                        Service.getInstance().sendThongBao(player, "Đóng góp thành công");
-                                    } else if (select == 2 && cm.role == Clan.LEADER) {
-                                        if (clan.level >= 5) {
-                                            Service.getInstance().sendThongBao(player,
-                                                    "Bang hội của bạn đã đạt cấp tối đa");
-                                            return;
-                                        }
-                                        if (clan.clanPoint < 1000) {
-                                            Service.getInstance().sendThongBao(player, "Không đủ capsule");
-                                            return;
-                                        }
-                                        clan.level++;
-                                        clan.maxMember++;
-                                        clan.clanPoint -= 1000;
-                                        Service.getInstance().sendThongBao(player,
-                                                "Bang hội của bạn đã được nâng cấp lên cấp " + clan.level);
+                                        boolean done = ClanService.gI().contributeCapsules(player);
+                                        Service.gI().sendThongBao(player, done ? "Đóng góp thành công" : "Không thể đóng góp capsule");
+                                    } else if (select == 2) {
+                                        boolean done = ClanService.gI().upgradeClan(player);
+                                        Service.gI().sendThongBao(player, done ? "Bang hội đã được nâng cấp lên cấp " + clan.level
+                                                : "Chỉ bang chủ có thể nâng cấp khi đủ 1000 capsule và bang chưa đạt cấp 5");
                                     }
                                 } else if (player.iDMark.isBaseMenu()) {
                                     switch (select) {

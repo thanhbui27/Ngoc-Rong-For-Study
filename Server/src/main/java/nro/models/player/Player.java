@@ -353,6 +353,8 @@ public class Player {
     public int levelWhis;
 
     public long lastTimePickItem;
+    public Clan pendingClanInvite;
+    public long clanInviteExpiresAt;
     @Setter
     @Getter
     private CollectionBook collectionBook;

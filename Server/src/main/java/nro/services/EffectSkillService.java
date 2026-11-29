@@ -20,7 +20,7 @@ import nro.utils.Util;
 /**
  *
  * @author 💖 YTB ThanhBN 💖
- * 
+ *
  *
  */
 public class EffectSkillService {
@@ -74,44 +74,44 @@ public class EffectSkillService {
     }
 
     public void downBienHinh(Player player) {
-        player.effectSkill.isBienHinh = false;
-        player.effectSkill.levelBienHinh = 0;
+        synchronized (player) {
+            player.effectSkill.isBienHinh = false;
+            player.effectSkill.levelBienHinh = 0;
 
-        EffectSkillService.gI().sendEffectMonkey(player);
-        RadaService.getInstance().RadarSetAura(player);
+            EffectSkillService.gI().sendEffectMonkey(player);
+            RadaService.getInstance().RadarSetAura(player);
 
-        Service.getInstance().Send_Caitrang(player);
-        Service.getInstance().point(player);
+            Service.getInstance().Send_Caitrang(player);
+            Service.getInstance().point(player);
+
+        }
     }
 
     public void setBienHinh(Player player) {
-        try {
-            Thread.sleep(1000);
-        } catch (InterruptedException e) {
+        synchronized (player) {
+            Skill template = Manager.NCLASS.get(player.gender)
+                    .getSkillTemplate(player.playerSkill.skillSelect.template.id).skillss.stream()
+                    .filter(s -> s.point == player.playerSkill.skillSelect.point)
+                    .findFirst().orElse(null);
 
-        }
+            if (template == null) {
+                return;
+            }
 
-        Skill template = Manager.NCLASS.get(player.gender)
-                .getSkillTemplate(player.playerSkill.skillSelect.template.id).skillss.stream()
-                .filter(s -> s.point == player.playerSkill.skillSelect.point)
-                .findFirst().orElse(null);
+            int skillLevel = player.playerSkill.skillSelect.point;
+            boolean lastLevel = player.effectSkill.levelBienHinh >= skillLevel - 1;
 
-        if (template == null) {
-            return;
-        }
+            player.effectSkill.isBienHinh = true;
+            player.effectSkill.levelBienHinh = Math.min(skillLevel, player.effectSkill.levelBienHinh + 1);
+            player.effectSkill.timeBienHinh = SkillUtil.getTimeBienHinh(lastLevel, template.coolDown);
+            player.effectSkill.lastTimeBienHinh = System.currentTimeMillis();
 
-        int skillLevel = player.playerSkill.skillSelect.point;
-        boolean lastLevel = player.effectSkill.levelBienHinh >= skillLevel - 1;
+            if (!lastLevel && template.coolDown > 0) {
+                player.playerSkill.skillSelect.coolDown = template.coolDown * 5 / 100;
+            } else {
+                player.playerSkill.skillSelect.coolDown = template.coolDown;
+            }
 
-        player.effectSkill.isBienHinh = true;
-        player.effectSkill.levelBienHinh = Math.min(skillLevel, player.effectSkill.levelBienHinh + 1);
-        player.effectSkill.timeBienHinh = SkillUtil.getTimeBienHinh(lastLevel, template.coolDown);
-        player.effectSkill.lastTimeBienHinh = System.currentTimeMillis();
-
-        if (!lastLevel && template.coolDown > 0) {
-            player.playerSkill.skillSelect.coolDown = template.coolDown * 5 / 100;
-        } else {
-            player.playerSkill.skillSelect.coolDown = template.coolDown;
         }
     }
 
@@ -328,16 +328,22 @@ public class EffectSkillService {
     // Huýt sáo *****************************************************************
     // Hưởng huýt sáo
     public void setStartHuytSao(Player player, int tiLeHP) {
-        player.effectSkill.tiLeHPHuytSao = tiLeHP;
-        player.effectSkill.lastTimeHuytSao = System.currentTimeMillis();
+        synchronized (player) {
+            player.effectSkill.tiLeHPHuytSao = tiLeHP;
+            player.effectSkill.lastTimeHuytSao = System.currentTimeMillis();
+
+        }
     }
 
     // Hết hiệu ứng huýt sáo
     public void removeHuytSao(Player player) {
-        player.effectSkill.tiLeHPHuytSao = 0;
-        sendEffectPlayer(player, player, TURN_OFF_EFFECT, HUYT_SAO_EFFECT);
-        Service.getInstance().point(player);
-        Service.getInstance().Send_Info_NV(player);
+        synchronized (player) {
+            player.effectSkill.tiLeHPHuytSao = 0;
+            sendEffectPlayer(player, player, TURN_OFF_EFFECT, HUYT_SAO_EFFECT);
+            Service.getInstance().point(player);
+            Service.getInstance().Send_Info_NV(player);
+
+        }
     }
 
     // **************************************************************************
@@ -346,37 +352,44 @@ public class EffectSkillService {
     public void setIsMonkey(Player player) {
         int skillLevel = player.playerSkill.skillSelect.point;
         nro.models.map.Zone castZone = player.zone;
+        long sequence = player.effectSkill.transformationSequence.incrementAndGet();
         Util.setTimeout(() -> {
-            if (player.zone != castZone || player.isDie()) {
-                return;
+            synchronized (player) {
+                if (player.beforeDispose || player.isDisposed() || castZone == null || player.zone != castZone
+                        || player.isDie() || sequence != player.effectSkill.transformationSequence.get()) {
+                    return;
+                }
+                int timeMonkey = SkillUtil.getTimeMonkey(skillLevel);
+                if (player.setClothes.cadic == 5) {
+                    timeMonkey *= 5;
+                }
+                player.effectSkill.isMonkey = true;
+                player.effectSkill.timeMonkey = timeMonkey;
+                player.effectSkill.lastTimeUpMonkey = System.currentTimeMillis();
+                player.effectSkill.levelMonkey = (byte) skillLevel;
+                Service.getInstance().sendSpeedPlayer(player, 6);
+                Service.getInstance().Send_Caitrang(player);
+                Service.getInstance().point(player);
             }
-            int timeMonkey = SkillUtil.getTimeMonkey(skillLevel);
-            if (player.setClothes.cadic == 5) {
-                timeMonkey *= 5;
-            }
-            player.effectSkill.isMonkey = true;
-            player.effectSkill.timeMonkey = timeMonkey;
-            player.effectSkill.lastTimeUpMonkey = System.currentTimeMillis();
-            player.effectSkill.levelMonkey = (byte) skillLevel;
-            Service.getInstance().sendSpeedPlayer(player, 6);
-            Service.getInstance().Send_Caitrang(player);
-            Service.getInstance().point(player);
         }, 2000, "Thread set bien khi");
     }
 
     public void monkeyDown(Player player) {
-        player.effectSkill.isMonkey = false;
-        player.effectSkill.levelMonkey = 0;
-        if (player.nPoint.hp > player.nPoint.hpMax) {
-            player.nPoint.setHp(player.nPoint.hpMax);
+        synchronized (player) {
+            player.effectSkill.isMonkey = false;
+            player.effectSkill.levelMonkey = 0;
+            if (player.nPoint.hp > player.nPoint.hpMax) {
+                player.nPoint.setHp(player.nPoint.hpMax);
+            }
+            sendEffectEndCharge(player);
+            sendEffectMonkey(player);
+            Service.getInstance().setNotMonkey(player);
+            Service.getInstance().Send_Caitrang(player);
+            Service.getInstance().point(player);
+            PlayerService.gI().sendInfoHpMp(player);
+            Service.getInstance().Send_Info_NV(player);
+
         }
-        sendEffectEndCharge(player);
-        sendEffectMonkey(player);
-        Service.getInstance().setNotMonkey(player);
-        Service.getInstance().Send_Caitrang(player);
-        Service.getInstance().point(player);
-        PlayerService.gI().sendInfoHpMp(player);
-        Service.getInstance().Send_Info_NV(player);
     }
     // **************************************************************************
     // Tái tạo năng lượng *******************************************************

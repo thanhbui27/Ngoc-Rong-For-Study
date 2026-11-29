@@ -372,84 +372,62 @@ public class Zone {
     }
 
     public void pickItem(Player player, int itemMapId) {
-        ItemMap itemMap = getItemMapByItemMapId(itemMapId);
-        if (itemMap == null) {
-            Service.getInstance().sendThongBao(player, "Không thể thực hiện");
-            return;
-        }
-
-        // Không cho nhặt nếu là vệ tinh
-        if (itemMap instanceof Satellite)
-            return;
-
-        // Namek owns pickup/reset synchronization; a reset may dispose this reference.
-        if (itemMap instanceof NamekBall ball) {
-            NamekBallWar.gI().pickBall(player, ball);
-            return;
-        }
-
-        synchronized (itemMap) {
-            boolean personalQuestItem = itemMap.itemTemplate.behaviorId() == 78
-                    && this.map.mapId >= 42 && this.map.mapId <= 44;
-            if (personalQuestItem && (!TaskService.gI().isCurrentTask(player, ConstTask.TASK_3_1)
-                    || itemMap.playerId != player.id)) {
-                Service.getInstance().sendThongBao(player, "Không thể nhặt vật phẩm của người khác");
+        if (player == null) return;
+        synchronized (player) {
+            if (player.zone != this || player.isDie() || player.beforeDispose || player.isDisposed()
+                    || player.inventory == null || player.isPet || player.isMiniPet) return;
+            ItemMap candidate = getItemMapByItemMapId(itemMapId);
+            // Namek owns its reset/pickup lock and must not be called while holding items.
+            if (candidate instanceof NamekBall ball) {
+                NamekBallWar.gI().pickBall(player, ball);
                 return;
             }
-            if (!personalQuestItem && itemMap.isPickedUp) {
-                Service.getInstance().sendThongBao(player, "Không thể nhặt vật phẩm của người khác");
-                return;
-            }
-
-            // Kiểm tra người chơi có quyền nhặt
-            if (itemMap.playerId != player.id && itemMap.playerId != -1) {
-                Service.getInstance().sendThongBao(player, "Không thể nhặt vật phẩm của người khác");
-                return;
-            }
-
-            // Đối với item đặc biệt cần điều kiện
-            if (itemMap.itemTemplate.behaviorId() == 2149) {
-                Item requiredItem = InventoryService.gI().findItemBagByTemp(player, 649);
-                if (requiredItem == null) {
-                    Service.gI().sendThongBao(player, "Cần thêm Tất, vớ giáng sinh");
+            ItemMap pickedMap;
+            Item pickedItem;
+            synchronized (items) {
+                ItemMap drop = getItemMapByItemMapId(itemMapId);
+                if (drop == null || drop != candidate || drop instanceof Satellite || drop.isPickedUp
+                        || drop.itemTemplate == null || drop.quantity <= 0 || drop.zone != this) return;
+                int id = drop.itemTemplate.behaviorId();
+                boolean personalQuest = id == 78 && map.mapId >= 42 && map.mapId <= 44;
+                if ((personalQuest && (!TaskService.gI().isCurrentTask(player, ConstTask.TASK_3_1)
+                        || drop.playerId != player.id)) || (drop.playerId != player.id && drop.playerId != -1)) {
+                    Service.gI().sendThongBao(player, "Không thể nhặt vật phẩm của người khác");
                     return;
                 }
-                InventoryService.gI().subQuantityItemsBag(player, requiredItem, 1);
-            }
-
-            // Tạo item từ itemMap
-            Item item = ItemService.gI().createItemFromItemMap(itemMap);
-            int maxQuantity = ItemService.gI().isItemNoLimitQuantity(item.template.id) ? 99999 : 0;
-
-            boolean picked = InventoryService.gI().addItemBag(player, item, maxQuantity);
-            if (!picked) {
-                if (!ItemMapService.gI().isBlackBall(item.template.id)) {
-                    Service.getInstance().sendThongBao(player, "Hành trang không còn chỗ trống");
+                boolean reusableFood = id == 74 && map.mapId >= 21 && map.mapId <= 23;
+                if (reusableFood && TaskService.gI().getIdTask(player) < ConstTask.TASK_3_0) return;
+                Item item = ItemService.gI().createItemFromItemMap(drop);
+                int quantity = item.quantity;
+                boolean added;
+                if (id == 2149) {
+                    Item sock = InventoryService.gI().findItemBagByTemp(player, 649);
+                    if (sock == null || sock.quantity <= 0) {
+                        Service.gI().sendThongBao(player, "Cần thêm Tất, vớ giáng sinh");
+                        return;
+                    }
+                    added = InventoryService.gI().exchangeRewards(player, sock, java.util.List.of(item), 0, 0, 0);
+                } else {
+                    int max = ItemService.gI().isItemNoLimitQuantity(item.template.id) ? 99999 : 0;
+                    added = InventoryService.gI().addItemBag(player, item, max);
                 }
-                return;
-            }
-
-            // Nếu nhặt thành công
-            if (itemMap.itemTemplate.behaviorId() != 74) {
-                if (!personalQuestItem) {
-                    itemMap.isPickedUp = true;
+                if (!added) {
+                    if (!drop.isBlackBall) Service.gI().sendThongBao(player, "Hành trang không còn chỗ trống");
+                    return;
                 }
+                // Commit before notifications. Only the food in home maps is reusable.
+                if (!reusableFood) {
+                    drop.isPickedUp = true;
+                    removeItemMap(drop);
+                }
+                item.quantity = quantity; // addItemBag consumes its input; the pickup packet needs the original amount.
+                pickedMap = drop;
+                pickedItem = item;
             }
-
-            sendPickupMessage(player, itemMap, item, itemMapId);
-
-            // Xoá item khỏi bản đồ nếu không nằm trong vùng đặc biệt
-            int mapID = this.map.mapId;
-            boolean isSpecialItem = mapID >= 21 && mapID <= 23 && itemMap.itemTemplate.behaviorId() == 74;
-
-            if (!isSpecialItem) {
-                removeItemMap(itemMap);
-            }
+            sendPickupMessage(player, pickedMap, pickedItem, itemMapId);
+            TaskService.gI().checkDoneTaskPickItem(player, pickedMap);
+            TaskService.gI().checkDoneSideTaskPickItem(player, pickedMap);
         }
-        TaskService.gI()
-                .checkDoneTaskPickItem(player, itemMap);
-        TaskService.gI()
-                .checkDoneSideTaskPickItem(player, itemMap);
     }
 
     private void sendPickupMessage(Player player, ItemMap itemMap, Item item, int itemMapId) {
@@ -508,7 +486,17 @@ public class Zone {
 
     public void addItem(ItemMap itemMap) {
         synchronized (items) {
-            items.add(itemMap);
+            if (items.contains(itemMap)) return;
+            // IDs travel as signed shorts. Allocate and register under the same lock.
+            for (int attempts = 0; attempts <= Short.MAX_VALUE; attempts++) {
+                int id = Math.floorMod(countItemAppeaerd++, Short.MAX_VALUE + 1);
+                if (getItemMapByItemMapId(id) == null) {
+                    itemMap.itemMapId = id;
+                    items.add(itemMap);
+                    return;
+                }
+            }
+            throw new IllegalStateException("Too many ground items in one zone");
         }
     }
 
@@ -539,6 +527,15 @@ public class Zone {
     public void removeItemMap(ItemMap itemMap) {
         synchronized (items) {
             this.items.remove(itemMap);
+        }
+    }
+
+    public void disposeItemMap(ItemMap itemMap) {
+        synchronized (items) {
+            if (items.remove(itemMap)) {
+                itemMap.isPickedUp = true;
+                itemMap.dispose();
+            }
         }
     }
 

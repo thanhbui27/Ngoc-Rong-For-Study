@@ -42,10 +42,6 @@ public class ItemMap {
 
     private ItemMap(Zone zone, int tempId, int quantity, int x, int y, long playerId, boolean legacy) {
         this.zone = zone;
-        this.itemMapId = zone.countItemAppeaerd++;
-        if (zone.countItemAppeaerd >= 2000000000) {
-            zone.countItemAppeaerd = 0;
-        }
         this.itemTemplate = legacy ? ItemService.gI().getLegacyTemplate(tempId) : ItemService.gI().getTemplate(tempId);
         this.quantity = quantity;
         this.x = x;
@@ -61,15 +57,17 @@ public class ItemMap {
 
     public ItemMap(ItemMap itemMap) {
         this.zone = itemMap.zone;
-        this.itemMapId = itemMap.itemMapId;
+
         this.itemTemplate = itemMap.itemTemplate;
         this.quantity = itemMap.quantity;
         this.x = itemMap.x;
         this.y = itemMap.y;
         this.playerId = itemMap.playerId;
-        this.options = itemMap.options;
+        this.options = new ArrayList<>();
+        for (ItemOption option : itemMap.options) this.options.add(new ItemOption(option));
         this.isBlackBall = itemMap.isBlackBall;
         this.isNamecBall = itemMap.isNamecBall;
+        this.isDoanhTraiBall = itemMap.isDoanhTraiBall;
         this.lastTimeMoveToPlayer = itemMap.lastTimeMoveToPlayer;
         this.createTime = System.currentTimeMillis();
         this.zone.addItem(this);

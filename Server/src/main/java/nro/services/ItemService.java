@@ -160,7 +160,9 @@ public class ItemService {
 
     public Item createItemFromItemMap(ItemMap itemMap) {
         Item item = createNewItem(itemMap.itemTemplate.id, itemMap.quantity);
-        item.itemOptions = itemMap.options;
+        item.itemOptions = new java.util.ArrayList<>();
+        for (ItemOption option : itemMap.options) item.itemOptions.add(new ItemOption(option));
+        item.createTime = itemMap.createTime;
         return item;
     }
 

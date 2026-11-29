@@ -151,7 +151,7 @@ public class Manager {
     public static final List<NClass> NCLASS = new ArrayList<>();
     public static final List<Npc> NPCS = new ArrayList<>();
     public static List<Shop> SHOPS = new ArrayList<>();
-    public static final List<Clan> CLANS = new ArrayList<>();
+    public static final List<Clan> CLANS = new java.util.concurrent.CopyOnWriteArrayList<>();
     public static final ByteArrayOutputStream[] cache = new ByteArrayOutputStream[4];
     public static final RandomCollection<Integer> HONG_DAO_CHIN = new RandomCollection<>();
     public static final RandomCollection<Integer> HOP_QUA_TET = new RandomCollection<>();

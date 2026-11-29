@@ -24,9 +24,12 @@ public class ItemMapService {
     }
 
     public void pickItem(Player player, int itemMapId) {
-        if (Util.canDoWithTime(player.lastTimePickItem, 1000)) {
-            player.zone.pickItem(player, itemMapId);
-            player.lastTimePickItem = System.currentTimeMillis();
+        if (player == null) return;
+        synchronized (player) {
+            if (player.zone != null && Util.canDoWithTime(player.lastTimePickItem, 1000)) {
+                player.lastTimePickItem = System.currentTimeMillis();
+                player.zone.pickItem(player, itemMapId);
+            }
         }
     }
 
@@ -49,8 +52,8 @@ public class ItemMapService {
     }
 
     public void removeItemMap(ItemMap itemMap) {
-        itemMap.zone.removeItemMap(itemMap);
-        itemMap.dispose();
+        var zone = itemMap == null ? null : itemMap.zone;
+        if (zone != null) zone.disposeItemMap(itemMap);
     }
 
     public boolean isBlackBall(int tempId) {

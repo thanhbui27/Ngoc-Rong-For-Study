@@ -8,7 +8,7 @@ import nro.utils.Util;
 
 /**
  * @author 💖 YTB ThanhBN 💖
- * 
+ *
  */
 public class ItemTime {
 
@@ -77,115 +77,109 @@ public class ItemTime {
     }
 
     public void update() {
-        boolean update = false;
-        if (isEatMeal) {
-            if (Util.canDoWithTime(lastTimeEatMeal, TIME_EAT_MEAL)) {
-                isEatMeal = false;
-                update = true;
-            }
-        }
-        if (isDanhNhanBan) {
-            if (Util.canDoWithTime(lasttimeDanhNhanBan, TIME_DANH_NHAN_BAN)) {
-                isDanhNhanBan = false;
-            }
-        }
-        if (isUseBoHuyet) {
-            if (Util.canDoWithTime(lastTimeBoHuyet, TIME_ITEM)) {
-                isUseBoHuyet = false;
-                update = true;
-            }
-        }
-        if (isUseBoKhi) {
-            if (Util.canDoWithTime(lastTimeBoKhi, TIME_ITEM)) {
-                isUseBoKhi = false;
-                update = true;
-            }
-        }
-        if (isUseGiapXen) {
-            if (Util.canDoWithTime(lastTimeGiapXen, TIME_ITEM)) {
-                isUseGiapXen = false;
-            }
-        }
-        if (isUseCuongNo) {
-            if (Util.canDoWithTime(lastTimeCuongNo, TIME_ITEM)) {
-                isUseCuongNo = false;
-                update = true;
-            }
-        }
-        if (isUseAnDanh) {
-            if (Util.canDoWithTime(lastTimeAnDanh, TIME_ITEM)) {
-                isUseAnDanh = false;
-            }
-        }
-        if (isUseBanhChung) {
-            if (Util.canDoWithTime(lastTimeBanhChung, TIME_ITEM)) {
-                isUseBanhChung = false;
-            }
-        }
-        if (isUseBanhTet) {
-            if (Util.canDoWithTime(lastTimeBanhTet, TIME_ITEM)) {
-                isUseBanhTet = false;
-            }
-        }
-        if (isUseBoHuyet2) {
-            if (Util.canDoWithTime(lastTimeBoHuyet2, TIME_ITEM)) {
-                isUseBoHuyet2 = false;
-                update = true;
-            }
-        }
-        if (isUseBoKhi2) {
-            if (Util.canDoWithTime(lastTimeBoKhi2, TIME_ITEM)) {
-                isUseBoKhi2 = false;
-                update = true;
-            }
-        }
-        if (isUseGiapXen2) {
-            if (Util.canDoWithTime(lastTimeGiapXen2, TIME_ITEM)) {
-                isUseGiapXen2 = false;
-            }
-        }
-        if (isUseCuongNo2) {
-            if (Util.canDoWithTime(lastTimeCuongNo2, TIME_ITEM)) {
-                isUseCuongNo2 = false;
-                update = true;
-            }
-        }
-        if (isOpenPower) {
-            if (Util.canDoWithTime(lastTimeOpenPower, TIME_OPEN_POWER)) {
-                player.nPoint.limitPower++;
-                if (player.nPoint.limitPower > NPoint.MAX_LIMIT) {
-                    player.nPoint.limitPower = NPoint.MAX_LIMIT;
+        synchronized (player) {
+            boolean update = false;
+            if (isEatMeal) {
+                if (Util.canDoWithTime(lastTimeEatMeal, TIME_EAT_MEAL)) {
+                    isEatMeal = false;
+                    update = true;
                 }
-                player.nPoint.initPowerLimit();
-                Service.getInstance().sendThongBao(player, "Giới hạn sức mạnh của bạn đã được tăng lên 1 bậc");
-                isOpenPower = false;
             }
-        }
-        if (isUseMayDo) {
-            if (Util.canDoWithTime(lastTimeUseMayDo, TIME_MAY_DO)) {
-                isUseMayDo = false;
+            if (isDanhNhanBan) {
+                if (Util.canDoWithTime(lasttimeDanhNhanBan, TIME_DANH_NHAN_BAN)) {
+                    isDanhNhanBan = false;
+                }
             }
-        }
-        if (isUseTDLT) {
-            if (Util.canDoWithTime(lastTimeUseTDLT, timeTDLT)) {
-                this.isUseTDLT = false;
-                ItemTimeService.gI().sendCanAutoPlay(this.player);
+            if (isUseBoHuyet) {
+                if (Util.canDoWithTime(lastTimeBoHuyet, TIME_ITEM)) {
+                    isUseBoHuyet = false;
+                    update = true;
+                }
             }
-        }
-        if (isUseBanhChung) {
-            if (Util.canDoWithTime(lastTimeBanhChung, TIME_ITEM)) {
-                isUseBanhChung = false;
-                update = true;
+            if (isUseBoKhi) {
+                if (Util.canDoWithTime(lastTimeBoKhi, TIME_ITEM)) {
+                    isUseBoKhi = false;
+                    update = true;
+                }
             }
-        }
-        if (isUseBanhTet) {
-            if (Util.canDoWithTime(lastTimeBanhTet, TIME_ITEM)) {
-                isUseBanhTet = false;
-                update = true;
+            if (isUseGiapXen) {
+                if (Util.canDoWithTime(lastTimeGiapXen, TIME_ITEM)) {
+                    isUseGiapXen = false;
+                    update = true;
+                }
             }
-        }
-        if (update) {
-            Service.getInstance().point(player);
+            if (isUseCuongNo) {
+                if (Util.canDoWithTime(lastTimeCuongNo, TIME_ITEM)) {
+                    isUseCuongNo = false;
+                    update = true;
+                }
+            }
+            if (isUseAnDanh) {
+                if (Util.canDoWithTime(lastTimeAnDanh, TIME_ITEM)) {
+                    isUseAnDanh = false;
+                }
+            }
+            if (isUseBoHuyet2) {
+                if (Util.canDoWithTime(lastTimeBoHuyet2, TIME_ITEM)) {
+                    isUseBoHuyet2 = false;
+                    update = true;
+                }
+            }
+            if (isUseBoKhi2) {
+                if (Util.canDoWithTime(lastTimeBoKhi2, TIME_ITEM)) {
+                    isUseBoKhi2 = false;
+                    update = true;
+                }
+            }
+            if (isUseGiapXen2) {
+                if (Util.canDoWithTime(lastTimeGiapXen2, TIME_ITEM)) {
+                    isUseGiapXen2 = false;
+                    update = true;
+                }
+            }
+            if (isUseCuongNo2) {
+                if (Util.canDoWithTime(lastTimeCuongNo2, TIME_ITEM)) {
+                    isUseCuongNo2 = false;
+                    update = true;
+                }
+            }
+            if (isOpenPower) {
+                if (Util.canDoWithTime(lastTimeOpenPower, TIME_OPEN_POWER)) {
+                    player.nPoint.limitPower++;
+                    if (player.nPoint.limitPower > NPoint.MAX_LIMIT) {
+                        player.nPoint.limitPower = NPoint.MAX_LIMIT;
+                    }
+                    player.nPoint.initPowerLimit();
+                    Service.getInstance().sendThongBao(player, "Giới hạn sức mạnh của bạn đã được tăng lên 1 bậc");
+                    isOpenPower = false;
+                }
+            }
+            if (isUseMayDo) {
+                if (Util.canDoWithTime(lastTimeUseMayDo, TIME_MAY_DO)) {
+                    isUseMayDo = false;
+                }
+            }
+            if (isUseTDLT) {
+                if (Util.canDoWithTime(lastTimeUseTDLT, timeTDLT)) {
+                    this.isUseTDLT = false;
+                    ItemTimeService.gI().sendCanAutoPlay(this.player);
+                }
+            }
+            if (isUseBanhChung) {
+                if (Util.canDoWithTime(lastTimeBanhChung, TIME_ITEM)) {
+                    isUseBanhChung = false;
+                    update = true;
+                }
+            }
+            if (isUseBanhTet) {
+                if (Util.canDoWithTime(lastTimeBanhTet, TIME_ITEM)) {
+                    isUseBanhTet = false;
+                    update = true;
+                }
+            }
+            if (update) {
+                Service.getInstance().point(player);
+            }
         }
     }
 
