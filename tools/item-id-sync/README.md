@@ -91,28 +91,50 @@ The neighboring Unity scripts were also searched for the changed local-only
 IDs and the three example imported IDs; matches were decompiler comments,
 not live gameplay conditions. No client edits were needed for those IDs.
 
-## Future application (not performed by the push)
+## Test-server deployment
 
-V39 creates the compatibility tables. V40 is a **Java-backed migration**;
-running its SQL alone deliberately fails its completion guard. Use the updated
-`MigrationRunner`, not a manual table-ID edit or an older server JAR.
+The `main` push workflow fetches/fast-forwards the checkout **before** starting
+`deploy.sh`, so the current deploy script is used on the first run. The script
+builds both modules, runs Server tests, and checks pending migrations. This test
+server deliberately skips database backups and does not invoke Docker.
+`deploy.sh` deploys the checked-out revision; manual callers should pull first.
+The old `--skip-database-backup` deploy argument remains accepted for compatibility.
 
-An ordinary `deploy.sh` refuses pending V40 before applying any migration. On
-the actual DB host, use the existing maintenance/save path, verify all players
-have been saved, stop both `nro-server` and `nro-login`, take a fresh full backup,
-and build/test the matching server JAR. Do not use SIGTERM as a substitute for
-the game's save path. Then, from the repository root:
+If V40 is pending, deploy compiles/reuses `tools/item-dedup/AttachMaintenance.java`
+and `MaintenanceAgent.java`, disables automatic game restarts temporarily, stops
+login, and invokes the game's existing maintenance/save path as its service user.
+It waits up to 60 seconds for shutdown and verifies the maintenance success marker
+from that game PID's journal. An already stopped game does not require attach.
+Only then does it run `MigrationRunner --apply --offline-items --skip-backup`.
+V39–V43 run in order; JAR replacement and service restarts follow successful
+migrations. A build/preflight failure leaves the running services alone.
+A maintenance/migration failure leaves the old JARs in place and retains the
+`/run/systemd/system/nro-server.service.d/item-id-deploy.conf` restart override
+for retry; successful deploy removes that override and restores normal restarts.
+Deploy needs passwordless sudo for these systemd/journal/runtime-override actions
+and Java attach as the game service user, plus a JDK with `javac` and `jar`.
+
+V39 creates compatibility tables. V40 is a **Java-backed migration**; running its
+SQL alone deliberately fails its completion guard. Use the matching updated JAR.
+For manual execution after saving players and stopping game/login on the DB host:
 
 ```bash
-java -cp Server/target/TeaMobi-1.0-RELEASE-jar-with-dependencies.jar nro.db.MigrationRunner --apply --offline-items --backup /absolute/path/to/fresh-full-backup.sql
+java -cp Server/target/TeaMobi-1.0-RELEASE-jar-with-dependencies.jar nro.db.MigrationRunner --apply --offline-items --skip-backup
 ```
 
-The runner checks the backup exists, the DB is loopback/local, and both services
-are stopped. It never prints owned inventory/account contents. The transaction
-stores the reference JSON SHA-256 (CRLF normalized to LF) and migration checksum, making a repeat a
-no-op; a different reference afterward is refused. Preserve the backup and old
-JAR, deploy the matching new runtime, and verify before allowing players back.
+Skipping backup does not bypass the loopback DB connection or stopped-service
+checks. Manual callers can still choose `--backup /absolute/path/to/backup.sql`
+instead; `--backup` and `--skip-backup` cannot be combined. The transaction stores
+the reference JSON SHA-256 (CRLF normalized to LF) and migration checksum, making
+a repeat a no-op; a changed reference afterward is refused. No owned inventory
+or account contents are printed.
 
-Push normally to `main` so the repository's deployment workflow runs. A request
-to only push changes does not disable CI. The V40 offline/backup checks still
-apply when that workflow reaches the database migration step.
+Validate the deployment branches without running services or connecting to a DB:
+
+```bash
+python -m unittest discover -s tools/item-id-sync -p test_deploy.py -v
+```
+
+These tests mock VPS commands and use temporary JAR files, covering online and
+stopped V40 migration, no pending V40, build/preflight/helper failure, attach/save/
+shutdown failure, and migration failure. Push normally to `main`; CI is not skipped.

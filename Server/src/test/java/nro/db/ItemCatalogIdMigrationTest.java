@@ -243,15 +243,21 @@ public class ItemCatalogIdMigrationTest {
         }
     }
 
-    @Test public void defaultDeployAndMissingBackupsCannotApplyItemIds() throws Exception {
-        try { MigrationRunner.requireOfflineItems(false,null,"127.0.0.1");fail("Ordinary deploy must refuse V40"); }
+    @Test public void skippingBackupStillRequiresOfflineItemsAndALocalDatabase() throws Exception {
+        try { MigrationRunner.requireOfflineItems(false,null,true,"127.0.0.1");fail("Skipping backup must not bypass offline mode"); }
         catch(IllegalStateException expected) { assertTrue(expected.getMessage().contains("--offline-items")); }
+        try { MigrationRunner.requireOfflineItems(true,null,true,"remote-db.example");fail("Skipping backup must not bypass the local DB check"); }
+        catch(IllegalStateException expected) { assertTrue(expected.getMessage().contains("DB host")); }
+        try { MigrationRunner.main(new String[]{"--apply","--offline-items","--skip-backup","--backup","unused.sql"});fail("Conflicting backup flags must be rejected"); }
+        catch(IllegalArgumentException expected) { assertTrue(expected.getMessage().contains("not both")); }
+        try { MigrationRunner.requireOfflineItems(true,null,false,"127.0.0.1");fail("Backup is required without an explicit opt-out"); }
+        catch(IllegalStateException expected) { assertTrue(expected.getMessage().contains("--skip-backup")); }
         Path backup=Files.createTempFile("nro-item-backup-check-", ".sql");
         try {
-            try { MigrationRunner.requireOfflineItems(true,backup,"127.0.0.1");fail("Empty backup must be rejected"); }
+            try { MigrationRunner.requireOfflineItems(true,backup,false,"127.0.0.1");fail("Empty backup must be rejected"); }
             catch(IllegalStateException expected) { }
             Files.writeString(backup,"test fixture, never a production backup");
-            try { MigrationRunner.requireOfflineItems(true,backup,"remote-db.example");fail("Local process checks cannot protect a remote DB"); }
+            try { MigrationRunner.requireOfflineItems(true,backup,false,"remote-db.example");fail("Local process checks cannot protect a remote DB"); }
             catch(IllegalStateException expected) { assertTrue(expected.getMessage().contains("DB host")); }
         } finally { Files.deleteIfExists(backup); }
         Path ref=reference();

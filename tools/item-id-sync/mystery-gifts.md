@@ -109,4 +109,5 @@ current Goku 2020 from the older capsule-2020 switch.
 
 V43 is forward-only DML, scoped by item identity and Santa's canonical tab. Previous
 migration checksums and pinned reference JSON are unchanged. Apply migrations in
-order; V40 retains its existing offline/backup requirements. No Docker is required.
+order; V40 retains its offline checks. Test-server deploy explicitly skips backups
+as described in [README.md](README.md). No Docker is required.

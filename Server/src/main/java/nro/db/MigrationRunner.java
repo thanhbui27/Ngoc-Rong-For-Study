@@ -34,6 +34,7 @@ public final class MigrationRunner {
     public static void main(String[] args) throws Exception {
         boolean apply = Arrays.asList(args).contains("--apply");
         boolean offlineItems = Arrays.asList(args).contains("--offline-items");
+        boolean skipBackup = Arrays.asList(args).contains("--skip-backup");
         Path backup = null;
         if (apply && Arrays.asList(args).contains("--dry-run")) {
             throw new IllegalArgumentException("Choose either --dry-run or --apply, not both.");
@@ -42,10 +43,12 @@ public final class MigrationRunner {
             String arg = args[i];
             if ("--backup".equals(arg) && i + 1 < args.length) {
                 backup = Path.of(args[++i]);
-            } else if (!"--apply".equals(arg) && !"--dry-run".equals(arg) && !"--offline-items".equals(arg)) {
-                throw new IllegalArgumentException("Usage: MigrationRunner [--dry-run|--apply] [--offline-items --backup FILE]");
+            } else if (!"--apply".equals(arg) && !"--dry-run".equals(arg)
+                    && !"--offline-items".equals(arg) && !"--skip-backup".equals(arg)) {
+                throw new IllegalArgumentException("Usage: MigrationRunner [--dry-run|--apply] [--offline-items] [--backup FILE|--skip-backup]");
             }
         }
+        if (backup != null && skipBackup) throw new IllegalArgumentException("Choose --backup FILE or --skip-backup, not both.");
 
         Path configPath = Path.of(System.getProperty("nro.server.config",
                 "Server/resources/config/server.properties"));
@@ -92,9 +95,9 @@ public final class MigrationRunner {
             }
 
             // Check before V39 DDL or any other pending migration can commit.
-            // Ordinary deploy.sh intentionally cannot renumber a running game.
+            // The test-server deploy saves/stops the game before requesting this.
             if (pending.stream().anyMatch(m -> m.path.getFileName().toString().equals(ItemCatalogIdMigration.FILE))) {
-                requireOfflineItems(offlineItems, backup, host);
+                requireOfflineItems(offlineItems, backup, skipBackup, host);
             }
             if (!historyExists) ensureHistoryTable(connection);
 
@@ -106,10 +109,12 @@ public final class MigrationRunner {
         }
     }
 
-    static void requireOfflineItems(boolean enabled, Path backup, String host) throws Exception {
-        if (!enabled || backup == null || !Files.isRegularFile(backup) || Files.size(backup) == 0) {
-            throw new IllegalStateException("V40 item ID sync requires saved/offline game and login services and a fresh full DB backup. "
-                    + "Run --apply --offline-items --backup FILE after maintenance; ordinary deploys do not apply it.");
+    static void requireOfflineItems(boolean enabled, Path backup, boolean skipBackup, String host) throws Exception {
+        if (!enabled) {
+            throw new IllegalStateException("Save and stop game/login services, then pass --offline-items before syncing item IDs.");
+        }
+        if (!skipBackup && (backup == null || !Files.isRegularFile(backup) || Files.size(backup) == 0)) {
+            throw new IllegalStateException("Provide --backup FILE, or --skip-backup for the test server after maintenance.");
         }
         if (!List.of("127.0.0.1", "localhost", "::1").contains(host)) {
             throw new IllegalStateException("Run item ID sync on the DB host, with a loopback DB connection");
