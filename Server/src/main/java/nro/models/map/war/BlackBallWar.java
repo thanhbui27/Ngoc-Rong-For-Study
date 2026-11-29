@@ -14,6 +14,10 @@ import nro.utils.Util;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import nro.models.item.ItemIdAliases;
 
 public class BlackBallWar {
 
@@ -53,46 +57,58 @@ public class BlackBallWar {
     public static final byte ZONES = 7;
     private static final int TIME_WIN = 300000;
 
-    private static BlackBallWar i;
+    private static final BlackBallWar i = new BlackBallWar();
 
     public static long TIME_OPEN;
     private static long TIME_CAN_PICK_DB;
     public static long TIME_CLOSE;
 
-    private int day = -1;
+    private LocalDate day;
 
     private BlackBallWar() {
         this.maps = new ArrayList<>();
     }
 
     public static BlackBallWar gI() {
-        if (i == null) {
-            i = new BlackBallWar();
-        }
         i.setTime();
         return i;
     }
 
     public void setTime() {
-        if (i.day == -1 || i.day != TimeUtil.getCurrDay()) {
-            i.day = TimeUtil.getCurrDay();
-            try {
-                this.TIME_OPEN = TimeUtil.getTime(TimeUtil.getTimeNow("dd/MM/yyyy") + " " + HOUR_OPEN + ":" + MIN_OPEN + ":" + SECOND_OPEN, "dd/MM/yyyy HH:mm:ss");
-                this.TIME_CAN_PICK_DB = TimeUtil.getTime(TimeUtil.getTimeNow("dd/MM/yyyy") + " " + HOUR_CAN_PICK_DB + ":" + MIN_CAN_PICK_DB + ":" + SECOND_CAN_PICK_DB, "dd/MM/yyyy HH:mm:ss");
-                this.TIME_CLOSE = TimeUtil.getTime(TimeUtil.getTimeNow("dd/MM/yyyy") + " " + HOUR_CLOSE + ":" + MIN_CLOSE + ":" + SECOND_CLOSE, "dd/MM/yyyy HH:mm:ss");
-            } catch (Exception e) {
+        setTime(System.currentTimeMillis());
+    }
+
+    synchronized void setTime(long now) {
+        ZoneId timezone = ZoneId.systemDefault();
+        LocalDate today = Instant.ofEpochMilli(now).atZone(timezone).toLocalDate();
+        if (!today.equals(day)) {
+            boolean reset = day != null;
+            day = today;
+            TIME_OPEN = today.atTime(HOUR_OPEN, MIN_OPEN, SECOND_OPEN).atZone(timezone).toInstant().toEpochMilli();
+            TIME_CAN_PICK_DB = today.atTime(HOUR_CAN_PICK_DB, MIN_CAN_PICK_DB, SECOND_CAN_PICK_DB).atZone(timezone).toInstant().toEpochMilli();
+            TIME_CLOSE = today.atTime(HOUR_CLOSE, MIN_CLOSE, SECOND_CLOSE).atZone(timezone).toInstant().toEpochMilli();
+            if (reset) {
+                for (Map map : maps) {
+                    for (var zone : map.zones) zone.resetBlackBallWar();
+                }
             }
         }
     }
 
     private List<Map> maps;
 
-    public void addMap(Map map) {
+    public synchronized void addMap(Map map) {
         this.maps.add(map);
     }
 
     public void dropBlackBall(Player player) {
         if (player.isHoldBlackBall) {
+            if (player.zone == null || player.zone.finishBlackBallWar) {
+                player.isHoldBlackBall = false;
+                player.tempIdBlackBallHold = -1;
+                Service.getInstance().sendFlagBag(player);
+                return;
+            }
             ItemMap itemMap = ItemMap.fromCurrent(player.zone,
                     player.tempIdBlackBallHold, 1, player.location.x,
                     player.zone.map.yPhysicInTop(player.location.x, player.location.y - 24),
@@ -152,8 +168,12 @@ public class BlackBallWar {
     }
 
     private void win(Player player) {
-        player.zone.finishBlackBallWar = true;
-        int star = player.tempIdBlackBallHold - 371;
+        int star = ItemIdAliases.behaviorId(player.tempIdBlackBallHold) - 371;
+        if (star < 1 || star > 7 || player.zone == null) return;
+        synchronized (player.zone) {
+            if (player.zone.finishBlackBallWar) return;
+            player.zone.finishBlackBallWar = true;
+        }
         if (player.clan != null) {
             try {
                 List<Player> players = player.clan.membersInGame;
@@ -183,12 +203,11 @@ public class BlackBallWar {
 //            }
 //        }
         List<Player> playersMap = player.zone.getPlayers();
+        List<Player> snapshot;
         synchronized (playersMap) {
-            for (int i = playersMap.size() - 1; i >= 0; i--) {
-                Player pl = playersMap.get(i);
-                kickOutOfMap(pl);
-            }
+            snapshot = new ArrayList<>(playersMap);
         }
+        for (Player pl : snapshot) kickOutOfMap(pl);
 
     }
 
@@ -235,6 +254,8 @@ public class BlackBallWar {
 
     public boolean pickBlackBall(Player player, Item item) {
         try {
+            if (player.zone == null || player.zone.map.mapId < 85 || player.zone.map.mapId > 91
+                    || player.isHoldBlackBall || System.currentTimeMillis() >= TIME_CLOSE) return false;
             if (System.currentTimeMillis() < this.TIME_CAN_PICK_DB) {
                 Service.getInstance().sendThongBao(player, "Chưa thể nhặt ngọc rồng ngay lúc này, vui lòng đợi "
                         + TimeUtil.diffDate(new Date(this.TIME_CAN_PICK_DB),

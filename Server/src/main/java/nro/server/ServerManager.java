@@ -232,6 +232,11 @@ public class ServerManager {
                 for (KhiGas khiGas : KhiGas.KHI_GAS) {
                     khiGas.update();
                 }
+                try {
+                    nro.manager.NamekBallManager.gI().update(System.currentTimeMillis());
+                } catch (Exception e) {
+                    Log.error(nro.manager.NamekBallManager.class, e);
+                }
                 long timeUpdate = System.currentTimeMillis() - start;
 
                 if (timeUpdate < 500) {

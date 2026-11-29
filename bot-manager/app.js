@@ -74,6 +74,28 @@ function renderList() {
 function fill(id, value) { $(id).textContent = value ?? '—'; }
 function mapLabel(bot) { return bot.map_id >= 0 ? `${bot.map_name || 'Map'} (ID: ${bot.map_id})` : '—'; }
 
+function toggleFarmMap(form) {
+  form.querySelector('[data-farm-map]').hidden = form.elements.mode.value !== 'farm';
+}
+
+async function loadFarmMaps() {
+  try {
+    const maps = await request('/api/maps');
+    const options = '<option value="-1">Tự chọn theo sức mạnh</option>' + maps.map(map =>
+      `<option value="${map.id}">${esc(map.name)} (ID: ${map.id})</option>`).join('');
+    for (const id of ['create-form', 'config-form']) {
+      const input = $(id).elements.farm_map;
+      const previous = input.value;
+      input.innerHTML = options;
+      input.value = previous;
+    }
+  } catch (error) {
+    document.querySelectorAll('[data-farm-map] small').forEach(hint => {
+      hint.textContent = `Không tải được danh sách map: ${error.message}. Tải lại trang để thử lại.`;
+    });
+  }
+}
+
 function aiChoiceLabel(choice) {
   const [action, value] = String(choice || '').split(':');
   if (action === 'goal') return value === 'farm' ? 'Chọn luyện sức mạnh' : 'Chọn làm nhiệm vụ';
@@ -170,10 +192,14 @@ function showTab(tab) {
 
 function populateConfig(bot) {
   const form = $('config-form');
-  for (const key of ['mode','gender','stat','heal_item','shop_map','shop_npc','shop_menu','shop_item','shop_min','shop_target','trade_partner']) {
-    const value = key === 'gender' ? bot.create_gender : bot[key];
-    form.elements[key].value = value ?? (key === 'stat' ? 'balanced' : 0);
+  if (bot.farm_map >= 0 && !Array.from(form.elements.farm_map.options).some(option => Number(option.value) === bot.farm_map)) {
+    form.elements.farm_map.add(new Option(`${bot.farm_map_name || 'Map'} (ID: ${bot.farm_map})`, bot.farm_map));
   }
+  for (const key of ['mode','gender','stat','farm_map','heal_item','shop_map','shop_npc','shop_menu','shop_item','shop_min','shop_target','trade_partner']) {
+    const value = key === 'gender' ? bot.create_gender : bot[key];
+    form.elements[key].value = value ?? (key === 'stat' ? 'balanced' : key === 'farm_map' ? -1 : 0);
+  }
+  toggleFarmMap(form);
   $('trade-form').elements.trade_partner.value = bot.trade_partner || '';
   $('config-notice').textContent = '';
   $('trade-notice').textContent = '';
@@ -242,7 +268,9 @@ function renderDetail(bot) {
   const powerGoal = /Đạt\s+([\d.,]+)\s+triệu\s+sức mạnh/i.exec(bot.task_title || '');
   if (bot.mode === 'farm') {
     $('quest-progress').hidden = true;
-    fill('quest-hint', 'Chế độ chỉ đánh quái: bot tạm bỏ qua nhiệm vụ và chọn quái theo sức mạnh hiện tại.');
+    fill('quest-hint', bot.farm_map >= 0
+      ? `Bot up tại ${bot.farm_map_name || 'Map'} (ID: ${bot.farm_map}), chọn quái phù hợp sức mạnh và chờ hồi sinh tại đây.`
+      : 'Chế độ chỉ đánh quái: bot tạm bỏ qua nhiệm vụ và chọn quái theo sức mạnh hiện tại.');
   } else if (powerGoal) {
     const target = Number(powerGoal[1].replace(',', '.')) * 1000000;
     $('quest-progress').hidden = false;
@@ -488,6 +516,12 @@ $('create-form').onsubmit = async event => {
 };
 
 setCreateMode('single');
+for (const id of ['create-form', 'config-form']) {
+  const form = $(id);
+  form.elements.mode.addEventListener('change', () => toggleFarmMap(form));
+  toggleFarmMap(form);
+}
+loadFarmMaps();
 showView('manage');
 refresh();
 setInterval(refresh, 1500);

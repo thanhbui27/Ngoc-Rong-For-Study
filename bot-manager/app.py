@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from bot import BotConfig, BotManager, human_nickname
+from bot import BotConfig, BotManager, ROUTES, human_nickname
 from ai.chatgpt_model import CHATGPT_MODEL
 
 ROOT = Path(__file__).resolve().parent
@@ -43,6 +43,7 @@ def valid_config(raw: dict) -> BotConfig:
         gender = int(raw.get("gender", 0))
         heal_item = int(raw.get("heal_item") or 0)
         shop_map = int(raw.get("shop_map") if raw.get("shop_map") not in (None, "") else -1)
+        farm_map = int(raw.get("farm_map") if raw.get("farm_map") not in (None, "") else -1)
         shop_npc = int(raw.get("shop_npc") or -1)
         shop_menu = int(raw.get("shop_menu") or 0)
         shop_item = int(raw.get("shop_item") or 0)
@@ -55,6 +56,8 @@ def valid_config(raw: dict) -> BotConfig:
         raise ValueError("Cổng hoặc ID không hợp lệ")
     if shop_item and (shop_npc < 0 or shop_min < 1 or shop_target <= shop_min):
         raise ValueError("Mua đồ cần NPC, ngưỡng tối thiểu và số lượng mục tiêu lớn hơn ngưỡng")
+    if farm_map != -1 and farm_map not in ROUTES.farm_maps:
+        raise ValueError("Map up không hợp lệ; hãy chọn map có quái trong danh sách")
     mode = str(raw.get("mode", "auto"))
     stat = str(raw.get("stat", "balanced"))
     auto_register = raw.get("auto_register", True)
@@ -68,7 +71,7 @@ def valid_config(raw: dict) -> BotConfig:
         raise ValueError("Chế độ bot hoặc cộng chỉ số không hợp lệ")
     return BotConfig(name, username, password, host, port, mode, stat,
                      heal_item, shop_map, shop_npc, shop_menu, shop_item, shop_min,
-                     shop_target, trade_partner, auto_register, gender)
+                     shop_target, trade_partner, auto_register, gender, farm_map)
 
 
 def valid_batch(raw: dict) -> list[BotConfig]:
@@ -99,7 +102,7 @@ def valid_batch(raw: dict) -> list[BotConfig]:
 
 
 def valid_config_update(current: BotConfig, raw: dict) -> BotConfig:
-    allowed = {"mode", "stat", "gender", "heal_item", "shop_map", "shop_npc", "shop_menu",
+    allowed = {"mode", "stat", "gender", "farm_map", "heal_item", "shop_map", "shop_npc", "shop_menu",
                "shop_item", "shop_min", "shop_target", "trade_partner"}
     unknown = set(raw) - allowed
     if unknown:
@@ -163,6 +166,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, CHATGPT_MODEL.status())
             elif parts == ["api", "ai", "models"]:
                 self._json(200, CHATGPT_MODEL.models())
+            elif parts == ["api", "maps"]:
+                self._json(200, [{"id": map_id, "name": ROUTES.map_names.get(map_id, "Map")}
+                                 for map_id in sorted(ROUTES.farm_maps)])
             elif len(parts) == 3 and parts[:2] == ["assets", "icon"] and re.fullmatch(r"\d+\.png", parts[2]):
                 icon_id = int(parts[2][:-4])
                 image = ROOT.parent / "Server" / "resources" / "normal" / "image" / "3" / "icon" / f"{icon_id}.png"

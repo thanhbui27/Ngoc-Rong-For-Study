@@ -381,6 +381,12 @@ public class Zone {
         if (itemMap instanceof Satellite)
             return;
 
+        // Namek owns pickup/reset synchronization; a reset may dispose this reference.
+        if (itemMap instanceof NamekBall ball) {
+            NamekBallWar.gI().pickBall(player, ball);
+            return;
+        }
+
         synchronized (itemMap) {
             boolean personalQuestItem = itemMap.itemTemplate.behaviorId() == 78
                     && this.map.mapId >= 42 && this.map.mapId <= 44;
@@ -408,12 +414,6 @@ public class Zone {
                     return;
                 }
                 InventoryService.gI().subQuantityItemsBag(player, requiredItem, 1);
-            }
-
-            // Nếu là bóng rồng Namek
-            if (itemMap instanceof NamekBall ball) {
-                NamekBallWar.gI().pickBall(player, ball);
-                return;
             }
 
             // Tạo item từ itemMap
@@ -508,6 +508,30 @@ public class Zone {
     public void addItem(ItemMap itemMap) {
         synchronized (items) {
             items.add(itemMap);
+        }
+    }
+
+    public void resetBlackBallWar() {
+        List<Player> snapshot;
+        synchronized (players) {
+            snapshot = new ArrayList<>(players);
+        }
+        for (Player player : snapshot) {
+            player.isHoldBlackBall = false;
+            player.tempIdBlackBallHold = -1;
+            Service.getInstance().sendFlagBag(player);
+            if (player.cFlag == 8) Service.getInstance().changeFlag(player, Util.nextInt(1, 7));
+        }
+        synchronized (items) {
+            for (ItemMap item : new ArrayList<>(items)) {
+                if (item.isBlackBall) {
+                    ItemMapService.gI().sendItemMapDisappear(item);
+                    removeItemMap(item);
+                }
+            }
+            finishBlackBallWar = false;
+            lastTimeDropBlackBall = 0;
+            Service.getInstance().dropItemMap(this, new ItemMap(this, 372 + map.mapId - 85, 1, 0, 0, -1));
         }
     }
 

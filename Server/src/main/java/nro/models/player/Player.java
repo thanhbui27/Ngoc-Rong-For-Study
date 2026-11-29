@@ -374,9 +374,9 @@ public class Player {
     @Setter
     @Getter
     private PetFollow petFollow;
-    @Setter
-    @Getter
-    private Buff buff;
+    public Buff getBuff() {
+        return clan == null ? Buff.NONE : clan.getBuff();
+    }
     public int goldXiu;
     public int goldTai;
 
@@ -425,7 +425,6 @@ public class Player {
         effectSkin = new EffectSkin(this);
         event = new PlayerEvent(this);
         buyLimit = new byte[13];
-        buff = Buff.NONE;
     }
 
     // --------------------------------------------------------------------------

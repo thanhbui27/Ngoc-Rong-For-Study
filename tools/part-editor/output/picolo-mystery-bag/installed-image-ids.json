@@ -1,0 +1,56 @@
+{
+  "name": "Túi Mù Picolo",
+  "iconId": 32695,
+  "itemTemplateId": null,
+  "source": "concept-approved.png",
+  "sourceSha256": "58f7dabcf5b3ca384b43bdc46bc55a43feb1d8401a0d203e8e2e077d2f882c98",
+  "sourceSize": [
+    1312,
+    1199
+  ],
+  "alphaCrop": [
+    171,
+    143,
+    970,
+    954
+  ],
+  "conversion": "Approved image; visible alpha bounds (>=128); aspect-fit; nearest-neighbor PNG at x1-x4",
+  "files": [
+    {
+      "zoom": 1,
+      "size": [
+        24,
+        24
+      ],
+      "path": "Server/resources/normal/image/1/icon/32695.png",
+      "sha256": "147e9b5748ecc42df8dcac77a222c609ecf3029b77b6ec07c1f77607c2b93d07"
+    },
+    {
+      "zoom": 2,
+      "size": [
+        48,
+        48
+      ],
+      "path": "Server/resources/normal/image/2/icon/32695.png",
+      "sha256": "70e0ff9214f538d0c05acc6f7fd780e39b0030cf28ead4b0b3df5098c3764f73"
+    },
+    {
+      "zoom": 3,
+      "size": [
+        72,
+        72
+      ],
+      "path": "Server/resources/normal/image/3/icon/32695.png",
+      "sha256": "02583d4cdf742985afed7d6a14bd7c355c7a6da29ea1f28037ac0b91b7bdb140"
+    },
+    {
+      "zoom": 4,
+      "size": [
+        96,
+        96
+      ],
+      "path": "Server/resources/normal/image/4/icon/32695.png",
+      "sha256": "ce1ea21fbf6a8ce4391702ca07653e5820de934449331f9b54a3cd40390eae40"
+    }
+  ]
+}

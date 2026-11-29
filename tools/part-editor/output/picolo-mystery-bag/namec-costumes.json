@@ -1,0 +1,214 @@
+{
+  "source": "Server/resources/reference/server14/item-templates.json",
+  "previous_db_source": "Metadata exported read-only from DBeaver on 2026-11-29; not a live DB query",
+  "items": [
+    {
+      "id_json": 1829,
+      "id_before_sync": 2650,
+      "name": "Cải trang Pôcôlô",
+      "gender": 3,
+      "icon_id": 15232,
+      "description": "Khi chịu sát thương mà HP còn dưới 10% có 0.5% tỉ lệ hồi 50% HP",
+      "model": {
+        "id": 2650,
+        "head": 2391,
+        "body": 2392,
+        "leg": 2393,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 877,
+      "id_before_sync": 2371,
+      "name": "Cải trang Pocolo",
+      "gender": 1,
+      "icon_id": 7926,
+      "description": "Vật phẩm sự kiện",
+      "model": {
+        "id": 2371,
+        "head": 864,
+        "body": 865,
+        "leg": 866,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 907,
+      "id_before_sync": 2386,
+      "name": "Cải trang Siêu thần Namếc",
+      "gender": 1,
+      "icon_id": 8315,
+      "description": "Vật phẩm sự kiện",
+      "model": {
+        "id": 2386,
+        "head": 913,
+        "body": 914,
+        "leg": 915,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 1867,
+      "id_before_sync": 2661,
+      "name": "Cải trang Super Pôcôlô",
+      "gender": 3,
+      "icon_id": 15611,
+      "description": "Vật phẩm sự kiện",
+      "model": {
+        "id": 2661,
+        "head": 2412,
+        "body": 2413,
+        "leg": 2414,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 939,
+      "id_before_sync": 2404,
+      "name": "Cải trang Pôcôlô thời trang",
+      "gender": 1,
+      "icon_id": 8724,
+      "description": "Vật phẩm sự kiện",
+      "model": {
+        "id": 2404,
+        "head": 962,
+        "body": 963,
+        "leg": 964,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 958,
+      "id_before_sync": 2418,
+      "name": "Cải trang Pôcôlô võ sĩ",
+      "gender": 1,
+      "icon_id": 9001,
+      "description": "Khi Hp dưới 15% và ở gần Cải Trang Võ Sĩ khác +20% né đòn +20% sức đánh trong 5 giây",
+      "model": {
+        "id": 2418,
+        "head": 1003,
+        "body": 1004,
+        "leg": 1005,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 1499,
+      "id_before_sync": 2543,
+      "name": "Cải trang Pôcôlô Dragon",
+      "gender": 1,
+      "icon_id": 12657,
+      "description": "Vật phẩm sự kiện",
+      "model": {
+        "id": 2543,
+        "head": 1240,
+        "body": 1241,
+        "leg": 1242,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 1926,
+      "id_before_sync": 2683,
+      "name": "Cải trang Ác Ma Pico",
+      "gender": 3,
+      "icon_id": 16172,
+      "description": "Đi Cùng Cú con cưng tăng 7% Sức Đánh, HP",
+      "model": {
+        "id": 2683,
+        "head": 2449,
+        "body": 2450,
+        "leg": 2451,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 2033,
+      "id_before_sync": 2721,
+      "name": "Cải trang chú hề Picolo",
+      "gender": 3,
+      "icon_id": 17121,
+      "description": "Hề Hước : Tăng 5% né cho người xung quanh",
+      "model": {
+        "id": 2721,
+        "head": 2509,
+        "body": 2510,
+        "leg": 2511,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 973,
+      "id_before_sync": 2426,
+      "name": "Số 10 Pôcôlô",
+      "gender": 3,
+      "icon_id": 9207,
+      "description": "Vật phẩm sự kiện",
+      "model": {
+        "id": 2426,
+        "head": 1033,
+        "body": 1034,
+        "leg": 1035,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 1379,
+      "id_before_sync": 2511,
+      "name": "Cải trang Thầy giáo Pô cô lô",
+      "gender": 1,
+      "icon_id": 11946,
+      "description": "Vật phẩm sự kiện",
+      "model": {
+        "id": 2511,
+        "head": 2223,
+        "body": 2224,
+        "leg": 2225,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 923,
+      "id_before_sync": 2399,
+      "name": "Cải trang Pico Noel",
+      "gender": 1,
+      "icon_id": 8545,
+      "description": "Vật phẩm sự kiện",
+      "model": {
+        "id": 2399,
+        "head": 943,
+        "body": 944,
+        "leg": 945,
+        "bag": -1
+      },
+      "has_icon": true
+    },
+    {
+      "id_json": 1157,
+      "id_before_sync": 2466,
+      "name": "Noel Pôcôlô",
+      "gender": 1,
+      "icon_id": 10780,
+      "description": "Vật phẩm sự kiện",
+      "model": {
+        "id": 2466,
+        "head": 1176,
+        "body": 1177,
+        "leg": 1178,
+        "bag": -1
+      },
+      "has_icon": true
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "source": "Server/resources/reference/server14/item-templates.json",
+  "items": [
+    {
+      "id_json": 1588,
+      "name": "CT Goku",
+      "gender": 3,
+      "icon_id": 17,
+      "tier": "Thường"
+    },
+    {
+      "id_json": 1589,
+      "name": "CT Goku SSJ",
+      "gender": 3,
+      "icon_id": 1330,
+      "tier": "Thường",
+      "preview_note": "Source maps only head 101. Body/leg 1/2 from base Goku 1588 are shown as illustrative equipped clothes."
+    },
+    {
+      "id_json": 1595,
+      "name": "CT Goku SSJ2",
+      "gender": 3,
+      "icon_id": 13215,
+      "tier": "Thường"
+    },
+    {
+      "id_json": 1587,
+      "name": "CT Goku SSJ3",
+      "gender": 3,
+      "icon_id": 13209,
+      "tier": "Thường"
+    },
+    {
+      "id_json": 1593,
+      "name": "CT Goku SSJ God",
+      "gender": 3,
+      "icon_id": 13298,
+      "tier": "VIP"
+    },
+    {
+      "id_json": 1590,
+      "name": "CT Goku SSJ Blue",
+      "gender": 3,
+      "icon_id": 13223,
+      "tier": "VIP"
+    },
+    {
+      "id_json": 1553,
+      "name": "CT Goku SSJ4",
+      "gender": 3,
+      "icon_id": 12898,
+      "tier": "VIP"
+    },
+    {
+      "id_json": 2020,
+      "name": "Cải trang Goku cận vô cực",
+      "gender": 3,
+      "icon_id": 16976,
+      "tier": "VIP"
+    }
+  ]
+}

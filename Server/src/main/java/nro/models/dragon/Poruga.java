@@ -6,21 +6,25 @@ import nro.manager.NamekBallManager;
 import nro.models.clan.Buff;
 import nro.models.clan.Clan;
 import nro.models.map.Zone;
+import nro.models.map.war.NamekBallWar;
 import nro.models.player.Player;
 import nro.server.io.Message;
 import nro.services.NpcService;
 import nro.services.Service;
 
 import java.io.DataOutputStream;
+import java.util.ArrayList;
 
 /**
  * @author outcast c-cute hột me 😳
  */
 
 public class Poruga extends AbsDragon {
+    private final Clan clan;
 
     public Poruga(Player player) {
         super(player);
+        clan = player.clan;
         this.setWishes(new String[]{"Tăng 20%\nsức đánh", "Tăng 20% HP", "Tăng 20% KI", "Tăng 10%\nchí mạng"});
         this.setTutorial("");
         this.setContent("Ta sẽ ban cho ngươi điều ước,ngươi có 5 phút,hãy suy nghĩ thật kĩ trước khi quyết định,tác dụng của chúc phúc sẽ có hiệu lực đến 6h AM");
@@ -34,11 +38,11 @@ public class Poruga extends AbsDragon {
 
     @Override
     public void summon() {
+        setLastTimeAppear(System.currentTimeMillis());
         setAppear(true);
         callDragon();
         showWishes();
-        setLastTimeAppear(System.currentTimeMillis());
-        new Thread(this).start();
+        new Thread(this, "Poruga timeout").start();
         sendNotify();
     }
 
@@ -49,30 +53,35 @@ public class Poruga extends AbsDragon {
 
     @Override
     public void showWishes() {
-        Clan clan = getSummoner().clan;
         MenuDialog menu = new MenuDialog(getContent(), getWishes(), new MenuRunable() {
             @Override
             public void run() {
-                switch (this.getIndexSelected()) {
-                    case 0:
-                        clan.setBuff(Buff.BUFF_ATK);
-                        break;
-                    case 1:
-                        clan.setBuff(Buff.BUFF_HP);
-                        break;
-                    case 2:
-                        clan.setBuff(Buff.BUFF_KI);
-                        break;
-                    case 3:
-                        clan.setBuff(Buff.BUFF_CRIT);
-                        break;
+                synchronized (NamekBallWar.gI()) {
+                    if (!isAppear() || this.getIndexSelected() < 0 || this.getIndexSelected() >= getWishes().length) return;
+                    if (getSummoner().clan != clan || !NamekBallWar.gI().hasAllBalls(clan)) {
+                        leave();
+                        return;
+                    }
+                    switch (this.getIndexSelected()) {
+                        case 0:
+                            clan.setBuff(Buff.BUFF_ATK);
+                            break;
+                        case 1:
+                            clan.setBuff(Buff.BUFF_HP);
+                            break;
+                        case 2:
+                            clan.setBuff(Buff.BUFF_KI);
+                            break;
+                        case 3:
+                            clan.setBuff(Buff.BUFF_CRIT);
+                            break;
+                    }
+                    for (Player player : new ArrayList<>(clan.membersInGame)) {
+                        Service.getInstance().point(player);
+                        Service.getInstance().sendThongBao(player, "Bạn vừa nhận được chúc phúc của rồng thần Poruga");
+                    }
+                    leave();
                 }
-                for (Player player : clan.membersInGame) {
-                    player.setBuff(clan.getBuff());
-                    Service.getInstance().point(player);
-                    Service.getInstance().sendThongBao(player,"Bạn vừa nhận được chúc phúc của rồng thần Poruga");
-                }
-                leave();
             }
         });
         menu.show(getSummoner());
@@ -104,10 +113,13 @@ public class Poruga extends AbsDragon {
 
     @Override
     public void leave() {
-        NpcService.gI().createTutorial(getSummoner(), -1, "Điều ước của ngươi đã trở thành sự thật\nHẹn gặp ngươi lần sau, ta đi ngủ đây, bái bai");
+        synchronized (NamekBallWar.gI()) {
+            if (!isAppear()) return;
+            setAppear(false);
+            NpcService.gI().createTutorial(getSummoner(), -1, "Điều ước của ngươi đã trở thành sự thật\nHẹn gặp ngươi lần sau, ta đi ngủ đây, bái bai");
 
-        setAppear(false);
-        callDragon();
-        NamekBallManager.gI().initFossil();
+            callDragon();
+            NamekBallManager.gI().initFossil();
+        }
     }
 }

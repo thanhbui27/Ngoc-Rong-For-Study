@@ -3,6 +3,8 @@ package nro.utils;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.time.Instant;
+import java.time.ZoneId;
 
 /**
  *
@@ -11,6 +13,13 @@ import java.util.Date;
  *
  */
 public class TimeUtil {
+
+    public static long nextDailyReset(long now, int hour) {
+        var current = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault());
+        var reset = current.toLocalDate().atTime(hour, 0).atZone(current.getZone());
+        if (!reset.isAfter(current)) reset = reset.plusDays(1);
+        return reset.toInstant().toEpochMilli();
+    }
 
     public static final byte SECOND = 1;
     public static final byte MINUTE = 2;

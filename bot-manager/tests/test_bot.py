@@ -428,6 +428,108 @@ class ProtocolTests(unittest.TestCase):
             finally:
                 runner.close()
 
+    def test_farm_map_is_optional_and_validated_for_single_and_batch_bots(self):
+        raw = {"name": "Farm", "username": "testuser", "password": "testpass", "mode": "farm"}
+        self.assertEqual(valid_config(raw).farm_map, -1)
+        self.assertEqual(valid_config(dict(raw, farm_map="")).farm_map, -1)
+        self.assertEqual(valid_config(dict(raw, farm_map="0")).farm_map, 0)
+        self.assertEqual(valid_config(dict(raw, farm_map="2")).farm_map, 2)
+        for value in (-2, 999999, 39, "not-a-map"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                valid_config(dict(raw, farm_map=value))
+        batch = valid_batch(dict(raw, username_prefix="farm", start_number=1, count=2, farm_map=2))
+        self.assertEqual([config.farm_map for config in batch], [2, 2])
+
+    def test_selected_farm_map_is_reached_before_fighting_or_picking_up_items(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
+            runner = BotRunner(BotConfig("Farm", "testuser", "testpass", mode="farm", stat="off", farm_map=2))
+            try:
+                runner._ready = True; runner.status = "running"
+                runner.map_id = 1; runner.hp = runner.max_hp = 100
+                runner.power = 3000; runner.damage = 10
+                runner.x = runner.y = 100
+                runner.mobs = {0: Mob(0,1,1,100,100,100,100,5,0)}
+                runner.items = {1: ItemMap(1,13,100,100,-1)}
+                runner._send = Mock()
+                with patch.object(runner, "_travel_to", return_value=True) as travel, \
+                        patch.object(runner, "_quest") as quest:
+                    runner._tick()
+                    travel.assert_called_once()
+                    self.assertEqual(travel.call_args.args[0], 2)
+                    quest.assert_not_called()
+                    runner._send.assert_not_called()
+                # Arriving at the selected map must not trigger automatic relocation.
+                runner.map_id = 2; runner.items.clear(); runner._next_action = 0
+                runner.power = 1_000_000_000
+                with patch.object(bot.ROUTES, "best_farm_map", return_value=3) as automatic:
+                    runner._tick()
+                    automatic.assert_not_called()
+                    runner._send.assert_called_with(54, b"\x00")
+                # Recovery at home finishes before returning to the configured map.
+                runner.map_id = 21; runner._next_action = 0
+                runner._recovering = runner._recover_hp_target = True
+                with patch.object(runner, "_travel_to", return_value=True) as travel:
+                    runner._tick()
+                    self.assertFalse(runner._recovering)
+                    self.assertEqual(travel.call_args.args[0], 2)
+            finally:
+                runner.close()
+
+    def test_selected_farm_map_waits_for_mobs_without_leaving_even_when_empty(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
+            runner = BotRunner(BotConfig("Farm", "testuser", "testpass", mode="farm", stat="off", farm_map=2))
+            try:
+                runner._ready = True; runner.status = "running"
+                runner.map_id = 2; runner.hp = runner.max_hp = 100
+                runner._send = Mock()
+                for mobs in ({}, {0: Mob(0,1,1,100,100,0,100,0,0)}):
+                    with self.subTest(mobs=bool(mobs)), \
+                            patch.object(bot.ROUTES, "nearest_farm_map") as nearest, \
+                            patch.object(runner, "_travel_to") as travel:
+                        runner.mobs = mobs; runner._next_action = 0
+                        runner._tick()
+                        travel.assert_not_called(); nearest.assert_not_called()
+                        runner._send.assert_not_called()
+                        self.assertIn("chờ", runner.action)
+                        self.assertNotIn(2, runner._empty_maps)
+            finally:
+                runner.close()
+
+    def test_selected_farm_map_without_route_does_not_attack_in_the_wrong_map(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
+            runner = BotRunner(BotConfig("Farm", "testuser", "testpass", mode="farm", stat="off", farm_map=2))
+            try:
+                runner._ready = True; runner.status = "running"
+                runner.map_id = 1; runner.hp = runner.max_hp = 100
+                runner.mobs = {0: Mob(0,1,1,0,0,100,100,5,0)}
+                runner._send = Mock()
+                with patch.object(bot.MOVEMENT, "next_step", return_value=None):
+                    runner._tick()
+                self.assertIn("Chưa có tuyến hợp lệ", runner.action)
+                runner._send.assert_not_called()
+            finally:
+                runner.close()
+
+    def test_selected_map_does_not_override_quest_or_ai_modes(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
+            runner = BotRunner(BotConfig("Auto", "testuser", "testpass", stat="off", farm_map=2))
+            try:
+                runner._ready = True; runner.status = "running"
+                runner.map_id = 1; runner.hp = runner.max_hp = 100
+                runner.mobs = {0: Mob(0,1,1,0,0,100,100,5,0)}
+                runner._send = Mock()
+                for mode in ("auto", "ai"):
+                    with self.subTest(mode=mode), patch.object(runner, "_quest", return_value=False), \
+                            patch.object(runner, "_ai_tick", return_value=False), \
+                            patch.object(bot.ROUTES, "best_farm_map", return_value=1) as automatic, \
+                            patch.object(runner, "_travel_to") as travel:
+                        runner.config.mode = mode; runner._next_action = 0
+                        runner._tick()
+                        automatic.assert_called_once()
+                        travel.assert_not_called()
+            finally:
+                runner.close()
+
     def test_ai_only_offers_affordable_usable_gear_and_skill_books(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
             runner = BotRunner(BotConfig("AI", "testuser", "testpass", mode="ai"))
@@ -629,8 +731,9 @@ class ProtocolTests(unittest.TestCase):
             self.assertTrue(all(item["status"] == "stopped" for item in restored.all()))
             self.assertEqual(restored.get(ids[0]).config.password, "secret123")
             self.assertEqual(restored.get(ids[0]).config.gender, 2)
+            self.assertEqual(restored.get(ids[0]).config.farm_map, -1)
             updated = valid_config_update(restored.get(ids[1]).config,
-                                          {"stat": "attack", "gender": "1", "trade_partner": "123",
+                                          {"stat": "attack", "gender": "1", "trade_partner": "123", "mode": "farm", "farm_map": "2",
                                            "shop_npc": "7", "shop_item": "457",
                                            "shop_min": "1", "shop_target": "10"})
             restored.update_config(ids[1], updated)
@@ -641,6 +744,8 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(again.get(ids[1]).config.trade_partner, 123)
             self.assertEqual(again.get(ids[1]).config.stat, "attack")
             self.assertEqual(again.get(ids[1]).config.gender, 1)
+            self.assertEqual(again.get(ids[1]).config.farm_map, 2)
+            self.assertEqual(again.get(ids[1]).snapshot()["farm_map_name"], bot.ROUTES.map_names[2])
             again.close()
 
     def test_batch_http_endpoint_creates_saved_bots(self):
@@ -651,9 +756,13 @@ class ProtocolTests(unittest.TestCase):
                 thread = threading.Thread(target=server.serve_forever, daemon=True)
                 thread.start()
                 try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/api/maps", timeout=5) as response:
+                        maps = json.load(response)
+                    self.assertIn({"id": 2, "name": bot.ROUTES.map_names[2]}, maps)
+                    self.assertEqual({item["id"] for item in maps}, bot.ROUTES.farm_maps)
                     payload = {"name_prefix": "bot", "username_prefix": "abc", "start_number": 7,
                                "count": 2, "password": "secret123", "host": "127.0.0.1", "port": 1,
-                               "auto_register": True}
+                               "auto_register": True, "mode": "farm", "farm_map": 2}
                     request = urllib.request.Request(
                         f"http://127.0.0.1:{server.server_port}/api/bots/batch",
                         data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}, method="POST")
@@ -661,13 +770,15 @@ class ProtocolTests(unittest.TestCase):
                         created = json.load(response)
                     self.assertEqual([item["username"] for item in created], ["abc7", "abc8"])
                     self.assertEqual(len(manager.all()), 2)
+                    self.assertEqual([item["farm_map"] for item in created], [2, 2])
                     update = urllib.request.Request(
                         f"http://127.0.0.1:{server.server_port}/api/bots/{created[0]['id']}/config",
-                        data=json.dumps({"stat": "attack", "trade_partner": 123}).encode(),
+                        data=json.dumps({"stat": "attack", "trade_partner": 123, "farm_map": 1}).encode(),
                         headers={"Content-Type": "application/json"}, method="POST")
                     with urllib.request.urlopen(update, timeout=5) as response:
                         changed = json.load(response)
                     self.assertEqual((changed["stat"], changed["trade_partner"]), ("attack", 123))
+                    self.assertEqual(changed["farm_map"], 1)
                 finally:
                     server.shutdown()
                     server.server_close()

@@ -160,7 +160,6 @@ public class GodGK {
                                     clan.addMemberOnline(player);
                                     player.clan = clan;
                                     player.clanMember = cm;
-                                    player.setBuff(clan.getBuff());
                                     break;
                                 }
                             }

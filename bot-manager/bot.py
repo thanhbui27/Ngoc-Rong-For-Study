@@ -101,6 +101,7 @@ class BotConfig:
     trade_partner: int = 0
     auto_register: bool = True
     gender: int = 0
+    farm_map: int = -1
 
 
 class BotRunner:
@@ -265,6 +266,8 @@ class BotRunner:
                 "id": self.id, "name": self.config.name, "username": self.config.username,
                 "host": self.config.host, "port": self.config.port, "mode": self.config.mode,
                 "stat": self.config.stat, "auto_register": self.config.auto_register,
+                "farm_map": self.config.farm_map,
+                "farm_map_name": ROUTES.map_names.get(self.config.farm_map, ""),
                 "create_gender": self.config.gender, "gender": self.gender,
                 "head_id": self.head_id, "avatar_id": ROUTES.avatar_by_head.get(self.head_id, -1),
                 "reconnect_attempt": self._reconnect_attempt,
@@ -1156,6 +1159,10 @@ class BotRunner:
         doing_quest = self.config.mode != "farm" and not (self.config.mode == "ai" and self._ai_goal == "farm")
         if doing_quest and self._quest(now):
             return
+        fixed_farm_map = self.config.farm_map if self.config.mode == "farm" else -1
+        if fixed_farm_map >= 0 and self.map_id != fixed_farm_map:
+            self._travel_to(fixed_farm_map, now)
+            return
         owned_items = [item for item in self.items.values() if item.owner_id in (-1, self.player_id)]
         quest_hunt = (self.task.get("task_id"), self.task.get("index"))
         if doing_quest and quest_hunt in QUEST_ITEM_HUNT_RULES:
@@ -1173,12 +1180,17 @@ class BotRunner:
                 self._move_towards(nearest.x, nearest.y)
                 self.set_action(f"Đi nhặt item {nearest.template_id}")
             return
-        farm_map = ROUTES.best_farm_map(self.map_id, self.power, self.damage, self._empty_maps)
+        farm_map = (fixed_farm_map if fixed_farm_map >= 0 else
+                    ROUTES.best_farm_map(self.map_id, self.power, self.damage, self._empty_maps))
         if not self._quest_target_templates and farm_map is not None and farm_map != self.map_id:
             if self._travel_to(farm_map, now):
                 return
         living = [mob for mob in self.mobs.values() if mob.hp > 0 and mob.status not in (0, 1) and mob.boss_level == 0]
         if not living:
+            if fixed_farm_map >= 0:
+                self.set_action(f"Đứng yên: chờ quái hồi sinh tại {self._map_label(fixed_farm_map)}"
+                                if self.mobs else f"Map up {self._map_label(fixed_farm_map)} chưa có quái; đang chờ")
+                return
             if self._quest_target_templates:
                 self.set_action("Đứng yên: chờ quái nhiệm vụ hồi sinh")
                 return

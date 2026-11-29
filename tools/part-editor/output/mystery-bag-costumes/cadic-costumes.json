@@ -1,0 +1,54 @@
+{
+  "source": "Server/resources/reference/server14/item-templates.json",
+  "items": [
+    {
+      "id_json": 1741,
+      "name": "CT Cađíc",
+      "gender": 3,
+      "icon_id": 14376,
+      "tier": "Thường"
+    },
+    {
+      "id_json": 1742,
+      "name": "CT Cađíc SSJ",
+      "gender": 3,
+      "icon_id": 14377,
+      "tier": "Thường"
+    },
+    {
+      "id_json": 1743,
+      "name": "CT Cađíc SSJ2",
+      "gender": 3,
+      "icon_id": 14378,
+      "tier": "Thường"
+    },
+    {
+      "id_json": 1744,
+      "name": "CT Cađíc SSJ2 M",
+      "gender": 3,
+      "icon_id": 14379,
+      "tier": "Thường"
+    },
+    {
+      "id_json": 1745,
+      "name": "CT Cađíc SSJ3",
+      "gender": 3,
+      "icon_id": 14380,
+      "tier": "VIP"
+    },
+    {
+      "id_json": 1746,
+      "name": "CT Cađíc SSJ Blue",
+      "gender": 3,
+      "icon_id": 14381,
+      "tier": "VIP"
+    },
+    {
+      "id_json": 1693,
+      "name": "CT Cađíc SSJ4",
+      "gender": 3,
+      "icon_id": 13992,
+      "tier": "VIP"
+    }
+  ]
+}

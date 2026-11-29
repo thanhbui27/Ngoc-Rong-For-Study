@@ -101,9 +101,18 @@ public class Clan {
     public int levelDoneKhiGas;
 
     public boolean isLeader;
-    @Setter
-    @Getter
-    private Buff buff;
+    private Buff buff = Buff.NONE;
+    private long buffExpiresAt;
+
+    public synchronized void setBuff(Buff buff) {
+        this.buff = buff == null ? Buff.NONE : buff;
+        this.buffExpiresAt = nro.utils.TimeUtil.nextDailyReset(System.currentTimeMillis(), 6);
+    }
+
+    public synchronized Buff getBuff() {
+        if (buff == null || System.currentTimeMillis() >= buffExpiresAt) return Buff.NONE;
+        return buff;
+    }
     @Getter
     private Zone clanArea;
 

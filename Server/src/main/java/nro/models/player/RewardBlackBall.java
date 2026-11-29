@@ -45,7 +45,7 @@ public class RewardBlackBall {
         Service.getInstance().point(player);
     }
 
-    public void getRewardSelect(byte select) {
+    public synchronized void getRewardSelect(byte select) {
         int index = 0;
         for (int i = 0; i < timeOutOfDateReward.length; i++) {
             if (timeOutOfDateReward[i] > System.currentTimeMillis()) {
@@ -73,7 +73,10 @@ public class RewardBlackBall {
                 case 7:
 
                     Item thoivang = ItemService.gI().createLegacyItem((short) 457, 2);
-                    InventoryService.gI().addItemBag(player, thoivang, 2);
+                    if (!InventoryService.gI().addItemBag(player, thoivang, 2)) {
+                        Service.getInstance().sendThongBao(player, "Hành trang không còn chỗ trống");
+                        return;
+                    }
                     InventoryService.gI().sendItemBags(player);
 
                     lastTimeGetReward[star - 1] = System.currentTimeMillis();

@@ -24,8 +24,8 @@ public abstract class AbsDragon implements Runnable {
     private Player summoner;
     private long summonerID;
     private String name;
-    private boolean appear;
-    private long lastTimeAppear;
+    private volatile boolean appear;
+    private volatile long lastTimeAppear;
 
     public AbsDragon(Player player) {
         this.summoner = player;
@@ -59,6 +59,14 @@ public abstract class AbsDragon implements Runnable {
         while (isAppear()) {
             if (Util.canDoWithTime(lastTimeAppear, 60000 * 5)) {
                 leave();
+                return;
+            }
+            try {
+                Thread.sleep(250);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                leave();
+                return;
             }
         }
     }

@@ -1,7 +1,6 @@
 package nro.models.map.war;
 
 import lombok.Getter;
-import nro.consts.ConstItem;
 import nro.consts.ConstPlayer;
 import nro.manager.NamekBallManager;
 import nro.models.clan.Clan;
@@ -22,47 +21,55 @@ public class NamekBallWar {
     private static final NamekBallWar INSTANCE = new NamekBallWar();
     @Getter
     private Player[] holders = new Player[7];
+    private Poruga dragon;
 
     public static NamekBallWar gI() {
         return INSTANCE;
     }
 
-    public void pickBall(Player player, NamekBall item) {
-        if (player.isHoldNamecBall) {
-            dropBall(player);
-        }
+    public synchronized void pickBall(Player player, NamekBall item) {
         if (item.isStone()) {
             Service.getInstance().sendThongBao(player, "Chỉ là cục đá, vác chi cho nặng!");
             return;
         }
+        int index = item.getIndex();
+        if (player.zone == null || player.zone != item.zone || player.isDie()
+                || index < 0 || index >= holders.length || item.isHolding()
+                || holders[index] != null || NamekBallManager.gI().findByIndex(index) != item) {
+            return;
+        }
+        if (player.isHoldNamecBall) {
+            dropBall(player);
+        }
         player.isHoldNamecBall = true;
-        Service.getInstance().sendFlagBag(player);
         PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.PK_ALL);
         item.setHolding(true);
-        holders[item.getIndex()] = player;
+        item.isPickedUp = true;
+        holders[index] = player;
         Service.getInstance().sendFlagBag(player);
         item.reAppearItem();
         item.setHolderName(player.name);
         Service.getInstance().sendThongBao(player, "Bạn đang giữ viên ngọc rồng Namek " + (item.getIndex() + 1) + " sao");
     }
 
-    public void summonDragon(Player player, Npc npc) {
+    public synchronized void summonDragon(Player player, Npc npc) {
         Clan clan = player.clan;
         if (clan == null) {
             return;
         }
-        int clanID = clan.id;
+        if (dragon != null && dragon.isAppear()) {
+            return;
+        }
         if (holders[0] != player) {
             npc.npcChat(player, "Hãy đem viên ngọc một sao tới gặp em để có thể triệu hồi rồng thần");
             return;
         }
-        for (Player holder : holders) {
-            if (holder == null && holder.clan.id != clanID) {
-                Service.getInstance().sendThongBao(player, "Cần tập hợp đủ 7 viên ngọc rồng mới có thể triệu hồi rồng thần");
-                return;
-            }
+        if (!hasAllBalls(clan)) {
+            Service.getInstance().sendThongBao(player, "Cần tập hợp đủ 7 viên ngọc rồng mới có thể triệu hồi rồng thần");
+            return;
         }
-        NamekBall oneStar = NamekBallManager.gI().findByID(ConstItem.NGOC_RONG_NAMEK_1_SAO);
+        NamekBall oneStar = NamekBallManager.gI().findByIndex(0);
+        if (oneStar == null || oneStar.isStone()) return;
         if (!oneStar.isCleaning()) {
             oneStar.setCleaning(true);
             oneStar.setCleaningTime(9 * 60);
@@ -70,33 +77,54 @@ public class NamekBallWar {
             return;
         }
         if (oneStar.isCleaning() && oneStar.getCleaningTime() == 0) {
-            new Poruga(player).summon();
+            dragon = new Poruga(player);
+            dragon.summon();
         }
     }
 
-    public void dropBall(Player player) {
-        int index = -1;
+    public synchronized boolean hasAllBalls(Clan clan) {
+        if (clan == null) return false;
+        for (Player holder : holders) {
+            if (holder == null || holder.clan == null || holder.clan.id != clan.id
+                    || !holder.isHoldNamecBall || holder.zone == null || holder.isDie()) return false;
+        }
+        return true;
+    }
+
+    public synchronized void clearHolders() {
         for (int i = 0; i < holders.length; i++) {
-            if (holders[i] == player) {
-                holders[i] = null;
-                index = i;
+            Player player = holders[i];
+            holders[i] = null;
+            if (player != null) {
+                player.isHoldNamecBall = false;
+                Service.getInstance().sendFlagBag(player);
+                PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
             }
         }
-        if (index != -1) {
-            player.isHoldNamecBall = false;
-            NamekBall ball = NamekBallManager.gI().findByIndex(index);
-            if (ball.getIndex() != 0) {
-                NamekBall oneStar = NamekBallManager.gI().findByIndex(0);
-                oneStar.setCleaning(false);
+    }
+
+    public synchronized void dropBall(Player player) {
+        for (int i = 0; i < holders.length; i++) {
+            if (holders[i] != player) continue;
+            holders[i] = null;
+            NamekBall ball = NamekBallManager.gI().findByIndex(i);
+            NamekBall oneStar = NamekBallManager.gI().findByIndex(0);
+            if (oneStar != null) oneStar.setCleaning(false);
+            if (ball != null && !ball.isStone()) {
+                ball.setCleaning(false);
+                if (player.zone != null) {
+                    ball.setZone(player.zone);
+                    ball.x = player.location.x;
+                    ball.y = player.location.y;
+                }
+                ball.setHolding(false);
+                ball.isPickedUp = false;
+                ball.setHolderName("");
+                ball.reAppearItem();
             }
-            ball.setCleaning(false);
-            ball.setZone(player.zone);
-            ball.x = player.location.x;
-            ball.y = player.location.y;
-            ball.setHolding(false);
-            ball.reAppearItem();
-            ball.setHolderName("");
         }
+        player.isHoldNamecBall = false;
+        Service.getInstance().sendFlagBag(player);
         PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
     }
 }

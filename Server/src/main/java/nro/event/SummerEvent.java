@@ -168,19 +168,21 @@ public class SummerEvent extends Event {
                         InventoryService.gI().addItemBag(player, rw, 1);
                         InventoryService.gI().sendItemBags(player);
                     } else if (menuID == ConstNpc.ORTHER_MENU1) {
+                        if (select < 0 || select > 1) return;
                         StringBuilder sb = new StringBuilder();
-                        sb.append("|2|Chế tạo Bồn Tắm ").append(select == 1 ? "gỗ" : "vàng\n").append("|1|Cành khô: ").append(InventoryService.gI().getQuantity(player, ConstItem.CANH_KHO)).append("/50\n").append("Nước suối tinh khiết: ").append(InventoryService.gI().getQuantity(player, ConstItem.NUOC_SUOI_TINH_KHIET)).append("/20\n").append("Gỗ lớn: ").append(InventoryService.gI().getQuantity(player, ConstItem.GO_LON)).append("/20\n").append("Que đốt: ").append(InventoryService.gI().getQuantity(player, ConstItem.QUE_DOT)).append("/2\n");
+                        sb.append("|2|Chế tạo Bồn Tắm ").append(select == 0 ? "gỗ\n" : "vàng\n").append("|1|Cành khô: ").append(InventoryService.gI().getQuantity(player, ConstItem.CANH_KHO)).append("/50\n").append("Nước suối tinh khiết: ").append(InventoryService.gI().getQuantity(player, ConstItem.NUOC_SUOI_TINH_KHIET)).append("/20\n").append("Gỗ lớn: ").append(InventoryService.gI().getQuantity(player, ConstItem.GO_LON)).append("/20\n").append("Que đốt: ").append(InventoryService.gI().getQuantity(player, ConstItem.QUE_DOT)).append("/2\n");
 
-                        Item canhKho = InventoryService.gI().findItem(player, ConstItem.CANH_KHO, 50);
-                        Item nuocSuoi = InventoryService.gI().findItem(player, ConstItem.NUOC_SUOI_TINH_KHIET, 20);
-                        Item goLon = InventoryService.gI().findItem(player, ConstItem.GO_LON, 20);
-                        Item queDot = InventoryService.gI().findItem(player, ConstItem.QUE_DOT, 2);
                         Inventory inv = player.inventory;
                         if (select == 0) {
                             sb.append("Giá vàng: 150.000.000\n");
+                        } else {
+                            sb.append("Giá vàng: 300.000.000\n").append("Giá hồng ngọc: 15");
                         }
-                        sb.append("Giá vàng: 300.000.000\n").append("Giá hồng ngọc: 15");
                         ConfirmDialog confDialog = new ConfirmDialog(sb.toString(), () -> {
+                            Item canhKho = InventoryService.gI().findItem(player, ConstItem.CANH_KHO, 50);
+                            Item nuocSuoi = InventoryService.gI().findItem(player, ConstItem.NUOC_SUOI_TINH_KHIET, 20);
+                            Item goLon = InventoryService.gI().findItem(player, ConstItem.GO_LON, 20);
+                            Item queDot = InventoryService.gI().findItem(player, ConstItem.QUE_DOT, 2);
                             if (canhKho != null && nuocSuoi != null && goLon != null && queDot != null) {
                                 int cost = 150000000;
                                 if (select == 1) {
@@ -188,23 +190,27 @@ public class SummerEvent extends Event {
                                         Service.getInstance().sendThongBao(player, "Bạn không đủ tiền");
                                         return;
                                     }
-                                    inv.subRuby(15);
                                     cost = 300000000;
                                 }
                                 if (inv.gold < cost) {
                                     Service.getInstance().sendThongBao(player, "Bạn không đủ tiền");
                                     return;
                                 }
+                                int rwID = (select == 0 ? ConstItem.BON_TAM_GO : ConstItem.BON_TAM_VANG);
+                                Item rw = ItemService.gI().createLegacyItem((short) rwID);
+                                if (!InventoryService.gI().addItemBag(player, rw, 99)) {
+                                    Service.getInstance().sendThongBao(player, "Hành trang không còn chỗ trống");
+                                    return;
+                                }
+                                if (select == 1) inv.subRuby(15);
                                 inv.subGold(cost);
                                 InventoryService.gI().subQuantityItemsBag(player, canhKho, 50);
                                 InventoryService.gI().subQuantityItemsBag(player, nuocSuoi, 20);
                                 InventoryService.gI().subQuantityItemsBag(player, goLon, 20);
                                 InventoryService.gI().subQuantityItemsBag(player, queDot, 2);
 
-                                int rwID = (select == 0 ? ConstItem.BON_TAM_GO : ConstItem.BON_TAM_VANG);
-                                Item rw = ItemService.gI().createLegacyItem((short) rwID);
-                                InventoryService.gI().addItemBag(player, rw, 99);
                                 InventoryService.gI().sendItemBags(player);
+                                Service.getInstance().sendMoney(player);
                                 Service.getInstance().sendThongBao(player, "Bạn Nhận được " + rw.template.name);
                             } else {
                                 Service.getInstance().sendThongBao(player, "Không đủ vật phẩm");

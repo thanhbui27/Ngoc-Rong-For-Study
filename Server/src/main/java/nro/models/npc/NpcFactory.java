@@ -5723,7 +5723,10 @@ public class NpcFactory {
                                                     cake.itemOptions.add(new ItemOption(77, 20));
                                                     cake.itemOptions.add(new ItemOption(103, 20));
                                                     cake.itemOptions.add(new ItemOption(74, 0));
-                                                    InventoryService.gI().addItemBag(player, cake, 0);
+                                                    if (!InventoryService.gI().addItemBag(player, cake, 0)) {
+                                                        Service.getInstance().sendThongBao(player, "Hành trang không còn chỗ trống");
+                                                        return;
+                                                    }
                                                     InventoryService.gI().sendItemBags(player);
                                                     player.event.setCookingTetCake(false);
                                                     player.event.addEventPoint(1);
@@ -5762,7 +5765,10 @@ public class NpcFactory {
                                                     cake.itemOptions.add(new ItemOption(50, 20));
                                                     cake.itemOptions.add(new ItemOption(5, 15));
                                                     cake.itemOptions.add(new ItemOption(74, 0));
-                                                    InventoryService.gI().addItemBag(player, cake, 0);
+                                                    if (!InventoryService.gI().addItemBag(player, cake, 0)) {
+                                                        Service.getInstance().sendThongBao(player, "Hành trang không còn chỗ trống");
+                                                        return;
+                                                    }
                                                     InventoryService.gI().sendItemBags(player);
                                                     player.event.setCookingChungCake(false);
                                                     player.event.addEventPoint(1);

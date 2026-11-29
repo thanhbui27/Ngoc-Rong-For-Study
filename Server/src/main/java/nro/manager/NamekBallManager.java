@@ -1,90 +1,96 @@
 package nro.manager;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import nro.consts.ConstItem;
-import nro.consts.ConstPlayer;
+import nro.models.item.ItemIdAliases;
 import nro.models.map.Map;
 import nro.models.map.NamekBall;
 import nro.models.map.Zone;
 import nro.models.map.war.NamekBallWar;
-import nro.models.player.Player;
 import nro.services.ItemMapService;
 import nro.services.MapService;
-import nro.services.PlayerService;
 import nro.services.Service;
+import nro.utils.TimeUtil;
 import nro.utils.Util;
 
-/**
- * @author outcast c-cute hột me 😳
- */
 public class NamekBallManager extends AbsManager<NamekBall> {
-
     private static final NamekBallManager INSTANCE = new NamekBallManager();
+    private long respawnAt;
 
     public static NamekBallManager gI() {
         return INSTANCE;
     }
 
     public void initBall() {
-        int id = -9999;
-        List<Map> usedMaps = new ArrayList<>(); // Danh sách các Map đã sử dụng
-        for (int i = 0; i < 7; i++) {
-            Map m;
-            Zone z;
-
-            // Lặp cho đến khi có một Map chưa được sử dụng
-            do {
-                m = MapService.gI().getMapById(Util.nextInt(7, 13));
-            } while (usedMaps.contains(m));
-            
-            usedMaps.add(m);
-            
-            z = m.zones.get(Util.nextInt(0, m.zones.size() - 1));
-
-            int y = m.yPhysicInTop(m.mapWidth / 2, m.mapHeight / 2);
-            NamekBall ball = new NamekBall(z, ConstItem.NGOC_RONG_NAMEK_1_SAO + i, 1, m.mapWidth / 2, y, -1);
-            ball.itemMapId = id++;
-            ball.setIndex(i);
-            add(ball);
+        synchronized (NamekBallWar.gI()) {
+            spawnBalls(false);
+            respawnAt = 0;
         }
     }
 
     public void initFossil() {
-        Player[] holders = NamekBallWar.gI().getHolders();
-        for (Player p : holders) {
-            if (p != null) {
-                p.isHoldNamecBall = false;
-                Service.getInstance().sendFlagBag(p);
-                PlayerService.gI().changeAndSendTypePK(p, ConstPlayer.NON_PK);
-            }
+        synchronized (NamekBallWar.gI()) {
+            // A timeout and a wish can both attempt to finish the same summon.
+            if (respawnAt != 0) return;
+            spawnBalls(true);
+            respawnAt = TimeUtil.nextDailyReset(System.currentTimeMillis(), 6);
         }
-        for (NamekBall ball : getList()) {
-            ItemMapService.gI().removeItemMap(ball);
-            ItemMapService.gI().sendItemMapDisappear(ball);
-        }
-        for (int i = 0; i < 7; i++) {
-            Map m = MapService.gI().getMapById(Util.nextInt(7, 13));
-            Zone z = m.zones.get(Util.nextInt(0, m.zones.size()));
-            int y = m.yPhysicInTop(m.mapWidth / 2, m.mapHeight / 2);
-            NamekBall ball = new NamekBall(z, ConstItem.HOA_THACH_NGOC_RONG, 1, m.mapWidth / 2, y, -1);
-            ball.setStone(true);
-            add(ball);
-            Service.getInstance().dropItemMap(z, ball);
-        }
-        getList().clear();
     }
 
-    @Override
-    public NamekBall findByID(int id) {
-        return list.get(getIndex(id));
+    public void update(long now) {
+        synchronized (NamekBallWar.gI()) {
+            if (respawnAt != 0 && now >= respawnAt) initBall();
+        }
+    }
+
+    private void spawnBalls(boolean stone) {
+        List<Map> maps = new ArrayList<>();
+        for (int id = 7; id <= 13; id++) {
+            Map map = MapService.gI().getMapById(id);
+            if (map != null && !map.zones.isEmpty()) maps.add(map);
+        }
+        if (maps.size() != 7) throw new IllegalStateException("Namek requires maps 7 through 13");
+        Collections.shuffle(maps);
+        NamekBallWar.gI().clearHolders();
+        for (NamekBall ball : list) {
+            // Send disappearance while zone and template are still available.
+            ItemMapService.gI().removeItemMapAndSendClient(ball);
+        }
+        list.clear();
+        for (int i = 0; i < 7; i++) {
+            Map map = maps.get(i);
+            Zone zone = map.zones.get(Util.nextInt(map.zones.size()));
+            int x = map.mapWidth / 2;
+            int y = map.yPhysicInTop(x, map.mapHeight / 2);
+            NamekBall ball = new NamekBall(zone,
+                    stone ? ConstItem.HOA_THACH_NGOC_RONG : ConstItem.NGOC_RONG_NAMEK_1_SAO + i,
+                    1, x, y, -1);
+            ball.setIndex(i);
+            ball.setStone(stone);
+            list.add(ball);
+            Service.getInstance().dropItemMap(zone, ball);
+        }
+    }
+
+    @Override public List<NamekBall> getList() {
+        synchronized (NamekBallWar.gI()) {
+            return new ArrayList<>(list);
+        }
+    }
+
+    @Override public NamekBall findByID(int id) {
+        return findByIndex(getIndex(id));
     }
 
     public NamekBall findByIndex(int index) {
-        return list.get(index);
+        synchronized (NamekBallWar.gI()) {
+            return index >= 0 && index < list.size() ? list.get(index) : null;
+        }
     }
 
     public int getIndex(int id) {
-        return id - 353;
+        return ItemIdAliases.behaviorId(id) - ConstItem.NGOC_RONG_NAMEK_1_SAO;
     }
 }

@@ -204,11 +204,12 @@ public class NPoint {
     }
 
     /*-------------------------------------------------------------------------*/
-    /**
-     * Tính toán mọi chỉ số sau khi có thay đổi
-     */
+    private Buff appliedClanBuff = Buff.NONE;
+
+    /** Tính toán mọi chỉ số sau khi có thay đổi. */
     public void calPoint() {
         try {
+            appliedClanBuff = player.getBuff();
             if (this.player.pet != null) {
                 if (this.player.pet.inventory.itemsBody != null
                         && this.player.pet.inventory.itemsBody.size() >= 6) {
@@ -1576,7 +1577,8 @@ public class NPoint {
     public void refreshEquipmentBonuses() {
         long now = System.currentTimeMillis();
         if (player != null && player.inventory != null && player.inventory.itemsBody.size() >= 6
-                && (now >= nextEquipmentExpiry || !equipmentBonuses.equals(EquipmentBonuses.evaluate(player, now)))) {
+                && (now >= nextEquipmentExpiry || appliedClanBuff != player.getBuff()
+                    || !equipmentBonuses.equals(EquipmentBonuses.evaluate(player, now)))) {
             Service.getInstance().point(player);
         }
     }

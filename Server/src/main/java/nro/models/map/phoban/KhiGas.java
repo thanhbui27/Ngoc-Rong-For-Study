@@ -40,7 +40,7 @@ public class KhiGas {
 
     public static final int TIME_KHI_GAS = 1800000; // 30 phút
 
-    public static int TIME_DELAY_DONE_KG_SOM = 70;
+    private long finishAt;
 
     static {
         KHI_GAS = new ArrayList<>();
@@ -59,11 +59,11 @@ public class KhiGas {
 
     public Clan clan;
 
-    public boolean isOpened;
+    public volatile boolean isOpened;
 
     public long lastTimeOpen;
 
-    public boolean doneKGSom = false;
+    public volatile boolean doneKGSom = false;
 
     public long lasTimeDoneKhiGasSom;
 
@@ -73,7 +73,7 @@ public class KhiGas {
 
     public long timeSendThongBaoKhiGas;
 
-    public boolean isSpawnDrLychee = false;
+    public volatile boolean isSpawnDrLychee = false;
 
     public boolean isDoneSpawnBoss = false;
 
@@ -84,46 +84,63 @@ public class KhiGas {
     }
 
     public void update() {
-        if (this.isOpened) {
-            if (isSpawnDrLychee && !isDoneSpawnBoss) {
-                initBoss();
-                isDoneSpawnBoss = true;
+        update(System.currentTimeMillis());
+    }
+
+    synchronized void update(long now) {
+        if (!isOpened) return;
+        if (finishAt == 0) {
+            if (doneKGSom) {
+                startCountdown(now);
+            } else if (now >= lastTimeOpen + TIME_KHI_GAS) {
+                startCountdown(lastTimeOpen + TIME_KHI_GAS);
             }
-            if (doneKGSom == true) {
-                if (TIME_DELAY_DONE_KG_SOM > 0) {
-                    for (Player pl : this.clan.membersInGame) {
-                        if (removeText == false) {
-                            ItemTimeService.gI().removeTextKhiGas(pl);
-                            sendThanhTichKhiGas(pl);
-                        }
-                        pl.clan.khiGas.sendTextThongBaoSapKetThuc = true;
-                        sendThongBaoKhiGasHuyDiet();
-                        removeText = true;
-                    }
-                } else {
-                    finish();
-                }
-            } else {
-                if (Util.canDoWithTime(lastTimeOpen, TIME_KHI_GAS)) {
-                    checkTimeKhiGas();
-                }
-                if (TIME_DELAY_DONE_KG_SOM == 0) {
-                    finish();
-                }
+        }
+        if (finishAt != 0) {
+            if (now >= finishAt) {
+                finish();
+                return;
             }
+            if (!removeText && clan != null) {
+                for (Player player : new ArrayList<>(clan.membersInGame)) {
+                    ItemTimeService.gI().removeTextKhiGas(player);
+                    if (doneKGSom) sendThanhTichKhiGas(player);
+                }
+                removeText = true;
+            }
+            sendCountdown(now);
+        } else if (isSpawnDrLychee && !isDoneSpawnBoss) {
+            initBoss();
+            isDoneSpawnBoss = true;
+        }
+    }
+
+    private void startCountdown(long now) {
+        if (finishAt == 0) {
+            finishAt = now + 60000;
+            sendTextThongBaoSapKetThuc = true;
+            timeSendThongBaoKhiGas = 0;
         }
     }
 
     public void openKhiGasHuyDiet(Player plOpen, Clan clan, byte level) {
-        this.level = level;
-        this.lastTimeOpen = System.currentTimeMillis();
-        this.isOpened = true;
-        this.clan = clan;
-        this.clan.timeOpenKhiGas = this.lastTimeOpen;
-        this.clan.playerOpenKhiGas = plOpen;
-        this.clan.khiGas = this;
-        TIME_DELAY_DONE_KG_SOM = 60;
-        resetKhiGas();
+        synchronized (this) {
+            this.level = level;
+            this.lastTimeOpen = System.currentTimeMillis();
+            this.isOpened = true;
+            this.clan = clan;
+            this.clan.timeOpenKhiGas = this.lastTimeOpen;
+            this.clan.playerOpenKhiGas = plOpen;
+            this.clan.khiGas = this;
+            finishAt = 0;
+            doneKGSom = false;
+            removeText = false;
+            sendTextThongBaoSapKetThuc = false;
+            timeSendThongBaoKhiGas = 0;
+            isSpawnDrLychee = false;
+            isDoneSpawnBoss = false;
+            resetKhiGas();
+        }
         ChangeMapService.gI().goToKhiGas(plOpen); // xíu sửa
         sendTextKhiGasHuyDiet();
     }
@@ -164,7 +181,8 @@ public class KhiGas {
     }
 
     // kết thúc bản đồ kho báu
-    private void finish() {
+    private synchronized void finish() {
+        if (!isOpened) return;
         List<Player> plOutDT = new ArrayList();
         for (Zone zone : zones) {
             List<Player> players = zone.getPlayers();
@@ -178,7 +196,7 @@ public class KhiGas {
             ChangeMapService.gI().changeMapBySpaceShip(pl, 0, -1, 568);
             ItemTimeService.gI().removeTextKhiGas(pl);
         }
-        this.clan.khiGas = null;
+        if (this.clan != null) this.clan.khiGas = null;
         this.clan = null;
         this.isOpened = false;
 
@@ -193,11 +211,9 @@ public class KhiGas {
         return null;
     }
 
-    public void checkTimeKhiGas() {
-        for (Player player : this.clan.membersInGame) {
-            player.clan.khiGas.sendTextThongBaoSapKetThuc = true;
-            sendThongBaoKhiGasHuyDiet();
-        }
+    public synchronized void checkTimeKhiGas() {
+        startCountdown(System.currentTimeMillis());
+        sendThongBaoKhiGasHuyDiet();
     }
 
     public void sendThanhTichKhiGas(Player pl) {
@@ -220,27 +236,17 @@ public class KhiGas {
         // pl.clan.updateThongTinLeader(pl.clan.id);
     }
 
-    public void sendThongBaoKhiGasHuyDiet() {
-        for (Player player : this.clan.membersInGame) {
-            if (sendTextThongBaoSapKetThuc = true) {
-                if (player.clan != null && player.clan.khiGas != null && player.clan.khiGas.isOpened
-                        && player.clan.timeOpenKhiGas != 0) {
-                    if (MapService.gI().isMapKhiGas(player.zone.map.mapId)) {
-                        if (Util.canDoWithTime(timeSendThongBaoKhiGas, 1000 * 10)) {
-                            if (TIME_DELAY_DONE_KG_SOM == 70) {
-                                Service.getInstance().sendThongBao(player, "Nơi này sắp nổ tung, mau chạy đi");
-                                timeSendThongBaoKhiGas = System.currentTimeMillis();
-                            }
-                            TIME_DELAY_DONE_KG_SOM -= 10;
-                            System.out.println("TIME_DELAY_DONE_KHI_GAS_SOM: " + TIME_DELAY_DONE_KG_SOM);
-                            if (TIME_DELAY_DONE_KG_SOM > 0) {
-                                Service.getInstance().sendThongBao(player,
-                                        "Về làng Aru sau " + TIME_DELAY_DONE_KG_SOM + " giây nữa");
-                                timeSendThongBaoKhiGas = System.currentTimeMillis();
-                            }
-                        }
-                    }
-                }
+    public synchronized void sendThongBaoKhiGasHuyDiet() {
+        sendCountdown(System.currentTimeMillis());
+    }
+
+    private void sendCountdown(long now) {
+        if (!sendTextThongBaoSapKetThuc || clan == null || now - timeSendThongBaoKhiGas < 10000) return;
+        timeSendThongBaoKhiGas = now;
+        long seconds = Math.max(0, (finishAt - now + 999) / 1000);
+        for (Player player : new ArrayList<>(clan.membersInGame)) {
+            if (player.zone != null && zones.contains(player.zone)) {
+                Service.getInstance().sendThongBao(player, "Về làng Aru sau " + seconds + " giây nữa");
             }
         }
     }
