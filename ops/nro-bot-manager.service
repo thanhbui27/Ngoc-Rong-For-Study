@@ -1,0 +1,36 @@
+[Unit]
+Description=NRO Bot Manager
+After=network-online.target nro-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+WorkingDirectory=/opt/apps/Ngoc-Rong-For-Study/bot-manager
+ExecStart=/usr/bin/python3 -u app.py --no-browser --start-all
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+MemoryAccounting=true
+MemoryHigh=128M
+MemoryMax=256M
+CPUAccounting=true
+CPUQuota=20%
+CPUWeight=10
+Nice=10
+TasksMax=128
+LimitNOFILE=1024
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+StandardOutput=journal
+StandardError=journal
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=100
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,23 @@
+{
+    servers {
+        default_sni {$NRO_BOT_PUBLIC_IP}
+    }
+}
+
+https://{$NRO_BOT_PUBLIC_IP} {
+    tls {
+        issuer acme https://acme-v02.api.letsencrypt.org/directory {
+            profile shortlived
+        }
+    }
+    basic_auth {
+        admin {$NRO_BOT_PASSWORD_HASH}
+    }
+    reverse_proxy 127.0.0.1:8765
+    log {
+        output file /var/log/caddy/nro-bot-manager.access.log {
+            roll_size 5MiB
+            roll_keep 2
+        }
+    }
+}

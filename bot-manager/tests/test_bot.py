@@ -54,6 +54,26 @@ def stats_payload():
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_service_start_all_is_opt_in_and_always_closes_bots(self):
+        for start_all in (False, True):
+            with self.subTest(start_all=start_all), \
+                    patch("sys.argv", ["app.py", "--no-browser"] + (["--start-all"] if start_all else [])), \
+                    patch.object(app, "LocalServer") as server, \
+                    patch.object(app, "MANAGER") as manager, \
+                    patch.object(app.signal, "signal") as register_signal, \
+                    patch("builtins.print"):
+                manager.all.return_value = [{"id":"test"}]
+                server.return_value.serve_forever.side_effect = KeyboardInterrupt
+                app.main()
+                if start_all:
+                    manager.start_many.assert_called_once_with([manager.get.return_value])
+                else:
+                    manager.start_many.assert_not_called()
+                manager.close.assert_called_once()
+                server.return_value.server_close.assert_called_once()
+                with self.assertRaises(KeyboardInterrupt):
+                    register_signal.call_args.args[1](app.signal.SIGTERM, None)
+
     def test_ai_history_is_exposed_only_in_bot_detail(self):
         with tempfile.TemporaryDirectory() as directory, \
                 patch.object(bot, "LOG_DIR", Path(directory)), \

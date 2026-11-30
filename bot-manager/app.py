@@ -6,6 +6,7 @@ import argparse
 import json
 import random
 import re
+import signal
 import threading
 import webbrowser
 from dataclasses import asdict, replace
@@ -351,6 +352,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="NRO local bot manager")
     parser.add_argument("--port", type=int, default=8765, help="Local dashboard port (default 8765)")
     parser.add_argument("--no-browser", action="store_true", help="Do not open a browser automatically")
+    parser.add_argument("--start-all", action="store_true", help="Start saved bots after the dashboard is ready")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("port must be 1-65535")
@@ -363,7 +365,14 @@ def main() -> None:
     print("Press Ctrl+C to stop all bots and close the dashboard.")
     if not args.no_browser:
         threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+
+    def stop_requested(signum, frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop_requested)
     try:
+        if args.start_all:
+            MANAGER.start_many([MANAGER.get(bot["id"]) for bot in MANAGER.all()])
         server.serve_forever(poll_interval=0.3)
     except KeyboardInterrupt:
         pass
