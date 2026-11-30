@@ -54,6 +54,22 @@ def stats_payload():
 
 
 class ProtocolTests(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "Windows intentionally forbids address reuse")
+    def test_linux_dashboard_can_restart_without_waiting_for_tcp_timeout(self):
+        server = LocalServer(("127.0.0.1", 0), Handler)
+        port = server.server_port
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health") as response:
+                self.assertTrue(json.load(response)["ok"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+        with LocalServer(("127.0.0.1", port), Handler) as restarted:
+            self.assertEqual(restarted.server_port, port)
+
     def test_service_start_all_is_opt_in_and_always_closes_bots(self):
         for start_all in (False, True):
             with self.subTest(start_all=start_all), \

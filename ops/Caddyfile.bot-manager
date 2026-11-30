@@ -1,7 +1,5 @@
 {
-    servers {
-        default_sni {$NRO_BOT_PUBLIC_IP}
-    }
+    default_sni {$NRO_BOT_PUBLIC_IP}
 }
 
 https://{$NRO_BOT_PUBLIC_IP} {

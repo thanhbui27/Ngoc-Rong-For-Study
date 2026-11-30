@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import re
 import signal
@@ -24,7 +25,7 @@ MANAGER = BotManager()
 
 class LocalServer(ThreadingHTTPServer):
     # On Windows, SO_REUSEADDR can let two dashboards bind the same port.
-    allow_reuse_address = False
+    allow_reuse_address = os.name != "nt"
 
 
 def valid_config(raw: dict) -> BotConfig:
