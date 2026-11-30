@@ -4,7 +4,6 @@
  */
 package nro.server;
 
-import nro.models.player.Player;
 import nro.services.Service;
 import java.io.IOException;
 import java.time.LocalTime;
@@ -14,12 +13,12 @@ import java.time.LocalTime;
  * @author Administrator
  */
 public class AutoMaintenance extends Thread {
-    public static boolean AutoMaintenance = true;// Bật, Tắt Bảo trì tự động
+    public static volatile boolean AutoMaintenance = true;// Bật, Tắt Bảo trì tự động
     public static final int hours = 06;// giờ bảo trì
     public static final int hours_1 = 19;// giờ bảo trì
     public static final int mins = 00;// phút bảo trì
     private static AutoMaintenance instance;
-    public static boolean isRunning;
+    public static volatile boolean isRunning;
 
     public static AutoMaintenance gI() {
         if (instance == null) {
@@ -31,7 +30,6 @@ public class AutoMaintenance extends Thread {
     @Override
     public void run() {
         while (!Maintenance.isRuning && !isRunning) {
-            Player player = null;
             try {
                 if (AutoMaintenance) {
                     LocalTime currentTime = LocalTime.now();
@@ -47,6 +45,12 @@ public class AutoMaintenance extends Thread {
                 }
             } catch (Exception e) {
 
+            }
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
             }
         }
     }

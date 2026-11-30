@@ -11,7 +11,7 @@ import nro.utils.Log;
  */
 public class Maintenance extends Thread {
 
-    public static boolean isRuning = false;
+    public static volatile boolean isRuning = false;
 
     private static Maintenance i;
 
