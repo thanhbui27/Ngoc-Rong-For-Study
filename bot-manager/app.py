@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlparse
 
 from bot import BotConfig, BotManager, ROUTES, human_nickname
 from ai.chatgpt_model import CHATGPT_MODEL
+from routes import preview_animations
 
 ROOT = Path(__file__).resolve().parent
 MANAGER = BotManager()
@@ -140,6 +141,18 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("Dữ liệu phải là đối tượng JSON")
         return data
 
+    def _asset(self, path: Path, mime: str) -> None:
+        if not path.is_file():
+            self._json(404, {"error": "Không tìm thấy tài nguyên preview"})
+            return
+        content = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+
     def _parts(self) -> list[str]:
         return [part for part in urlparse(self.path).path.split("/") if part]
 
@@ -169,6 +182,28 @@ class Handler(BaseHTTPRequestHandler):
             elif parts == ["api", "maps"]:
                 self._json(200, [{"id": map_id, "name": ROUTES.map_names.get(map_id, "Map")}
                                  for map_id in sorted(ROUTES.farm_maps)])
+            elif parts == ["api", "preview", "animations"]:
+                self._json(200, preview_animations())
+            elif len(parts) == 3 and parts[:2] == ["assets", "background"] and re.fullmatch(r"b\d+\.png", parts[2]):
+                self._asset(ROOT.parent / "Server/resources/normal/data/3/bg" / parts[2], "image/png")
+            elif len(parts) == 3 and parts[:2] == ["assets", "named"] and re.fullmatch(r"(?:mount|aura|set_eff|hat_sau|hat_truoc)_(?:ngang_)?\d+(?:_[01])?\.png", parts[2]):
+                self._asset(ROOT.parent / "Server/resources/ThanhBN/img_by_name/x3" / parts[2], "image/png")
+            elif len(parts) == 3 and parts[:2] == ["assets", "map"] and re.fullmatch(r"\d+", parts[2]):
+                path = ROOT.parent / "Server" / "resources" / "map" / parts[2]
+                data = path.read_bytes() if path.is_file() else b""
+                if len(data) < 2 or not data[0] or not data[1] or len(data) < 2 + data[0] * data[1]:
+                    self._json(404, {"error": "Chưa có địa hình map; hiển thị tọa độ trực tiếp"})
+                else:
+                    self._json(200, {"width": data[0], "height": data[1], "tiles": list(data[2:2 + data[0] * data[1]])})
+            elif len(parts) == 4 and parts[:2] == ["assets", "tile"] and parts[2].isdigit() and re.fullmatch(r"\d+\.png", parts[3]):
+                self._asset(ROOT.parent / "Server" / "resources" / "normal" / "data" / "3" / "x3" / "t" /
+                            f"{parts[2]}${parts[3]}", "image/png")
+            elif len(parts) == 3 and parts[:2] == ["assets", "tileset"] and re.fullmatch(r"\d+\.png", parts[2]):
+                self._asset(ROOT.parent / "Server" / "resources" / "normal" / "data" / "1" / "t" / parts[2], "image/png")
+            elif len(parts) == 3 and parts[:2] == ["assets", "monster"] and re.fullmatch(r"\d+\.(png|json)", parts[2]):
+                base = ROOT.parent / "Server" / "resources" / "normal"
+                self._asset(base / ("monster_data" if parts[2].endswith(".json") else "image/3/monster") / parts[2],
+                            "application/json" if parts[2].endswith(".json") else "image/png")
             elif len(parts) == 3 and parts[:2] == ["assets", "icon"] and re.fullmatch(r"\d+\.png", parts[2]):
                 icon_id = int(parts[2][:-4])
                 image = ROOT.parent / "Server" / "resources" / "normal" / "image" / "3" / "icon" / f"{icon_id}.png"
@@ -186,6 +221,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, MANAGER.all())
             elif len(parts) == 3 and parts[:2] == ["api", "bots"]:
                 self._json(200, MANAGER.get(parts[2]).snapshot(include_logs=True))
+            elif len(parts) == 4 and parts[:2] == ["api", "bots"] and parts[3] == "preview":
+                self._json(200, MANAGER.get(parts[2]).preview())
             elif parts == ["api", "health"]:
                 self._json(200, {"ok": True})
             elif parts in ([], ["index.html"]):
@@ -275,6 +312,8 @@ class Handler(BaseHTTPRequestHandler):
                     bot.request_box()
                 elif parts[3] == "filter-items":
                     bot.filter_bag()
+                elif parts[3] == "discard-items":
+                    bot.discard_items(self._body().get("items"))
                 elif parts[3] == "skip-quest":
                     bot.request_skip_quest()
                     if bot.config.mode == "farm":

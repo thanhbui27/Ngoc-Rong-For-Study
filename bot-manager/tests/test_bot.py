@@ -1030,6 +1030,120 @@ class ProtocolTests(unittest.TestCase):
 
 
 class InventoryTests(unittest.TestCase):
+    def selected_items(self, *slots):
+        return [{"slot": slot, "item_id": self.runner.bag_details[slot]["id"],
+                 "token": self.runner._item_token(self.runner.bag_details[slot]),
+                 "count": self.runner.bag_details[slot]["count"]} for slot in slots]
+
+    def test_manual_discard_waits_and_relocates_selected_set_items(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner.hp = self.runner.max_hp = 100
+        self.assertEqual(self.runner.discard_items(self.selected_items(2, 7)), 2)
+        self.runner._tick()
+        self.runner._send.assert_called_once_with(-43, bytes([1, 1, 2]))
+        self.runner._next_action = 0
+        self.runner._tick()
+        self.assertEqual(self.runner._send.call_count, 1)
+        self.runner._packet(-43, bytes([1, 1, 2]) + java_utf("Vứt?"))
+        self.runner._send.assert_called_with(-43, bytes([2, 1, 2]))
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, 265)))
+        self.runner._next_action = 0
+        self.runner._tick()
+        self.runner._send.assert_called_with(-43, bytes([1, 1, 0]))
+        self.runner._packet(-43, bytes([1, 1, 0]) + java_utf("Vứt?"))
+        self.runner._packet(-36, b"\x00\x00")
+        self.runner._next_action = 0
+        self.runner._tick()
+        self.assertFalse(self.runner._discarding)
+        self.assertIn("Đã bỏ xong", self.runner._item_feedback)
+
+    def test_manual_discard_validates_all_selections_before_sending(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        entries = self.selected_items(2, 7)
+        entries[1]["count"] = 99
+        with self.assertRaises(ValueError):
+            self.runner.discard_items(entries)
+        self.assertFalse(self.runner._discarding)
+        self.runner._send.assert_not_called()
+        entries = self.selected_items(2)
+        with self.assertRaises(ValueError):
+            self.runner.discard_items(entries + entries)
+        with self.assertRaises(ValueError):
+            self.runner.discard_items(None)
+        self.runner.map_id = 21
+        with self.assertRaisesRegex(ValueError, "ra khỏi nhà"):
+            self.runner.discard_items(entries)
+
+    def test_manual_discard_stops_on_timeout_and_reconnect(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner.discard_items(self.selected_items(2, 7))
+        self.runner._discard_step()
+        with self.assertRaisesRegex(ValueError, "Đang bỏ"):
+            self.runner.item_action("equip", "bag", 21, 7)
+        self.runner._pending_item_action["deadline"] = 0
+        self.runner._next_action = 0
+        self.runner._tick()
+        self.assertFalse(self.runner._discarding)
+        self.assertFalse(self.runner._discard_queue)
+        self.runner.discard_items(self.selected_items(2))
+        self.runner._reset_session()
+        self.assertFalse(self.runner._discarding)
+        self.assertFalse(self.runner._discard_queue)
+
+    def test_manual_discard_ignores_unrelated_bag_sort_until_confirmation(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner.discard_items(self.selected_items(2, 7))
+        self.runner._discard_step()
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, 129), (1, 21, 265)))
+        self.assertIsNotNone(self.runner._pending_item_action)
+        self.runner._packet(-43, bytes([1, 1, 2]) + java_utf("Vứt?"))
+        self.assertFalse(self.runner._discarding)
+        self.runner._send.assert_called_once()
+
+    def test_manual_discard_stack_uses_entire_selected_quantity(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 13, None)))
+        self.runner.bag_details[2]["count"] = 10
+        self.runner.discard_items(self.selected_items(2))
+        self.runner._discard_step()
+        self.runner._packet(-43, bytes([1, 1, 2]) + java_utf("Vứt?"))
+        self.runner._packet(-36, b"\x00\x00")
+        self.assertIsNone(self.runner._pending_item_action)
+        self.runner._discard_step()
+        self.assertFalse(self.runner._discarding)
+
+    def test_discard_items_http_endpoint_queues_only_selected_slots(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        manager = Mock()
+        manager.get.return_value = self.runner
+        server = LocalServer(("127.0.0.1", 0), Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            endpoint = f"http://127.0.0.1:{server.server_port}/api/bots/{self.runner.id}/discard-items"
+            with patch.object(app, "MANAGER", manager):
+                request = urllib.request.Request(endpoint,
+                    data=json.dumps({"items": self.selected_items(7)}).encode(),
+                    headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(request) as response:
+                    snapshot = json.load(response)
+            self.assertTrue(snapshot["discarding"])
+            self.assertEqual([row["slot"] for row in self.runner._discard_queue], [7])
+            self.runner._send.assert_not_called()
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
     def test_live_parts_render_appearance_missing_from_seed(self):
         frames = [[[200, -2, 3]] * 3, [[201, 1, -1]] * 17, [[202, 0, 2]] * 14]
         block = struct.pack(">H", 3) + b"".join(bytes([kind]) + b"".join(
@@ -1263,6 +1377,80 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(len(self.runner.box_details), 1)
         self.assertEqual(len(self.runner.worn_details), 1)
 
+    def test_full_bag_automatically_queues_existing_filter_rules(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner.hp = self.runner.max_hp = 100
+        rows = ((0, 21, None), (1, 21, 129), (2, 21, 265),
+                (3, 37, [(107, 3)]), (4, 13, None), (5, 73, None), (6, 21, [(999, 0)]))
+        self.runner._packet(-36, b"\x00" + self.inventory(*rows))
+        self.runner._tick()
+        self.assertTrue(self.runner._filtering)
+        self.assertEqual(len(self.runner._filter_queue), 1)
+        self.assertIn("Hành trang đầy", self.runner.action)
+        self.runner._next_action = 0
+        self.runner._tick()
+        self.runner._send.assert_called_once_with(-43, bytes([1, 1, 0]))
+
+    def test_full_bag_filter_waits_for_capacity_and_empty_slots(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner.hp = 100
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, None)))
+        for capacity in (0, 60):
+            self.runner.bag_capacity = capacity
+            self.assertFalse(self.runner._auto_filter_full_bag(100))
+        self.assertFalse(self.runner._filtering)
+        self.runner._send.assert_not_called()
+
+    def test_full_bag_with_only_protected_items_is_not_repeatedly_scanned(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner.hp = 100
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, 129), (1, 37, [(107, 1)])))
+        with patch.object(self.runner, "filter_bag", wraps=self.runner.filter_bag) as filter_bag:
+            self.assertFalse(self.runner._auto_filter_full_bag(100))
+            self.assertFalse(self.runner._auto_filter_full_bag(101))
+            self.assertFalse(self.runner._auto_filter_full_bag(131))
+            filter_bag.assert_called_once()
+        self.runner._send.assert_not_called()
+        self.assertIn("không có trang bị thường", self.runner._item_feedback)
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, None), (1, 37, [(107, 1)])))
+        self.assertTrue(self.runner._auto_filter_full_bag(162))
+
+    def test_full_bag_filter_defers_while_busy_or_in_house(self):
+        self.runner._ready = True
+        self.runner.hp = 100
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, None)))
+        self.runner.map_id = 21
+        self.assertFalse(self.runner._auto_filter_full_bag(100))
+        self.runner.map_id = 1
+        for attribute, value in (("_discarding", True), ("_filtering", True),
+                                 ("_trade_phase", 1), ("_pending_item_action", {"deadline": 200}),
+                                 ("_pending_loot", {"deadline": 200}), ("hp", 0)):
+            previous = getattr(self.runner, attribute)
+            setattr(self.runner, attribute, value)
+            self.assertFalse(self.runner._auto_filter_full_bag(100), attribute)
+            setattr(self.runner, attribute, previous)
+        self.assertTrue(self.runner._auto_filter_full_bag(100))
+
+    def test_full_bag_filter_timeout_does_not_restart_same_batch(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner.hp = 100
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, None)))
+        self.assertTrue(self.runner._auto_filter_full_bag(100))
+        self.runner._filter_bag_step()
+        self.runner._pending_item_action["deadline"] = 0
+        self.runner._next_action = 0
+        self.runner._tick()
+        self.assertFalse(self.runner._filtering)
+        self.assertFalse(self.runner._auto_filter_full_bag(time.monotonic() + 31))
+        self.assertEqual(sum(call.args[0] == -43 for call in self.runner._send.call_args_list), 1)
+        self.runner._reset_session()
+        self.assertIsNone(self.runner._full_bag_filter_state)
+        self.assertEqual(self.runner._full_bag_filter_due, 0)
+
     def test_batch_filter_waits_for_deletion_and_relocates_after_bag_sort(self):
         self.runner._ready = True
         self.runner.map_id = 1
@@ -1482,6 +1670,104 @@ class InventoryTests(unittest.TestCase):
 
 
 class CombatTests(unittest.TestCase):
+    def test_preview_reads_live_mount_frame_counts_once_per_server(self):
+        with patch.dict(self.runner._item_catalog, {"named": {}, "items": {3093:{"type":24, "part":44}}}):
+            self.runner.worn_details = {9:{"id":3093}}
+            first = self.runner.preview()
+            self.assertEqual(first["named"]["mount_44_0"], 0)
+            self.assertEqual([command for command, _ in self.sent], [66, 66])
+            self.runner._packet(66, java_utf("mount_44_0") + bytes([4]))
+            second = self.runner.preview()
+            self.assertEqual(second["named"]["mount_44_0"], 4)
+            self.assertEqual(len(self.sent), 2)
+
+    def test_preview_tracks_companions_pet_follow_back_and_map_reset(self):
+        self.runner.player_id = 50
+        actor_id = 50 - 1000000
+        actor = (struct.pack(">iiBBBBBh", actor_id, -1, 1, 0, 0, 0, 0, 64) + java_utf("# ")
+                 + struct.pack(">iihhBBhh", 100, 100, 57, 58, 255, 1, 80, 100))
+        self.runner._packet(-5, actor)
+        self.runner._packet(-7, struct.pack(">ihh", actor_id, 90, 100))
+        pet = struct.pack(">iBhBB", 50, 1, 1000, 1, 3) + bytes([0, 1, 2]) + struct.pack(">hh", 32, 32)
+        self.runner._packet(31, pet)
+        self.runner._packet(-64, struct.pack(">iB", 50, 125))
+        self.assertIn((-63, bytes([125])), self.sent)
+        self.runner._packet(-63, bytes([125, 2]) + struct.pack(">hh", 100, 101))
+        scene = self.runner.preview()
+        self.assertTrue(scene["actors"][0]["companion"])
+        self.assertEqual(scene["actors"][0]["x"], 90)
+        self.assertEqual(len(scene["actors"][0]["parts"]), 3)
+        self.assertEqual(scene["pet_follow"]["frames"], [0, 1, 2])
+        self.assertEqual(scene["back_frames"], [100, 101])
+        self.runner._packet(-24, map_payload())
+        self.assertEqual(self.runner.preview()["actors"], [])
+        self.runner._reset_session()
+        self.assertIsNone(self.runner.preview()["pet_follow"])
+        self.assertEqual(self.runner.preview()["back"], 255)
+
+    def test_animation_catalog_reuses_client_pose_skill_and_collision_tables(self):
+        from routes import preview_animations
+        data = preview_animations()
+        self.assertEqual(len(data["poses"]), 33)
+        self.assertNotEqual(data["poses"][0], data["poses"][3])
+        self.assertTrue(data["skills"][0][0])
+        self.assertTrue(data["effects"])
+        self.assertTrue(data["collision"][1])
+        self.assertEqual(data["named"]["mount_11_0"], 12)
+        self.runner.mobs = {0: Mob(0, 1, 1, 100, 100, 200, 200, 5, 0)}
+        self.tick(100)
+        attack = self.runner.preview()["attack"]
+        self.assertEqual(attack["skill"], 0)
+        self.assertEqual(attack["target"], 0)
+        self.assertEqual(attack["age"], 0)
+
+    def test_preview_tracks_live_combat_without_credentials_or_logs(self):
+        self.runner._packet(-24, map_payload()[:2] + bytes([3]) + map_payload()[3:])
+        self.assertEqual(self.runner.preview()["tile_set"], 3)
+        self.runner._focused_mob = 0
+        self.runner.items[12] = ItemMap(12, 13, 120, 200, self.runner.player_id)
+        scene = self.runner.preview()
+        self.assertEqual(scene["target"], 0)
+        self.assertEqual(scene["mobs"][0]["hp"], 100)
+        self.assertEqual(scene["items"][0]["map_id"], 12)
+        self.assertNotIn("password", scene)
+        self.assertNotIn("logs", scene)
+        self.runner._packet(-9, struct.pack(">Bi", 0, 25))
+        self.assertEqual(self.runner.preview()["mobs"][0]["hp"], 25)
+        self.assertEqual(scene["mobs"][0]["hp"], 100)  # Previous frame stays immutable.
+        self.runner._packet(-12, bytes(7))
+        self.assertIsNone(self.runner.preview()["target"])
+        self.assertEqual(self.runner.preview()["mobs"][0]["hp"], 0)
+        self.runner._packet(-13, struct.pack(">BBBi", 0, 1, 0, 100))
+        self.assertEqual(self.runner.preview()["mobs"][0]["hp"], 100)
+        self.runner._reset_session()
+        self.assertEqual(self.runner.preview()["map_id"], -1)
+        self.assertEqual(self.runner.preview()["mobs"], [])
+
+    def test_preview_api_and_local_map_assets(self):
+        server = LocalServer(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        manager = Mock()
+        manager.get.return_value = self.runner
+        url = f"http://127.0.0.1:{server.server_port}"
+        with patch.object(app, "MANAGER", manager):
+            with urllib.request.urlopen(url + "/api/bots/test/preview") as response:
+                self.assertEqual(json.load(response)["id"], self.runner.id)
+            with urllib.request.urlopen(url + "/assets/map/1") as response:
+                terrain = json.load(response)
+                self.assertEqual(len(terrain["tiles"]), terrain["width"] * terrain["height"])
+            for asset in ("/assets/tile/1/1.png", "/assets/monster/1.png", "/assets/monster/1.json", "/app.js",
+                          "/api/preview/animations", "/assets/named/mount_11_0.png", "/assets/background/b00.png"):
+                with urllib.request.urlopen(url + asset) as response:
+                    self.assertEqual(response.status, 200)
+            for asset in ("/assets/map/999999", "/assets/monster/..%2Fapp.py"):
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    urllib.request.urlopen(url + asset)
+                self.assertEqual(error.exception.code, 404)
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -1518,6 +1804,7 @@ class CombatTests(unittest.TestCase):
             4: Mob(4, 1, 1, 100, 100, 5000, 5000, 5, 0),
         }
         self.tick(100)
+        self.assertEqual(self.runner.preview()["attack_seq"], 1)
         self.assertEqual(self.sent, [(-7, b"\x00" + struct.pack(">hh", 200, 180)),
                                      (34, struct.pack(">h", 0)), (54, b"\x01")])
         # A newly closer mob must not steal focus during a fight.

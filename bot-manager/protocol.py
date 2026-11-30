@@ -288,6 +288,13 @@ def parse_player(payload: bytes) -> dict:
             result["box_details"] = {}
             result["box_slots"] = {}
             read_items(reader, result["box_slots"], result["box_details"], capacity=result["box_capacity"])
+            if reader.pos < len(payload):
+                reader.raw(reader.u16() * 4)  # head/avatar pairs
+                reader.raw(12)  # notifier parts, fusion, clock and member badge
+                result["aura_id"] = reader.i16()
+                result["set_effect_id"] = reader.i8()
+                if reader.pos + 2 <= len(payload):
+                    result["hat_id"] = reader.i16()
     except ValueError:
         pass
     return result
@@ -311,7 +318,7 @@ def parse_stats(payload: bytes) -> dict:
 def parse_map(payload: bytes) -> dict:
     reader = Reader(payload)
     map_id = reader.u8()
-    reader.raw(4)
+    planet, tile_set, background, map_type = reader.u8(), reader.u8(), reader.u8(), reader.u8()
     name = reader.utf()
     zone = reader.u8()
     x, y = reader.i16(), reader.i16()
@@ -348,7 +355,22 @@ def parse_map(payload: bytes) -> dict:
             reader.raw(2)
         items[item_map_id] = ItemMap(item_map_id, item_id, item_x, item_y, owner)
     return dict(map_id=map_id, map_name=name, zone=zone, x=x, y=y,
+                planet=planet, tile_set=tile_set, background=background, map_type=map_type,
                 waypoints=waypoints, mobs=mobs, npcs=npcs, items=items)
+
+
+def parse_actor(reader: Reader) -> dict:
+    """The -5 / -30,7 actor header shared by players, bosses and mini pets."""
+    actor_id = reader.i32()
+    reader.i32()  # clan
+    reader.raw(4)  # level, invisible, PK, class
+    gender, head = reader.u8(), reader.i16()
+    name = reader.utf()
+    hp, max_hp, body, leg, back = reader.i32(), reader.i32(), reader.i16(), reader.i16(), reader.u8()
+    reader.u8()  # pet marker
+    x, y = reader.i16(), reader.i16()
+    return dict(id=actor_id, gender=gender, head=head, body=body, leg=leg,
+                name=name, hp=hp, max_hp=max_hp, back=back, x=x, y=y)
 
 
 def parse_task(payload: bytes) -> dict:

@@ -1,4 +1,33 @@
 :root { color-scheme: light; font: 14px/1.45 Tahoma, Segoe UI, system-ui, sans-serif; background:#f5e8ce; color:#503b28; }
+.preview-panel { overflow:hidden; margin-bottom:18px; }
+.preview-head,.preview-foot { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 16px; flex-wrap:wrap; }
+.preview-head h2 { margin:0 0 3px; font-size:18px; }
+.preview-head small,.preview-hint { color:#79674f; }
+.preview-tools { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.preview-tools label { display:flex; align-items:center; gap:5px; }
+.preview-screen { position:relative; background:#8ebbc3; border-block:1px solid #a98b67; }
+.preview-hud { position:absolute; inset:14px 16px auto; z-index:1; display:flex; align-items:flex-start; justify-content:space-between; gap:14px; pointer-events:none; color:#fff6dc; text-shadow:0 1px 2px #182f39; }
+.preview-hud>div { border:1px solid #f4df984d; border-radius:9px; padding:10px 12px; background:linear-gradient(125deg,#182f39e8,#213f43c9); box-shadow:0 4px 16px #172d3930; backdrop-filter:blur(6px); }
+.preview-hud strong { display:block; font-size:15px; margin:3px 0 7px; }
+.preview-live { font-size:9px; letter-spacing:.12em; color:#b4e6bc; }
+.preview-hud-bar { position:relative; overflow:hidden; width:190px; height:15px; margin-top:4px; border:1px solid #ffffff40; border-radius:3px; background:#142b33; }
+.preview-hud-bar span { display:block; height:100%; transition:width .2s; background:linear-gradient(90deg,#b24539,#eb8b62); }
+.preview-hud-bar.ki span { background:linear-gradient(90deg,#3a7497,#7ccbe4); }
+.preview-hud-bar b { position:absolute; inset:0; text-align:center; font-size:9px; line-height:13px; }
+.preview-hud .preview-hud-right { align-self:flex-start; max-width:230px; text-align:right; }
+.preview-hud-right>span { display:block; font-size:12px; font-weight:bold; color:#f4dc98; }
+.preview-hud-right small { display:block; margin-top:4px; font-size:10px; line-height:1.5; color:#d6e2ce; }
+.preview-panel:fullscreen { width:100vw; height:100vh; display:flex; flex-direction:column; background:#ece6da; border-radius:0; }
+.preview-panel:fullscreen .preview-screen { flex:1; min-height:0; }
+.preview-panel:fullscreen #bot-preview { height:100%; }
+.preview-panel:fullscreen .preview-hint { display:none; }
+@media(max-width:700px) { .preview-hud { inset:8px 8px auto; gap:8px; } .preview-hud>div { padding:7px 8px; } .preview-hud-bar { width:135px; } .preview-hud .preview-hud-right { max-width:145px; } }
+#bot-preview { display:block; width:100%; height:clamp(300px,52vh,560px); image-rendering:pixelated; }
+.preview-message { position:absolute; inset:0; display:grid; place-items:center; padding:24px; text-align:center; color:#fff8df; background:#23352d88; font-weight:bold; pointer-events:none; }
+.preview-foot { align-items:flex-start; font-size:12px; }
+.preview-foot span { flex:1 1 240px; overflow-wrap:anywhere; }
+.preview-foot strong { color:#836222; }
+.preview-hint { margin:0; padding:0 16px 14px; font-size:11px; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; min-width:280px; }
@@ -248,3 +277,10 @@ button:focus-visible,summary:focus-visible { outline:2px solid #4d7139; outline-
 
 .item-icon-fallback { display:grid; place-items:center; min-width:0; padding:3px; color:#684e31; font-size:10px; overflow-wrap:anywhere; }
 .inspector-heading .item-icon-fallback { flex:none; width:52px; height:52px; background:#c4b99f; border-radius:4px; }
+
+.bag-selection-tools { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 0; color:#684e31; font-size:11px; }
+.bag-selection-tools>small { flex-basis:100%; line-height:1.5; }
+.bag-selection-tools .button { padding:5px 7px; font-size:11px; }
+.slot-check { position:absolute; z-index:1; top:0; left:0; width:17px; height:17px; display:grid; place-items:center; border:1px solid #7b6448; border-radius:3px; background:#fff8e9; color:#fff; font-size:13px; }
+.batch-selected .slot-check { background:#3d743c; border-color:#28512b; }
+button.item-slot.batch-selected { outline:3px solid #3d743c; outline-offset:-3px; }

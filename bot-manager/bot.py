@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, field
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from protocol import ItemMap, Reader, Wire, java_utf, parse_item_update, parse_map, parse_part_update, parse_player, parse_shop, parse_stats, parse_task, read_items
+from protocol import ItemMap, Reader, Wire, java_utf, parse_actor, parse_item_update, parse_map, parse_part_update, parse_player, parse_shop, parse_stats, parse_task, read_items
 from movement import MovementUtility
 from routes import Routes
 from storage import ConfigStore
@@ -134,6 +134,14 @@ class BotRunner:
         self.character = ""
         self.map_id = -1
         self.map_name = ""
+        self.tile_set = 0
+        self.background = 0
+        self._attack_seq = 0
+        self._last_attack: dict = {}
+        self._actors: dict[int, dict] = {}
+        self._pet_follow: dict | None = None
+        self._back_id = 255
+        self.aura_id = self.set_effect_id = self.hat_id = -1
         self.zone = -1
         self.home_map = -1
         self.x = self.y = 0
@@ -156,6 +164,10 @@ class BotRunner:
         self._pending_loot: dict | None = None
         self._filter_queue: deque[str] = deque()
         self._filtering = False
+        self._full_bag_filter_due = 0.0
+        self._full_bag_filter_state = None
+        self._discard_queue: deque[dict] = deque()
+        self._discarding = False
         self._item_feedback = ""
         self.shop: dict = {}
         self.task: dict = {}
@@ -301,6 +313,7 @@ class BotRunner:
                 "task_title": self._task_title(), "task_count": self.task.get("count", 0),
                 "bag": dict(self.bag), "bag_details": self._named_items(self.bag_details, self._item_catalog),
                 "filtering": self._filtering,
+                "discarding": self._discarding,
                 "box_details": self._named_items(self.box_details, self._item_catalog), "worn_details": self._named_items(self.worn_details, self._item_catalog),
                 "item_feedback": self._item_feedback,
                 "shop_item": self.config.shop_item,
@@ -339,6 +352,65 @@ class BotRunner:
                 "icon_id": template.get("icon_id", ROUTES.item_icon_ids.get(item_id, -1)), "options": options}
         return result
 
+    def preview(self) -> dict:
+        """Small live scene, requested only for the bot being watched."""
+        with self._lock:
+            result = {
+                "id": self.id, "status": self.status, "ready": self._ready,
+                "map_id": self.map_id, "map_name": self.map_name, "zone": self.zone,
+                "tile_set": self.tile_set, "background": self.background, "x": self.x, "y": self.y,
+                "name": self.character or self.config.name, "action": self.action,
+                "hp": self.hp, "max_hp": self.max_hp, "mp": self.mp, "max_mp": self.max_mp,
+                "character_layers": ROUTES.character_layers(self.head_id, self.gender, self.worn_details,
+                                                            self.appearance, self._item_catalog),
+                "target": self._focused_mob, "attack_seq": self._attack_seq,
+                "attack": dict(self._last_attack, age=max(0, time.monotonic() - self._last_attack.get("at", 0))),
+                "parts": ROUTES.character_parts(self.head_id, self.gender, self.worn_details, self.appearance, self._item_catalog),
+                "back": self._back_id, "back_frames": self._item_catalog.get("flags", {}).get(self._back_id, []),
+                "aura": self.aura_id, "set_effect": self.set_effect_id, "hat": self.hat_id,
+                "pet_follow": dict(self._pet_follow) if self._pet_follow else None,
+                "equipment": [{"slot": slot, "id": item["id"],
+                               "name": self._item_catalog["items"].get(item["id"], {}).get("name", ROUTES.item_names.get(item["id"], "")),
+                               "type": self._item_catalog["items"].get(item["id"], {}).get("type", ROUTES.item_types.get(item["id"], -1)),
+                               "part": self._item_catalog["items"].get(item["id"], {}).get("part", ROUTES.item_parts.get(item["id"], -1))}
+                              for slot, item in self.worn_details.items()],
+                "actors": [{**actor, "parts": ROUTES.character_parts(actor["head"], actor["gender"], {},
+                            (actor["head"], actor["body"], actor["leg"]), self._item_catalog),
+                            "companion": actor["id"] in (-self.player_id, self.player_id - 1000000)}
+                           for actor in tuple(self._actors.values())],
+                "mobs": [{**asdict(mob), "name": ROUTES.mob_names.get(mob.template_id, f"Quái #{mob.template_id}")}
+                         for mob in self.mobs.values()],
+                "npcs": [{"id": npc_id, "x": pos[0], "y": pos[1],
+                          "name": ROUTES.npc_names.get(npc_id, f"NPC #{npc_id}"),
+                          "parts": ROUTES.character_parts(-1, 0, {}, ROUTES.npc_parts.get(npc_id, (-1, 57, 58)), self._item_catalog)}
+                         for npc_id, pos in self.npcs.items()],
+                "items": [{**asdict(item), "icon_id": self._item_catalog["items"].get(item.template_id, {}).get(
+                            "icon_id", ROUTES.item_icon_ids.get(item.template_id, -1))}
+                          for item in tuple(self.items.values())],
+                "waypoints": [dict(point, bounds=list(point["bounds"])) for point in self.waypoints],
+            }
+        names = []
+        for item in result["equipment"]:
+            if item["type"] in (23, 24) and item["part"] >= 0:
+                names.extend(f"mount_{item['part']}_{layer}" for layer in (0, 1))
+        for field, prefix in (("aura", "aura"), ("set_effect", "set_eff"), ("hat", "hat_sau"), ("hat", "hat_truoc")):
+            if result[field] >= 0:
+                names.extend([f"{prefix}_{result[field]}"] if field == "hat" else
+                             [f"{prefix}_{result[field]}_{layer}" for layer in (0, 1)])
+        cache = self._item_catalog.setdefault("named", {})
+        for name in names:
+            with ITEM_CATALOG_LOCK:
+                request = name not in cache and result["ready"] and result["status"] == "running"
+                if request:
+                    cache[name] = 0
+            if request:
+                try:
+                    self._send(66, java_utf(name))
+                except (OSError, ConnectionError):
+                    cache.pop(name, None)
+        result["named"] = {name: cache.get(name, 0) for name in names}
+        return result
+
     @staticmethod
     def _item_token(item: dict) -> str:
         identity = (item["id"], sorted((opt["id"], opt["param"]) for opt in item.get("options", [])))
@@ -374,6 +446,7 @@ class BotRunner:
             self._travel_last_distance = 0
             self._empty_maps.clear()
             self._focused_mob = None
+            self._clear_preview()
             self._mob_attack_watch.clear()
             self._skill_ready_at.clear()
             self._pick_retry_at.clear()
@@ -428,6 +501,10 @@ class BotRunner:
             self._pending_loot = None
             self._filter_queue.clear()
             self._filtering = False
+            self._full_bag_filter_due = 0.0
+            self._full_bag_filter_state = None
+            self._discard_queue.clear()
+            self._discarding = False
             self.status = "connecting"
             self.error = ""
             self._thread = threading.Thread(target=self._run, name=f"Bot-{self.id}", daemon=True)
@@ -469,8 +546,10 @@ class BotRunner:
         self.log(f"Mời giao dịch trống với player {self.config.trade_partner}")
 
     def item_action(self, action: str, location: str, item_id: int,
-                    slot: int | None = None, token: str | None = None) -> None:
+                    slot: int | None = None, token: str | None = None, *, _batch: bool = False) -> None:
         with self._lock:
+            if self._discarding and not _batch:
+                raise ValueError("Đang bỏ vật phẩm đã chọn; hãy chờ xử lý xong")
             if self.status != "running":
                 raise ValueError("Bot phải đang chạy để thao tác vật phẩm")
             now = time.monotonic()
@@ -517,6 +596,10 @@ class BotRunner:
                 self._item_feedback = "Đã gửi yêu cầu; chờ server phản hồi."
                 self._pending_item_action = {"action": action, "item": item,
                     "where": 1, "slot": slot, "deadline": now + 8}
+                if _batch:
+                    self._pending_item_action["batch_total"] = sum(
+                        row["count"] for row in self.bag_details.values()
+                        if self._item_token(row) == self._item_token(item))
                 self._send(-43, bytes([0 if action == "use" else 1, 1, slot]))
                 self.log(f"{'Dùng' if action == 'use' else 'Bỏ'} {label}")
             else:
@@ -565,13 +648,68 @@ class BotRunner:
                     "bag_seen": False, "deadline": now + 4}
             self._send(-20, struct.pack(">H", item.map_id))
 
+    def discard_items(self, selections: list[dict]) -> int:
+        with self._lock:
+            if self.status != "running" or not self._ready:
+                raise ValueError("Bot phải vào game trước khi bỏ đồ")
+            if self.map_id in (21, 22, 23):
+                raise ValueError("Hãy đưa bot ra khỏi nhà trước khi bỏ đồ")
+            if self._discarding or self._filtering or self._pending_item_action or self._pending_loot:
+                raise ValueError("Bot đang xử lý vật phẩm; hãy chờ xong rồi bỏ đồ")
+            if not isinstance(selections, list) or not 1 <= len(selections) <= 60:
+                raise ValueError("Chọn từ 1 đến 60 ô trong hành trang")
+            queue, slots = [], set()
+            for entry in selections:
+                if not isinstance(entry, dict) or type(entry.get("slot")) is not int:
+                    raise ValueError("Ô vật phẩm không hợp lệ")
+                slot = entry["slot"]
+                item = self.bag_details.get(slot)
+                if slot in slots or item is None or entry.get("item_id") != item["id"] \
+                        or entry.get("token") != self._item_token(item) or entry.get("count") != item["count"]:
+                    raise ValueError("Vật phẩm đã thay đổi hoặc ô bị chọn trùng; hãy chọn lại")
+                slots.add(slot)
+                queue.append({"token": self._item_token(item), "count": item["count"], "slot": slot})
+            self._discard_queue = deque(queue)
+            self._discarding = True
+            self._item_feedback = f"Đang bỏ lần lượt {len(queue)} ô đã chọn (toàn bộ số lượng trong mỗi ô)"
+            self.log(self._item_feedback)
+            self._next_action = 0
+            return len(queue)
+
+    def _stop_discard(self, message: str) -> None:
+        self._discard_queue.clear()
+        self._discarding = False
+        self._item_feedback = message
+        self.log(message)
+
+    def _discard_step(self) -> None:
+        with self._lock:
+            if not self._discard_queue:
+                self._stop_discard("Đã bỏ xong các ô đã chọn")
+                return
+            if self.map_id in (21, 22, 23) or self.hp <= 0:
+                self._stop_discard("Đã dừng bỏ đồ: nhân vật đang ở nhà hoặc đã chết")
+                return
+            entry = self._discard_queue.popleft()
+            matches = [item for item in self.bag_details.values()
+                       if self._item_token(item) == entry["token"] and item["count"] == entry["count"]]
+            # The bag may be sorted after each removal. Only continue when the
+            # remaining identity is unambiguous, or its original slot still matches.
+            item = next((item for item in matches if item["slot"] == entry["slot"]), None)
+            if item is None and len(matches) == 1:
+                item = matches[0]
+            if item is None:
+                self._stop_discard("Đã dừng bỏ đồ: ô đã thay đổi hoặc không xác định chắc chắn vật phẩm")
+                return
+            self.item_action("throw", "bag", item["id"], item["slot"], entry["token"], _batch=True)
+
     def filter_bag(self) -> int:
         with self._lock:
             if self.status != "running" or not self._ready:
                 raise ValueError("Bot phải vào game trước khi lọc đồ")
             if self.map_id in (21, 22, 23):
                 raise ValueError("Hãy đưa bot ra khỏi nhà trước khi lọc đồ")
-            if self._filtering or self._pending_item_action or self._pending_loot:
+            if self._discarding or self._filtering or self._pending_item_action or self._pending_loot:
                 raise ValueError("Bot đang xử lý vật phẩm; hãy chờ xong rồi lọc đồ")
             self._filter_queue = deque(self._item_token(item) for item in self.bag_details.values()
                 if ROUTES.item_types.get(item["id"]) in (0, 1, 2, 3, 4)
@@ -583,6 +721,30 @@ class BotRunner:
             self.log(self._item_feedback)
             self._next_action = 0
             return count
+
+    def _auto_filter_full_bag(self, now: float) -> bool:
+        with self._lock:
+            if self.bag_capacity <= 0 or len(self.bag_details) < self.bag_capacity:
+                self._full_bag_filter_state = None
+                return False
+            if (now < self._full_bag_filter_due or not self._ready or self.status != "running"
+                    or self.hp <= 0 or self.map_id < 0 or self.map_id in (21, 22, 23)
+                    or self._discarding or self._filtering or self._pending_item_action
+                    or self._pending_loot or self._trade_phase):
+                return False
+            self._full_bag_filter_due = now + 30
+            state = (self.bag_capacity, tuple(sorted(
+                (slot, self._item_token(item), item["count"]) for slot, item in self.bag_details.items())))
+            if state == self._full_bag_filter_state:
+                return False
+            self._full_bag_filter_state = state
+            count = self.filter_bag()
+            if count:
+                self.set_action(f"Hành trang đầy: tự lọc {count} trang bị thường")
+                return True
+            self._item_feedback = "Hành trang đầy; không có trang bị thường để lọc, giữ đồ set/sao và vật phẩm khác"
+            self.log(self._item_feedback)
+            return False
 
     def _filter_bag_step(self) -> bool:
         with self._lock:
@@ -667,6 +829,7 @@ class BotRunner:
         self.log(f"Yêu cầu bỏ qua nhiệm vụ {task_id}; bot sẽ về nhà trước")
 
     def _reset_session(self) -> None:
+        self._clear_preview()
         self._ready = self._client_ok = self._finish_sent = False
         self._auth_phase = ""
         self._registration_checked = False
@@ -725,6 +888,10 @@ class BotRunner:
         self._pending_loot = None
         self._filter_queue.clear()
         self._filtering = False
+        self._full_bag_filter_due = 0.0
+        self._full_bag_filter_state = None
+        self._discard_queue.clear()
+        self._discarding = False
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -801,6 +968,10 @@ class BotRunner:
                     self._login()
             elif command == -87:
                 self._item_catalog["parts"] = parse_part_update(payload)
+            elif command == 66:
+                name, count = reader.utf(), reader.u8()
+                if name in self._item_catalog.get("named", {}):
+                    self._item_catalog["named"][name] = count
             elif command == -28:
                 kind = reader.u8()
                 if kind == 4 and not self._finish_sent:
@@ -836,6 +1007,10 @@ class BotRunner:
                 data = parse_map(payload)
                 with self._lock:
                     self.map_id, self.map_name, self.zone = data["map_id"], data["map_name"], data["zone"]
+                    self.tile_set = data["tile_set"]
+                    self.background = data["background"]
+                    self._actors.clear()
+                    self._last_attack = {}
                     if self.home_map < 0:
                         self.home_map = self.map_id
                     self.x, self.y = data["x"], data["y"]
@@ -875,6 +1050,9 @@ class BotRunner:
                     self.x, self.y = reader.i16(), reader.i16()
             elif command == -7:
                 moving_id, moving_x, moving_y = reader.i32(), reader.i16(), reader.i16()
+                with self._lock:
+                    if moving_id in self._actors:
+                        self._actors[moving_id] = dict(self._actors[moving_id], x=moving_x, y=moving_y)
                 if moving_id == self._karin_boss_id:
                     self._karin_boss_pos = (moving_x, moving_y)
                 elif moving_id == -10251003 - self.player_id:
@@ -958,6 +1136,32 @@ class BotRunner:
                         self.mobs[mob_id].boss_level = level
             elif command == -5:
                 self._quest_boss_player_packet(reader)
+            elif command == -6:
+                with self._lock:
+                    self._actors.pop(reader.i32(), None)
+            elif command == 31:
+                owner, active = reader.i32(), reader.u8()
+                if owner == self.player_id:
+                    pet = None
+                    if active:
+                        icon, mode = reader.i16(), reader.u8()
+                        frames = list(reader.raw(reader.u8()))
+                        width, height = reader.i16(), reader.i16()
+                        if icon >= 0:
+                            pet = dict(icon=icon, frames=frames, width=width, height=height)
+                    with self._lock:
+                        self._pet_follow = pet
+            elif command == -64:
+                owner, back = reader.i32(), reader.u8()
+                if owner == self.player_id:
+                    self._back_id = back
+                flags = self._item_catalog.setdefault("flags", {})
+                if back < 201 and back not in flags:
+                    flags[back] = []
+                    self._send(-63, bytes([back]))
+            elif command == -63:
+                back, count = reader.u8(), reader.u8()
+                self._item_catalog.setdefault("flags", {})[back] = [reader.i16() for _ in range(count)]
             elif command == 68:
                 item_map_id, item_id = reader.u16(), reader.u16()
                 x, y, owner_id = reader.i16(), reader.i16(), reader.i32()
@@ -1011,7 +1215,15 @@ class BotRunner:
                     pending = self._pending_item_action
                     if pending and pending["action"] in ("use", "throw"):
                         current = details.get(pending["slot"])
-                        if (current is None or self._item_token(current) != self._item_token(pending["item"])
+                        if "batch_total" in pending:
+                            total = sum(item["count"] for item in details.values()
+                                        if self._item_token(item) == self._item_token(pending["item"]))
+                            if pending.get("accepted") and total == pending["batch_total"] - pending["item"]["count"]:
+                                self._pending_item_action = None
+                            elif total != pending["batch_total"]:
+                                self._pending_item_action = None
+                                self._stop_discard("Đã dừng bỏ đồ: số lượng vật phẩm thay đổi ngoài dự kiến")
+                        elif (current is None or self._item_token(current) != self._item_token(pending["item"])
                                 or current["count"] < pending["item"]["count"]):
                             self._pending_item_action = None
                     self._filter_picked_equipment()
@@ -1051,10 +1263,13 @@ class BotRunner:
                 if (pending and pending.get("where") == where and pending.get("slot") == slot
                         and time.monotonic() < pending["deadline"]):
                     current = self.bag_details.get(slot) if where == 1 else self.worn_details.get(slot)
-                    if current is None or self._item_token(current) != self._item_token(pending["item"]):
+                    if (current is None or self._item_token(current) != self._item_token(pending["item"])
+                            or "batch_total" in pending and current["count"] != pending["item"]["count"]):
                         self._pending_item_action = None
                         self._item_feedback = "Ô vật phẩm đã thay đổi; đã hủy xác nhận"
                         self.log(self._item_feedback)
+                        if self._discarding:
+                            self._stop_discard("Đã dừng bỏ đồ: vật phẩm thay đổi trước khi xác nhận")
                     elif ((kind, pending["action"]) in ((1, "throw"), (0, "use"))
                           and not pending.get("accepted")):
                         pending["accepted"] = True
@@ -1232,14 +1447,12 @@ class BotRunner:
             self.log(f"Đã học kỹ năng {ROUTES.skills_by_id.get(skill_id, {}).get('name', skill_id)}")
 
     def _quest_boss_player_packet(self, reader: Reader) -> None:
+        actor = parse_actor(reader)
+        with self._lock:
+            self._actors[actor["id"]] = actor
         if self.task.get("task_id") != 10 or self.task.get("index") not in (0, 1):
             return
-        player_id = reader.i32()
-        reader.raw(11)  # clan, level, invisibility, PK, gender and head
-        name = reader.utf()
-        reader.raw(8)  # HP and maximum HP
-        reader.raw(6)  # body, leg, flag and pet marker
-        x, y = reader.i16(), reader.i16()
+        player_id, name, x, y = actor["id"], actor["name"], actor["x"], actor["y"]
         signed_id = ((self.player_id + 128) % 256) - 128
         if (self.map_id == 46 and self.task.get("index") == 0
                 and player_id == -351003 - signed_id and name.casefold() == "karin"):
@@ -1252,6 +1465,13 @@ class BotRunner:
               and name.casefold() == "tàu pảy pảy"):
             self._tau_boss_pos = (x, y)
             self.log("Tàu Pảy Pảy đã xuất hiện ở Rừng Karin")
+
+    def _clear_preview(self) -> None:
+        self._actors.clear()
+        self._pet_follow = None
+        self._back_id = 255
+        self.aura_id = self.set_effect_id = self.hat_id = -1
+        self._last_attack = {}
 
     def _task_title(self) -> str:
         index = self.task.get("index", -1)
@@ -1302,11 +1522,17 @@ class BotRunner:
             self._filter_queue.clear()
             self._filtering = False
             self._item_feedback = "Hết thời gian chờ thao tác vật phẩm; hãy kiểm tra lại danh sách"
+            self._full_bag_filter_due = now + 30
+            if self._discarding:
+                self._stop_discard(self._item_feedback)
         if self._pending_loot:
             if now < self._pending_loot["deadline"]:
                 self._next_action = now + 0.12
                 return
             self._pending_loot = None
+        if self._discarding:
+            self._discard_step()
+            return
         if self._trade_phase:
             self.set_action("Giao dịch trống")
             if now >= self._trade_due:
@@ -1324,6 +1550,8 @@ class BotRunner:
             self._next_action = now + 5
             return
         if self._filtering and self._filter_bag_step():
+            return
+        if self._auto_filter_full_bag(now):
             return
         if self._skip_quest_id is not None:
             if self.task.get("task_id") != self._skip_quest_id:
@@ -1469,6 +1697,9 @@ class BotRunner:
         if watch is None or watch[0] != target.hp or stalled:
             self._mob_attack_watch[target.mob_id] = (target.hp, now)
         self._send(54, bytes([target.mob_id]))
+        self._attack_seq += 1
+        self._last_attack = {"seq": self._attack_seq, "skill": skill.get("id", (0, 14, 28)[self.gender]),
+                             "template": template, "target": target.mob_id, "at": now}
         self._skill_ready_at[template] = now + max(0.12, skill["cool_down"] / 1000 + 0.025)
         self.set_action(f"Đang đánh quái {mob_name} (ID {target.mob_id}, HP {target.hp})")
 

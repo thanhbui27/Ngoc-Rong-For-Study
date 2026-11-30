@@ -6,6 +6,9 @@ import re
 import json
 from collections import deque
 from pathlib import Path
+from functools import lru_cache
+
+from protocol import Reader
 
 SEED = Path(__file__).resolve().parent.parent / "ngocrong-clean.sql"
 ROW = re.compile(r"^\((\d+), '((?:''|[^'])*)', '[^']*', \d+, \d+, '([^']*)', '([^']*)'")
@@ -28,6 +31,7 @@ class Routes:
         self.farm_maps: set[int] = set()
         self.mob_names: dict[int, str] = {}
         self.npc_names: dict[int, str] = {}
+        self.npc_parts: dict[int, tuple[int, int, int]] = {}
         self.item_names: dict[int, str] = {}
         self.item_descriptions: dict[int, str] = {}
         self.item_types: dict[int, int] = {}
@@ -83,6 +87,7 @@ class Routes:
                             levels = []
                         for level in levels:
                             self.skills_by_id[int(level["id"])] = {
+                                "id": int(level["id"]),
                                 "gender": int(match.group(1)), "template_id": int(match.group(2)),
                                 "name": match.group(3).replace("''", "'"),
                                 "power_require": level.get("power_require", 0),
@@ -151,6 +156,9 @@ class Routes:
                     match = NPC_ROW.match(line)
                     if match:
                         self.npc_names[int(match.group(1))] = match.group(2).replace("''", "'")
+                        visual = re.match(r"^\(\d+, '(?:''|[^'])*', (-?\d+), (-?\d+), (-?\d+)", line)
+                        if visual:
+                            self.npc_parts[int(match.group(1))] = tuple(map(int, visual.groups()))
                     elif line.startswith("CREATE TABLE"):
                         in_npcs = False
                     continue
@@ -188,10 +196,9 @@ class Routes:
                     for hit in WAYPOINT.findall(match.group(3))
                 ]
 
-    def character_layers(self, head: int, gender: int, worn: dict,
-                         appearance: tuple[int, int, int] | None = None,
-                         catalog: dict | None = None) -> list[dict]:
-        # Use the same standing frames and anchors as Part Studio's preview.
+    def character_parts(self, head: int, gender: int, worn: dict,
+                        appearance: tuple[int, int, int] | None = None,
+                        catalog: dict | None = None) -> list[list]:
         parts = (catalog or {}).get("parts") or self.parts
         items = (catalog or {}).get("items", {})
         shirt, pants = worn.get(0, {}).get("id"), worn.get(1, {}).get("id")
@@ -202,9 +209,15 @@ class Routes:
         if parts.get(leg, {}).get("type") != 2:
             leg = 60 if gender == 1 else 58
         head, body, leg = appearance or (head, body, leg)
+        return [parts.get(part_id, {}).get("frames", []) for part_id in (head, leg, body)]
+
+    def character_layers(self, head: int, gender: int, worn: dict,
+                         appearance: tuple[int, int, int] | None = None,
+                         catalog: dict | None = None) -> list[dict]:
+        # Use the same standing frames and anchors as Part Studio's preview.
+        parts = self.character_parts(head, gender, worn, appearance, catalog)
         layers = []
-        for part_id, frame_id, x, y in ((head, 0, -13, -34), (leg, 1, -8, -10), (body, 1, -9, -16)):
-            frames = parts.get(part_id, {}).get("frames", [])
+        for frames, frame_id, x, y in zip(parts, (0, 1, 1), (-13, -8, -9), (-34, -10, -16)):
             if len(frames) <= frame_id:
                 return []
             icon, dx, dy = frames[frame_id]
@@ -278,3 +291,62 @@ class Routes:
                 seen.add(destination)
                 queue.append((destination, hop))
         return None
+
+
+@lru_cache(maxsize=1)
+def preview_animations() -> dict:
+    """Reuse the client's pose table and the server's skill/effect resources."""
+    root = Path(__file__).resolve().parent.parent
+    poses = json.loads((root / "tools/clone-server/char-poses.json").read_text(encoding="utf-8"))["poses"]
+    base = root / "Server/resources/ThanhBN/update_data"
+    effects, skills = {}, {}
+    reader = Reader((base / "effect").read_bytes())
+    for _ in range(reader.u16()):
+        effect_id = reader.u16()
+        effects[effect_id] = [[reader.u16(), reader.i8(), reader.i8()] for _ in range(reader.u8())]
+    reader = Reader((base / "skill").read_bytes())
+    count = reader.u16()
+    for _ in range(count):
+        skill_id = reader.u16()
+        if skill_id == 1111:
+            skill_id = count - 1
+        reader.i16()
+        reader.u8()
+        animations = []
+        for _ in range(2):
+            frames = []
+            for _ in range(reader.u8()):
+                pose = reader.u8()
+                layers = [[reader.i16(), reader.i16(), reader.i16()] for _ in range(3)]
+                arrow = [reader.i16(), reader.i16(), reader.i16()]
+                frames.append({"pose": pose, "effects": layers, "arrow": arrow})
+            animations.append(frames)
+        skills[skill_id] = animations
+    named = {}
+    # The seed supplies strip lengths; the existing animation manifest records repaired strips.
+    in_names = False
+    for line in SEED.read_text(encoding="utf-8").splitlines():
+        if line.startswith("INSERT INTO `img_by_name`"):
+            in_names = True
+            continue
+        if in_names:
+            match = re.match(r"^\(\d+, '([a-z0-9_]+)', (\d+)\)", line)
+            if match:
+                named[match[1]] = int(match[2])
+            elif line.startswith(("--", "CREATE TABLE")):
+                in_names = False
+    manifest = root / "tools/part-editor/full-body-animation.json"
+    if manifest.is_file():
+        for mount in json.loads(manifest.read_text(encoding="utf-8")).get("mounts", []):
+            for name in mount["names"]:
+                named[name] = 12
+    reader = Reader((root / "Server/resources/ThanhBN/map/tile_set_info").read_bytes())
+    collision = {}
+    for tile_set in range(1, reader.u8() + 1):
+        flags = {}
+        for _ in range(reader.u8()):
+            mask = reader.i32()
+            for tile in reader.raw(reader.u8()):
+                flags[tile] = flags.get(tile, 0) | mask
+        collision[tile_set] = flags
+    return {"poses": poses, "skills": skills, "effects": effects, "named": named, "collision": collision}

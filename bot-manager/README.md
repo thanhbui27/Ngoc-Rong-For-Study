@@ -13,6 +13,25 @@ python app.py
 
 Trên Windows có thể chạy `bot-run.cmd` thay cho lệnh Python. Trình duyệt sẽ mở `http://127.0.0.1:8765/`. Có thể dùng `python app.py --port 8766 --no-browser` nếu muốn chọn cổng hoặc không tự mở trình duyệt. Dừng bằng `Ctrl+C` trong cửa sổ CMD để đóng tất cả socket bot.
 
+### Chạy trên Linux/VPS
+
+Kéo toàn bộ repo để có cả tài nguyên map, sprite và bảng động tác, rồi chạy bằng Python 3.10 trở lên:
+
+```bash
+cd /opt/apps/Ngoc-Rong-For-Study
+git pull --ff-only
+cd bot-manager
+python3 app.py --no-browser
+```
+
+Dashboard vẫn chỉ nghe ở `127.0.0.1:8765`. Từ máy cá nhân, mở SSH tunnel ở một terminal khác rồi truy cập `http://127.0.0.1:8765/` trên trình duyệt:
+
+```bash
+ssh -N -L 8765:127.0.0.1:8765 deploy@103.116.52.124
+```
+
+Nếu Bot Manager trên máy cá nhân đang dùng cổng 8765, đổi đầu cổng tunnel thành `8766:127.0.0.1:8765` và mở `http://127.0.0.1:8766/`. Dùng tùy chọn SSH/key đã thiết lập cho VPS của bạn. Cấu hình tài khoản bot và log không nằm trong Git; file `bots.dat` mã hóa trên Windows không đọc trực tiếp được trên Linux. Tạo cấu hình bot trên VPS qua dashboard; dừng các bot cùng tài khoản ở máy cũ trước khi chạy chúng trên VPS.
+
 Trong giao diện, nhập tên bot, tài khoản thử nghiệm, mật khẩu, địa chỉ và cổng game server, rồi bấm **Tạo và chạy bot**. Các nút **Chạy tất cả**, **Dừng tất cả** và **Xóa tất cả** nằm trên đầu danh sách. Xóa tất cả cần xác nhận, dừng các bot và xóa cấu hình đã lưu; log cũ được giữ lại. Chọn **Tạo hàng loạt** để nhập tiền tố tên, tiền tố tài khoản, số bắt đầu và số lượng. Ví dụ `bot` + `abc` + số bắt đầu `123`, số lượng `3` tạo `bot 123`/`abc123`, `bot 124`/`abc124`, `bot 125`/`abc125`. Chọn hệ **Ngẫu nhiên cho từng bot** để chia ngẫu nhiên Trái Đất, Namếc và Xayda cho từng tài khoản. Các bot được khởi chạy cách nhau 0,3 giây để giảm tải đăng nhập. Tối đa 50 bot trong ứng dụng.
 
 Bot tự xử lý di chuyển, đánh quái, nhặt đồ và hồi phục. Chế độ nhiệm vụ làm các bước bot hiểu; chế độ chỉ đánh quái và AI có mục tiêu riêng như mô tả bên dưới. Mỗi bot hiển thị hành động hiện tại, HP/KI, map, số quái chết quan sát được, số vật phẩm nhặt, số lần gửi lệnh mua và log. Có thể bật lại, dừng hoặc xóa từng bot ở cùng trang. Nút **Tự cuộn** áp dụng cho log; nếu kéo lên xem dòng cũ, vị trí cuộn được giữ khi log mới tới.
@@ -51,8 +70,14 @@ Bộ kiểm tra giả lập server để xác nhận bắt tay phiên, đăng nh
 
 ## Giao diện NRO
 
+Tab **Preview** hiển thị vị trí bot, địa hình map, quái và thanh HP, mục tiêu có vòng vàng, NPC và đồ rơi. Mặc định camera theo bot; bỏ chọn **Theo bot** để xem toàn map. **Tạm dừng hình** chỉ dừng preview, bot vẫn hoạt động. Dữ liệu cập nhật khoảng 3 lần/giây khi mở tab; chuyển tab hoặc ẩn cửa sổ sẽ ngừng lấy dữ liệu preview. Hình nhân vật, quái và tile dùng tài nguyên sẵn có của server trong repo; map thiếu địa hình dùng sơ đồ tọa độ. HP lấy từ gói server; vệt đánh biểu diễn lệnh đánh bot gửi, số sát thương nổi là chênh lệch HP quan sát giữa hai lần cập nhật. Preview dùng bảng 33 tư thế và hiệu ứng skill của client cho đứng, chạy, bay và ra đòn, làm mượt di chuyển/camera giữa các gói cập nhật. Hiển thị NPC, người chơi/boss dạng nhân vật, đệ tử và mini pet từ các gói xuất hiện/di chuyển/rời map; pet bay đọc gói 31, đồ sau lưng đọc -64/-63, áo quần/cải trang lấy part hiện tại. Thú cưỡi hiện khi bay ngoài động tác đánh; số frame của thú cưỡi và hiệu ứng lấy từ server bằng gói 66. Thanh HP/KI nằm trên cảnh; có nút toàn màn hình và tùy chọn bật tên tất cả quái. Hình vẽ khoảng 25 FPS, dữ liệu socket vẫn là nguồn trạng thái; đây là preview quan sát, không có điều khiển nhân vật.
+
 Giao diện dùng nền kem và khung nâu theo game. Trong tab **Nhân vật**, trang bị bao quanh hình nhân vật ở bên trái; **Hành trang / Rương đồ / Auto item** ở bên phải. Túi và rương hiển thị lưới 5 cột, giữ đúng vị trí và tổng số ô server gửi, kể cả ô trống. Bấm một món để mở popup ngay cạnh ô, xem mô tả, chỉ số và thao tác Mặc/Dùng/Bỏ hoặc chuyển rương; ô được chọn có nền vàng. Popup tự đổi phía để vừa màn hình, đóng khi bấm ra ngoài, nhấn Escape hoặc bấm nút ×. Tab **Auto item** chứa nút Lọc đồ hiện có. Hình nhân vật ghép từ sprite có sẵn, dùng cùng tư thế đứng với Part Studio. Dữ liệu part và ngoại hình được tải từ server, seed chỉ là nguồn dự phòng trước khi tải xong.
 
 Tên, icon, loại và chỉ số vật phẩm được lấy từ gói cập nhật catalog của game server sau khi vào map; seed SQL chỉ là dữ liệu dự phòng. Các bot cùng host/cổng dùng chung catalog trong bộ nhớ, còn server khác được tách riêng. Phụ kiện, cải trang, thú cưỡi và pet trong túi có nút Mặc nếu thuộc nhóm server cho trang bị; server vẫn kiểm tra điều kiện sử dụng. Nếu chưa có ảnh, ô hiển thị ID vật phẩm thay vì để trống.
 
 Tên vật phẩm nằm dưới icon trong túi, rương và các ô đang mặc. Trang bị có option tên bắt đầu bằng Set được tô nền/viền riêng theo ID set và ghi tên set bên dưới; cùng một set giữ cùng màu ở mọi vị trí. Tên dài rút gọn trong ô; bấm vật phẩm để xem đầy đủ trong popup.
+
+Trong **Nhân vật → Hành trang**, bấm **Chọn nhiều**, đánh dấu các ô rồi bấm **Bỏ đã chọn**. Có nút **Chọn tất cả**, **Bỏ chọn** và **Xong chọn**. Xác nhận liệt kê tên/số lượng; thao tác bỏ toàn bộ stack trong mỗi ô và áp dụng cả đồ có set/sao nếu đã chọn. Bot kiểm tra ô, ID, chỉ số và số lượng trước khi xếp hàng; gửi từng lệnh, chờ xác nhận và cập nhật túi rồi mới xử lý món kế tiếp. Dừng lượt bỏ nếu túi thay đổi không xác định được món, server không phản hồi, nhân vật ở nhà/chết hoặc mất kết nối. Đồ đang mặc và rương không nằm trong lựa chọn này.
+
+Khi tất cả ô hành trang đã có vật phẩm (theo số ô server gửi), bot tự chạy cùng bộ **Lọc đồ**: chỉ bỏ áo/quần/găng/giày/rada thường có số lượng 1, giữ đồ set/sao, chỉ số chưa biết, đồ đang mặc, rương và các vật phẩm khác. Bot chờ thao tác hiện tại xong và chỉ lọc khi còn sống, ngoài nhà và không giao dịch. Túi không có món lọc được sẽ báo trạng thái; cùng nội dung túi không bị quét lặp lại. Sau lỗi chờ phản hồi, bot dừng lượt lọc và không lập tức gửi lại.
