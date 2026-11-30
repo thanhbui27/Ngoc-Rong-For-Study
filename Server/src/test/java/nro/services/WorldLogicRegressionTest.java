@@ -282,6 +282,24 @@ public class WorldLogicRegressionTest extends nro.support.ItemTestCase {
         for (int i = 0; i < 10; i++) npc.openBaseMenu(p);
         assertEquals(0, c.level); assertEquals(0, c.clanPoint); assertEquals(15, c.maxMember);
     }
+    @Test public void npcWithoutBaseMenuSendsOnlyACompleteTutorialPacket() throws Exception {
+        for (int mapId : new int[]{0,5}) {
+            Zone zone = mapId == 0 ? arena : map(mapId);
+            var packets = new ArrayList<Message>();
+            Player p = new Player() {
+                @Override public void sendMessage(Message msg) { packets.add(new Message(msg.command, msg.getData())); }
+            };
+            p.zone = zone; p.location.x = p.location.y = 100;
+            Npc npc = new Npc(mapId, 1, 100, 100, 44, 0) {
+                @Override public void confirmMenu(Player player, int select) { }
+            };
+            npc.openBaseMenu(p);
+            assertEquals(1, packets.size()); assertEquals(38, packets.get(0).command);
+            var reader = packets.get(0).reader();
+            assertEquals(ConstNpc.CON_MEO, reader.readShort()); assertFalse(reader.readUTF().isBlank());
+            assertEquals(0, reader.readShort()); assertEquals(0, reader.available());
+        }
+    }
     @Test public void delayedMonkeyCannotReturnAfterDeathRevivalOrMapExit() throws Exception {
         Player died = player(), moved = player(), valid = player();
         for (Player p : new Player[]{died, moved, valid}) { Skill skill = new Skill(); skill.point = 1; p.playerSkill.skillSelect = skill; EffectSkillService.gI().setIsMonkey(p); }

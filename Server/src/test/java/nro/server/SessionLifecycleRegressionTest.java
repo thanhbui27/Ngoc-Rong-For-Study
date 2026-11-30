@@ -4,6 +4,8 @@ import java.util.*;
 import java.util.concurrent.*;
 import nro.models.player.Player;
 import nro.server.io.Session;
+import nro.server.io.Message;
+import nro.server.io.MessageSender;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -32,6 +34,50 @@ public class SessionLifecycleRegressionTest extends nro.support.ItemTestCase {
         Player p=new Player();p.id=id;p.name="fixture"+id;p.loaded=true;p.setSession(s);s.player=p;
         client.put(s);client.put(p);return s;
     }
+    @Test public void directCatalogAndQueuedMenuWritesCannotInterleaveTheirFrames() throws Exception {
+        var firstByte = new CountDownLatch(1); var release = new CountDownLatch(1);
+        var secondStarted = new CountDownLatch(1);
+        var secondThread = new java.util.concurrent.atomic.AtomicReference<Thread>();
+        var paused = new java.util.concurrent.atomic.AtomicBoolean();
+        var bytes = new java.io.ByteArrayOutputStream();
+        var output = new java.io.OutputStream() {
+            @Override public void write(int value) throws java.io.IOException {
+                synchronized (bytes) { bytes.write(value); }
+                if (paused.compareAndSet(false, true)) {
+                    firstByte.countDown();
+                    try { if (!release.await(5, TimeUnit.SECONDS)) throw new java.io.IOException("Timed out waiting for test writer"); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new java.io.IOException(e); }
+                }
+            }
+        };
+        Session s = allocate(Session.class); s.connected = true;
+        var sender = new MessageSender(s, new java.net.Socket() {
+            @Override public java.io.OutputStream getOutputStream() { return output; }
+        });
+        Message menu = new Message(32); menu.writer().writeShort(18); menu.writer().writeUTF("Menu");
+        menu.writer().writeByte(1); menu.writer().writeUTF("Close");
+        byte[] menuData = menu.getData();
+        Message catalog = new Message(-87); catalog.writer().write(new byte[]{4,5,6});
+        var expected = new java.io.ByteArrayOutputStream(); var frame = new java.io.DataOutputStream(expected);
+        frame.writeByte(32); frame.writeShort(menuData.length); frame.write(menuData);
+        frame.write(new byte[]{(byte)-87,(byte)0x83,(byte)0x80,(byte)0x80,4,5,6});
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> sender.doSendMessage(menu));
+            assertTrue(firstByte.await(5, TimeUnit.SECONDS));
+            var second = pool.submit(() -> {
+                secondThread.set(Thread.currentThread()); secondStarted.countDown(); sender.doSendMessage(catalog);
+            });
+            assertTrue(secondStarted.await(5, TimeUnit.SECONDS));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (!second.isDone() && secondThread.get().getState() != Thread.State.BLOCKED && System.nanoTime() < deadline)
+                Thread.sleep(1);
+            assertTrue(second.isDone() || secondThread.get().getState() == Thread.State.BLOCKED);
+            release.countDown(); first.get(5, TimeUnit.SECONDS); second.get(5, TimeUnit.SECONDS);
+            assertArrayEquals(expected.toByteArray(), bytes.toByteArray());
+        } finally { release.countDown(); pool.shutdownNow(); assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS)); }
+    }
+
     @Test public void failedFinalSaveRetainsTheCharacterAndAccountUntilRetrySucceeds() throws Exception {
         TestClient client=new TestClient();Session s=session(client,1,7);Player p=s.player;client.fail=true;client.kickSession(s);
         assertFalse(s.connected);assertTrue(s.closing);assertFalse(s.logoutComplete);assertFalse(p.isDisposed());

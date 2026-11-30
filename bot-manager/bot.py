@@ -1376,7 +1376,7 @@ class BotRunner:
                 except (ValueError, UnicodeError):
                     self.log(f"Server thông báo cmd {command}")
         except (ValueError, UnicodeError) as exc:
-            self.log(f"Không đọc được cmd {command}: {exc}", "error")
+            self.log(f"Không đọc được cmd {command} ({len(payload)} bytes, vị trí {reader.pos}): {exc}", "error")
 
     def _register(self) -> None:
         if not 4 <= len(self.config.username) <= 18 or not 5 <= len(self.config.password) <= 18:

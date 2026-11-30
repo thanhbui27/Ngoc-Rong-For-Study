@@ -152,9 +152,6 @@ public abstract class Npc implements IAtionNpc {
                 if (baseMenu != null) {
                     baseMenu.openMenu(player);
                 } else {
-                    Message msg;
-                    msg = new Message(32);
-                    msg.writer().writeShort(tempId);
                     if (this.mapId == 5 || this.mapId == 13 || this.mapId == 20) {
                         NpcService.gI().createTutorial(player, this.avartar,
                                 "Con hãy về hành tinh của mình mà thể hiện");
@@ -162,9 +159,6 @@ public abstract class Npc implements IAtionNpc {
                         NpcService.gI().createTutorial(player, this.avartar,
                                 "Chức năng đang được phát triển [" + this.tempId + "][" + this.mapId + "]");
                     }
-                    msg.writer().writeByte(1);
-                    player.sendMessage(msg);
-                    msg.cleanup();
                 }
             } catch (Exception e) {
                 Log.error(Npc.class, e);

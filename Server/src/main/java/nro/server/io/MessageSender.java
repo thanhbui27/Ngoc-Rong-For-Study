@@ -58,7 +58,7 @@ public class MessageSender implements Runnable {
         }
     }
 
-    public void doSendMessage(Message msg) {
+    public synchronized void doSendMessage(Message msg) {
         try {
             byte[] data = msg.getData();
             if (session.connected) {

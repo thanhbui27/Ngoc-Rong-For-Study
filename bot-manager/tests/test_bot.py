@@ -718,6 +718,45 @@ class ProtocolTests(unittest.TestCase):
                 runner.close()
                 listener.close()
 
+    def test_oversized_server_frame_reports_connection_error_and_restores_timeout(self):
+        client, server = socket.socketpair()
+        self.addCleanup(client.close)
+        self.addCleanup(server.close)
+        client.settimeout(0.2)
+        wire = Wire(client)
+        wire.key = b"\x00"
+        server.sendall(bytes([(-87) & 255, 0x7f, 0x7f, 0x7f]))
+        with self.assertRaisesRegex(ConnectionError, r"cmd -87.*16777215"):
+            wire.read()
+        self.assertEqual(client.gettimeout(), 0.2)
+
+    def test_invalid_server_frame_reconnects_instead_of_stopping_bot(self):
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(2)
+        listener.settimeout(6)
+        with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
+            runner = BotRunner(BotConfig("Retry frame", "testuser", "testpass", "127.0.0.1",
+                                         listener.getsockname()[1], auto_register=False))
+            first = second = None
+            try:
+                runner.start()
+                first, _ = listener.accept()
+                self.assertEqual(read_client(first)[0], -27)
+                packet(first, -27, bytes([1, 0]))
+                first.sendall(bytes([(-87) & 255, 0x7f, 0x7f, 0x7f]))
+                second, _ = listener.accept()
+                self.assertEqual(read_client(second)[0], -27)
+                self.assertGreaterEqual(runner._reconnect_attempt, 1)
+                self.assertFalse(any("Bot dừng vì lỗi" in event["message"] for event in runner.logs))
+            finally:
+                runner.close()
+                if first is not None:
+                    first.close()
+                if second is not None:
+                    second.close()
+                listener.close()
+
     def test_low_ki_returns_home_harvests_and_resumes(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
             runner = BotRunner(BotConfig("Recovery", "testuser", "testpass"))

@@ -128,7 +128,7 @@ class Wire:
             else:
                 size = struct.unpack(">H", self._read_exact(2))[0]
             if size > MAX_PACKET:
-                raise ValueError("Server packet exceeds size limit")
+                raise ConnectionError(f"Server packet exceeds size limit (cmd {command}: {size} > {MAX_PACKET} bytes)")
             payload = bytes(self._read_key(part) for part in self._read_exact(size))
             # Legacy ItemData writes a 16-bit length even for catalogs over 64 KiB.
             # Their indexed records delimit the full payload; consume the wrapped
