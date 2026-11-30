@@ -37,17 +37,19 @@ public class LuckyGiftRewardsTest {
                 totals.merge("materials", 1, Integer::sum);
                 assertEquals(LuckyGiftRewards.Namespace.LEGACY, reward.namespace());
                 int id = reward.templateId();
-                assertTrue(id >= 1066 && id <= 1070 || id >= 220 && id <= 224 || id >= 441 && id <= 447);
-                int min = id >= 1066 ? 20 : id >= 441 ? 1 : 3;
-                int max = id >= 1066 ? 50 : id >= 441 ? 3 : 8;
+                assertTrue(id >= 1066 && id <= 1070 || id >= 220 && id <= 225 || id >= 441 && id <= 447
+                        || id >= 1074 && id <= 1083 || id == 987 || java.util.Set.of(381,382,383,385).contains(id));
+                boolean shard = id >= 1066 && id <= 1070;
+                int min = shard ? 2 : 1;
+                int max = shard ? 5 : id == 225 ? 3 : id >= 220 && id <= 224 ? 2 : 1;
                 assertTrue(reward.quantity() >= min && reward.quantity() <= max);
             }
         }
-        assertEquals(Map.ofEntries(Map.entry("1921:timed", 1985), Map.entry("1921:permanent", 15),
-                Map.entry("1919:timed", 395), Map.entry("1919:permanent", 5),
-                Map.entry("3094:timed", 198), Map.entry("3094:permanent", 2),
-                Map.entry("3093:timed", 199), Map.entry("3093:permanent", 1),
-                Map.entry("1682:timed", 198), Map.entry("1682:permanent", 2), Map.entry("materials", 7000)), totals);
+        assertEquals(Map.ofEntries(Map.entry("1921:timed", 397), Map.entry("1921:permanent", 3),
+                Map.entry("1919:timed", 79), Map.entry("1919:permanent", 1),
+                Map.entry("3094:timed", 39), Map.entry("3094:permanent", 1),
+                Map.entry("3093:timed", 39), Map.entry("3093:permanent", 1),
+                Map.entry("1682:timed", 39), Map.entry("1682:permanent", 1), Map.entry("materials", 9400)), totals);
     }
 
     @Test public void eggsOnlyAwardTheSevenCurrentDragonIdsForSevenDays() {
@@ -71,19 +73,25 @@ public class LuckyGiftRewardsTest {
         }
     }
 
-    @Test public void flowerMaterialsChooseSeventyPercentShardsTwentyPercentStonesTenPercentCrystals() {
+    @Test public void flowerIncludesAllEightMaterialFamiliesWithLevelOneBuffs() {
         Map<String,Integer> totals = new HashMap<>();
-        for (int family = 0; family < 10; family++) {
+        for (int family = 0; family < 100; family++) {
             int selected = family;
             Random random = new Random() {
-                @Override public int nextInt(int bound) { return bound == 10 ? selected : 0; }
+                @Override public int nextInt(int bound) { return bound == 100 ? selected : 0; }
                 @Override public int nextInt(int origin, int bound) { return origin; }
             };
             var reward = LuckyGiftRewards.flower(9999, random);
             int id = reward.templateId();
-            totals.merge(id >= 1066 ? "shards" : id >= 441 ? "crystals" : "stones", 1, Integer::sum);
+            String name = id >= 1066 && id <= 1070 ? "shards" : id >= 220 && id <= 224 ? "stones"
+                    : id >= 441 && id <= 447 ? "crystals" : id >= 1074 && id <= 1078 ? "angel"
+                    : id >= 1079 && id <= 1083 ? "luck" : id == 987 ? "protection"
+                    : id == 225 ? "fragments" : "buffs";
+            if (name.equals("buffs")) assertEquals(381, id);
+            totals.merge(name, 1, Integer::sum);
         }
-        assertEquals(Map.of("shards",7,"stones",2,"crystals",1), totals);
+        assertEquals(Map.of("shards",35,"stones",15,"crystals",10,"angel",4,"luck",4,
+                "protection",2,"fragments",10,"buffs",20), totals);
     }
 
     @Test public void giftsRequireBothTheirCurrentItemIdAndTheirIcon() {

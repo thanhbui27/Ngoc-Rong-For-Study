@@ -14,6 +14,19 @@ Copy `.env.example` to `.env`, `Login/server.ini.example` to `Login/server.ini`,
 
 See [DEPLOY.md](DEPLOY.md) for VPS sizing, ports, and legacy password migration.
 
+## Activation-set drops
+
+As of the 2026-11-30 balance, activation-set options are rolled only after a mob
+successfully drops an equipment item (types 0–4) from its existing reward table.
+The player must have an active Mầm Xanh (the existing 30-day new-member badge).
+The KH roll has a base chance of 1/100 (1%) with luck bonuses, conditional on
+an equipment drop. It adds options to that same item, retaining
+its tier, base stats and stars. Every naturally dropped equipment tier is eligible;
+Destroyer and Angel equipment are not added to mob loot. Map/race restrictions
+and the mob's original item drop rates remain in effect. Without Mầm Xanh,
+equipment drops normally and receives no activation-set roll.
+This is a server-code change; rebuild and restart the game server to apply it.
+
 ## Server 14 costume/pet reference
 
 The observed server 14 item templates and part data are staged under

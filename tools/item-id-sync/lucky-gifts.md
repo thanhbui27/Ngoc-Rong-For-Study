@@ -21,19 +21,21 @@ the configured rates are:
 
 | Outcome | Per-opening chance |
 | --- | ---: |
-| Pan VIP, 15 days | 19.85% |
-| Pan VIP, permanent | 0.15% |
-| Chi Chi Áo Cưới Mới, 15 days | 3.95% |
-| Chi Chi Áo Cưới Mới, permanent | 0.05% |
-| Khủng Long Thơ Mộng, 15 days | 1.98% |
-| Khủng Long Thơ Mộng, permanent | 0.02% |
-| Cân Đẩu Vân Thơ Mộng, 15 days | 1.99% |
+| Pan VIP, 15 days | 3.97% |
+| Pan VIP, permanent | 0.03% |
+| Chi Chi Áo Cưới Mới, 15 days | 0.79% |
+| Chi Chi Áo Cưới Mới, permanent | 0.01% |
+| Khủng Long Thơ Mộng, 15 days | 0.39% |
+| Khủng Long Thơ Mộng, permanent | 0.01% |
+| Cân Đẩu Vân Thơ Mộng, 15 days | 0.39% |
 | Cân Đẩu Vân Thơ Mộng, permanent | 0.01% |
-| Pet Hải Ly, 15 days | 1.98% |
-| Pet Hải Ly, permanent | 0.02% |
-| Materials | 70% |
+| Pet Hải Ly, 15 days | 0.39% |
+| Pet Hải Ly, permanent | 0.01% |
+| Materials | 94% |
 
-The permanent rate is 0.25% overall. Pan remains the most likely equipment reward.
+The permanent rate is 0.07% overall. Pan remains the most likely equipment reward.
+The 2026-11-30 balance reduces costumes from 24% to 4.8% and all equipment
+from 30% to 6%, while reducing material quantities per opening.
 Timed/permanent variants have the same stats.
 All five equipment rewards are bound (option 30). New timed equipment starts with option 93 = 15;
 the screenshots' displayed 14 days are not used as the initial duration.
@@ -74,9 +76,15 @@ V43 enables the Pan/Gohan combination: wearing Pan and five active Gohan-set
 pieces adds 20% attack and 50% drop luck. The ordinary Gohan set bonuses remain
 unchanged. See [mystery-gifts.md](mystery-gifts.md) for all conditional bonuses.
 
-Within materials: angel equipment shards 1066–1070 (70%, 20–50 pieces), upgrade
-stones 220–224 (20%, 3–8), crystal stars 441–447 (10%, 1–3).
-Shards alone occupy 49% of all flower openings.
+The flower shares the expanded material pool with Santa's mystery bags:
+angel equipment shards 1066–1070 (35%, 2–5 pieces), normal upgrade stones
+220–224 (15%, 1–2), crystal stars 441–447 (10%, 1), angel upgrade stones
+1074–1078 (4%, 1), luck stones 1079–1083 (4%, 1), protection stone 987
+(2%, 1), stone fragments 225 (10%, 1–3), and level-one Cuồng Nộ / Bổ Huyết /
+Bổ Khí / Ẩn Danh (20% combined, 1 item). Percentages are conditional on
+rolling a material outcome. Each buff has a 5% share of that pool.
+Shards alone occupy 32.9% of all flower openings; their expected output is
+1.1515 pieces per opening, down from the original 17.15.
 Items within each family are equally likely. Food/capsules are excluded.
 These authored material IDs explicitly use the legacy namespace.
 

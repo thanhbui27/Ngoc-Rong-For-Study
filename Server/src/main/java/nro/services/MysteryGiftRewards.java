@@ -3,12 +3,18 @@ package nro.services;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.random.RandomGenerator;
+import nro.consts.ConstItem;
 import nro.services.LuckyGiftRewards.Bonus;
 import nro.services.LuckyGiftRewards.Kind;
 import nro.services.LuckyGiftRewards.Namespace;
 import nro.services.LuckyGiftRewards.Reward;
 
 public final class MysteryGiftRewards {
+    private static final int[][] BUFF_ITEMS = {
+        {ConstItem.CUONG_NO, ConstItem.BO_HUYET, ConstItem.BO_KHI, ConstItem.AN_DANH},
+        {ConstItem.CUONG_NO_2, ConstItem.BO_HUYET_2, ConstItem.BO_KHI_2, ConstItem.AN_DANH_2}
+    };
+
     private MysteryGiftRewards() { }
 
     public static int icon(int id) {
@@ -31,14 +37,14 @@ public final class MysteryGiftRewards {
 
     static Reward roll(Kind kind, int bucket, RandomGenerator random) {
         if (bucket < 0 || bucket >= 10_000) throw new IllegalArgumentException("Invalid mystery roll");
-        int permanent, costumeChance, tier;
+        int permanent, costumeChance;
         switch (kind) {
-            case GOKU_NORMAL, CADIC_NORMAL -> { permanent = 20; costumeChance = 1000; tier = 0; }
-            case VIP -> { permanent = 10; costumeChance = 1500; tier = 1; }
-            case BLACK -> { permanent = 20; costumeChance = 2000; tier = 2; }
+            case GOKU_NORMAL, CADIC_NORMAL -> { permanent = 20; costumeChance = 1000; }
+            case VIP -> { permanent = 10; costumeChance = 1500; }
+            case BLACK -> { permanent = 20; costumeChance = 2000; }
             default -> throw new IllegalArgumentException("Not a mystery bag");
         }
-        if (bucket >= costumeChance) return material(tier, random);
+        if (bucket >= costumeChance) return material(kind, random);
         int id = switch (kind) {
             case GOKU_NORMAL -> random.nextBoolean() ? 1595 : 1587;
             case CADIC_NORMAL -> random.nextBoolean() ? 1743 : 1745;
@@ -72,22 +78,34 @@ public final class MysteryGiftRewards {
         return new Reward(id, Namespace.CURRENT, 1, options);
     }
 
-    private static Reward material(int tier, RandomGenerator random) {
+    // Shared by Santa's flower and mystery bags; only Black awards level-two buffs.
+    static Reward material(Kind kind, RandomGenerator random) {
+        int tier = switch (kind) {
+            case GOKU_NORMAL, CADIC_NORMAL -> 0;
+            case FLOWER, VIP -> 1;
+            case BLACK -> 2;
+            default -> throw new IllegalArgumentException("Gift has no material rewards");
+        };
         int family = random.nextInt(100);
-        int id, quantity;
-        if (family < 70) {
+        int id, quantity = 1;
+        if (family < 35) {
             id = 1066 + random.nextInt(5);
-            quantity = switch (tier) { case 0 -> random.nextInt(10, 21); case 1 -> random.nextInt(20, 51); default -> random.nextInt(50, 101); };
+            quantity = switch (tier) { case 0 -> random.nextInt(1, 4); case 1 -> random.nextInt(2, 6); default -> random.nextInt(5, 11); };
+        } else if (family < 50) {
+            id = 220 + random.nextInt(5); quantity = random.nextInt(1, tier + 2);
+        } else if (family < 60) {
+            id = 441 + random.nextInt(7);
+        } else if (family < 64) {
+            id = 1074 + random.nextInt(5);
+        } else if (family < 68) {
+            id = 1079 + random.nextInt(5);
+        } else if (family < 70) {
+            id = ConstItem.DA_BAO_VE;
         } else if (family < 80) {
-            id = 220 + random.nextInt(5); quantity = random.nextInt(3 + tier * 3, 9 + tier * 6);
-        } else if (family < 90) {
-            id = 441 + random.nextInt(7); quantity = random.nextInt(1 + tier, 4 + tier * 2);
-        } else if (family < 94) {
-            id = 1074 + random.nextInt(5); quantity = tier + 1;
-        } else if (family < 98) {
-            id = 1079 + random.nextInt(5); quantity = tier + 1;
+            id = ConstItem.MANH_DA_VUN; quantity = random.nextInt(1, 4);
         } else {
-            id = 987; quantity = tier + 1;
+            int[] buffs = BUFF_ITEMS[kind == Kind.BLACK ? 1 : 0];
+            id = buffs[random.nextInt(buffs.length)];
         }
         return new Reward(id, Namespace.LEGACY, quantity, List.of());
     }

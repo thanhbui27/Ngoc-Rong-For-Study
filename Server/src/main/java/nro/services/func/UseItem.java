@@ -495,6 +495,7 @@ public class UseItem {
                     case ConstItem.BO_HUYET_2:
                     case ConstItem.GIAP_XEN_BO_HUNG_2:
                     case ConstItem.BO_KHI_2:
+                    case ConstItem.AN_DANH_2:
                         useItemTime(pl, item);
                         break;
                     case 521: // tdlt
@@ -1698,6 +1699,7 @@ public class UseItem {
                 updatePoint = true;
                 break;
             case 385: // ẩn danh
+            case ConstItem.AN_DANH_2:
                 pl.itemTime.lastTimeAnDanh = System.currentTimeMillis();
                 pl.itemTime.isUseAnDanh = true;
                 break;

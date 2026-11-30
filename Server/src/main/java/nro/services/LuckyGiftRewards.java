@@ -46,26 +46,21 @@ public final class LuckyGiftRewards {
         };
     }
 
-    // Pan 20%, Chi Chi 4%, dinosaur/cloud/otter 2% each, materials 70%.
-    // All permanent outcomes combined are 0.25% per opening.
+    // Pan 4%, Chi Chi 0.8%, dinosaur/cloud/otter 0.4% each, materials 94%.
+    // All permanent outcomes combined are 0.07% per opening.
     static Reward flower(int roll, RandomGenerator random) {
         if (roll < 0 || roll >= 10_000) throw new IllegalArgumentException("Invalid gift roll");
-        if (roll < 15) return equipment(PAN_ID, false);
-        if (roll < 2_000) return equipment(PAN_ID, true);
-        if (roll < 2_005) return equipment(CHICHI_ID, false);
-        if (roll < 2_400) return equipment(CHICHI_ID, true);
-        if (roll < 2_402) return equipment(DREAM_DINO_ID, false);
-        if (roll < 2_600) return equipment(DREAM_DINO_ID, true);
-        if (roll < 2_601) return equipment(DREAM_CLOUD_ID, false);
-        if (roll < 2_800) return equipment(DREAM_CLOUD_ID, true);
-        if (roll < 2_802) return equipment(OTTER_ID, false);
-        if (roll < 3_000) return equipment(OTTER_ID, true);
-        int family = random.nextInt(10);
-        if (family < 7) return new Reward(1066 + random.nextInt(5), Namespace.LEGACY,
-                random.nextInt(20, 51), List.of());
-        if (family < 9) return new Reward(220 + random.nextInt(5), Namespace.LEGACY,
-                random.nextInt(3, 9), List.of());
-        return new Reward(441 + random.nextInt(7), Namespace.LEGACY, random.nextInt(1, 4), List.of());
+        if (roll < 3) return equipment(PAN_ID, false);
+        if (roll < 400) return equipment(PAN_ID, true);
+        if (roll < 401) return equipment(CHICHI_ID, false);
+        if (roll < 480) return equipment(CHICHI_ID, true);
+        if (roll < 481) return equipment(DREAM_DINO_ID, false);
+        if (roll < 520) return equipment(DREAM_DINO_ID, true);
+        if (roll < 521) return equipment(DREAM_CLOUD_ID, false);
+        if (roll < 560) return equipment(DREAM_CLOUD_ID, true);
+        if (roll < 561) return equipment(OTTER_ID, false);
+        if (roll < 600) return equipment(OTTER_ID, true);
+        return MysteryGiftRewards.material(Kind.FLOWER, random);
     }
 
     static Reward dragon(int index) {

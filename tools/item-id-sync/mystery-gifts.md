@@ -47,12 +47,29 @@ Fixed attack is option 0, capped by this recipe at 25,000 to fit the protocol.
 Fixed HP uses option 22 in thousands (200–500). Critical *damage* uses option 5,
 distinct from critical *chance* (14). Base percentages use options 50/77/103.
 
-Within a material outcome: shards 1066–1070 (70%), normal upgrade stones 220–224
-(10%), crystal stars 441–447 (10%), angel upgrade stones 1074–1078 (4%), luck
-stones 1079–1083 (4%), protection stone 987 (2%). Item variants within a family
-are equally likely. Shards award 10–20 / 20–50 / 50–100 for normal / VIP / black;
-other material quantities also increase by tier. Food and capsule packs are absent.
-Thus shards alone occupy 63% / 59.5% / 56% of all normal / VIP / black openings.
+Within a material outcome: shards 1066–1070 (35%), normal upgrade stones 220–224
+(15%), crystal stars 441–447 (10%), angel upgrade stones 1074–1078 (4%), luck
+stones 1079–1083 (4%), protection stone 987 (2%), stone fragments 225 (10%),
+Cuồng Nộ / Bổ Huyết / Bổ Khí / Ẩn Danh (20% combined). Item variants within a family
+are equally likely. The 2026-11-30 balance reduces quantities as follows:
+
+| Material | Normal | VIP | Black |
+| --- | ---: | ---: | ---: |
+| Angel equipment shards | 1–3 | 2–5 | 5–10 |
+| Normal upgrade stones | 1 | 1–2 | 1–3 |
+| Crystal stars | 1 | 1 | 1 |
+| Angel upgrade stones | 1 | 1 | 1 |
+| Luck stones | 1 | 1 | 1 |
+| Protection stone | 1 | 1 | 1 |
+| Stone fragments | 1–3 | 1–3 | 1–3 |
+| Buff item | 1, level one | 1, level one | 1, level two |
+
+Costume odds and stats remain as above. Only Hắc Kim awards the level-two
+buffs (legacy IDs 1150 Cuồng Nộ 2, 1152 Bổ Huyết 2, 1151 Bổ Khí 2, 1154
+Ẩn Danh 2); normal/VIP bags and the flower use level-one IDs 381/382/383/385.
+Each buff has a 5% share of the material pool. Ẩn Danh 2 now routes to the
+existing ten-minute anonymity effect when used. Food and capsule packs remain absent.
+Shards alone occupy 31.5% / 29.75% / 28% of all normal / VIP / black openings.
 
 ## Gogeta purchase and inheritance
 

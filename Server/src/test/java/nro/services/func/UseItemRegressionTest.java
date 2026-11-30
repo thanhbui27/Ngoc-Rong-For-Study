@@ -55,6 +55,18 @@ public class UseItemRegressionTest extends nro.support.ItemTestCase {
     @Test public void zeroOrNegativeQuantityCannotActivateABuff() throws Exception {
         for(int qty:new int[]{0,-1}) {Player p=player();p.inventory.itemsBag.set(0,item(381,qty));use(p,0,1,0);assertFalse(p.itemTime.isUseCuongNo);}
     }
+    @Test public void blackBagBuffsCanBeUsedAndConsumeExactlyOneItem() throws Exception {
+        for (int id : new int[]{ConstItem.CUONG_NO_2, ConstItem.BO_HUYET_2, ConstItem.BO_KHI_2, ConstItem.AN_DANH_2}) {
+            Player p=player();p.inventory.itemsBag.set(0,item(id,2));use(p,0,1,0);
+            assertEquals(1,count(p,id));
+            assertTrue(switch(id) {
+                case ConstItem.CUONG_NO_2 -> p.itemTime.isUseCuongNo2;
+                case ConstItem.BO_HUYET_2 -> p.itemTime.isUseBoHuyet2;
+                case ConstItem.BO_KHI_2 -> p.itemTime.isUseBoKhi2;
+                default -> p.itemTime.isUseAnDanh;
+            });
+        }
+    }
     @Test public void woodChestWithInsufficientSpaceDoesNotLoseAnyRewardOrTheChest() throws Exception {
         Player p=player();Item chest=item(570,1,72,11);chest.createTime-=86400001L;
         p.inventory.itemsBag=new ArrayList<>(List.of(chest));use(p,0,1,0);
