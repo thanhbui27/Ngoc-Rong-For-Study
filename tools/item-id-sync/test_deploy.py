@@ -55,6 +55,9 @@ case "$tool" in
       daemon-reload) ;;
       show) if [[ $3 == MainPID ]]; then echo 1234; else echo deploy; fi ;;
       is-active)
+        if [[ ${3:-} == nro-bot-manager ]]; then
+          [[ ${BOT_STATE:-inactive} == active ]]; exit
+        fi
         [[ ${2:-} != --quiet ]] || exit 0
         state=$(cat "$NRO_APP_DIR/game.state"); echo "$state"
         [[ $state == active ]]
@@ -63,7 +66,10 @@ case "$tool" in
         if [[ $2 == nro-login ]]; then echo inactive > "$NRO_APP_DIR/login.state"
         else echo inactive > "$NRO_APP_DIR/game.state"; fi
         ;;
-      restart) echo active > "$NRO_APP_DIR/${2/nro-server/game}.restarted" ;;
+      restart)
+        if [[ $2 == nro-bot-manager && ${FAIL_AT:-} == bot-restart ]]; then exit 1; fi
+        echo active > "$NRO_APP_DIR/${2/nro-server/game}.restarted"
+        ;;
       *) exit 1 ;;
     esac
     ;;
@@ -179,6 +185,26 @@ class DeployTest(unittest.TestCase):
         self.assertNotIn("systemctl restart", log)
         self.assertEqual("old", installed)
         self.assertTrue(override)
+
+    def test_running_bot_manager_restarts_after_game_services_are_verified(self):
+        result, log, _, _ = self.run_deploy(BOT_STATE="active", PENDING_V40="none")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertLess(log.index("systemctl is-active --quiet nro-login nro-server"),
+                        log.index("systemctl restart nro-bot-manager"))
+        self.assertEqual(2, log.splitlines().count("systemctl is-active --quiet nro-bot-manager"))
+
+    def test_inactive_or_missing_bot_manager_is_not_started(self):
+        for state in ("inactive", "missing"):
+            with self.subTest(state=state):
+                result, log, _, _ = self.run_deploy(BOT_STATE=state, PENDING_V40="none")
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                self.assertNotIn("systemctl restart nro-bot-manager", log)
+
+    def test_bot_restart_failure_fails_deployment(self):
+        result, log, _, _ = self.run_deploy(BOT_STATE="active", FAIL_AT="bot-restart", PENDING_V40="none")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("systemctl restart nro-bot-manager", log)
+        self.assertNotIn("=== Deploy complete ===", result.stdout)
 
 
 if __name__ == "__main__":

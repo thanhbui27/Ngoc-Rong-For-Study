@@ -34,6 +34,12 @@ Nếu Bot Manager trên máy cá nhân đang dùng cổng 8765, đổi đầu c�
 
 Service mẫu [`../ops/nro-bot-manager.service`](../ops/nro-bot-manager.service) chạy bằng user `deploy`, tự khởi động lại khi lỗi, giới hạn RAM mềm 128 MB/cứng 256 MB và CPU 20% của một lõi. Cờ `--start-all` bật chạy bot đã lưu khi service khởi động; chạy thủ công không có cờ này vẫn giữ các bot ở trạng thái dừng. `SIGTERM` đóng socket bot trước khi thoát.
 
+Sau khi deploy và kiểm tra Login/Game server thành công, `deploy.sh` tự restart `nro-bot-manager` nếu service đang chạy. Service đang tắt hoặc chưa cài sẽ được bỏ qua. Service khởi động lại với `--start-all` để chạy các bot đã lưu. User CI/CD `deploy` cần thêm hai quyền sau trong `/etc/sudoers.d/nro-deploy-checks` (kiểm tra bằng `visudo -c`):
+
+```sudoers
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl is-active --quiet nro-bot-manager, /usr/bin/systemctl restart nro-bot-manager
+```
+
 Để truy cập bằng IP công khai, mẫu [`../ops/Caddyfile.bot-manager`](../ops/Caddyfile.bot-manager) dùng Caddy 2.11 trở lên làm HTTPS reverse proxy tới `127.0.0.1:8765`, có đăng nhập Basic Auth. Cấp chứng chỉ IP qua Let's Encrypt profile `shortlived`, tự gia hạn; cổng 80/443 phải truy cập được từ Internet. Khi cài, thay `{$NRO_BOT_PUBLIC_IP}` bằng IP VPS và `{$NRO_BOT_PASSWORD_HASH}` bằng mật khẩu đã băm bằng `caddy hash-password`. Không đưa mật khẩu thật vào Git. Giữ port 8765 ở loopback. Log proxy quay vòng ở 5 MiB với hai bản cũ.
 
 Trong giao diện, nhập tên bot, tài khoản thử nghiệm, mật khẩu, địa chỉ và cổng game server, rồi bấm **Tạo và chạy bot**. Các nút **Chạy tất cả**, **Dừng tất cả** và **Xóa tất cả** nằm trên đầu danh sách. Xóa tất cả cần xác nhận, dừng các bot và xóa cấu hình đã lưu; log cũ được giữ lại. Chọn **Tạo hàng loạt** để nhập tiền tố tên, tiền tố tài khoản, số bắt đầu và số lượng. Ví dụ `bot` + `abc` + số bắt đầu `123`, số lượng `3` tạo `bot 123`/`abc123`, `bot 124`/`abc124`, `bot 125`/`abc125`. Chọn hệ **Ngẫu nhiên cho từng bot** để chia ngẫu nhiên Trái Đất, Namếc và Xayda cho từng tài khoản. Các bot được khởi chạy cách nhau 0,3 giây để giảm tải đăng nhập. Tối đa 50 bot trong ứng dụng.

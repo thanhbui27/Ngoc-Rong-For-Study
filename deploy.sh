@@ -93,4 +93,10 @@ sudo -n systemctl restart nro-login
 sudo -n systemctl restart nro-server
 sudo -n systemctl is-active --quiet nro-login nro-server
 
+if sudo -n systemctl is-active --quiet nro-bot-manager; then
+  echo "=== Restart running Bot Manager ==="
+  sudo -n systemctl restart nro-bot-manager
+  sudo -n systemctl is-active --quiet nro-bot-manager
+fi
+
 echo "=== Deploy complete ==="
