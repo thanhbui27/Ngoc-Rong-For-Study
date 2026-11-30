@@ -27,6 +27,15 @@ and the mob's original item drop rates remain in effect. Without Mầm Xanh,
 equipment drops normally and receives no activation-set roll.
 This is a server-code change; rebuild and restart the game server to apply it.
 
+## Kaio activation set
+
+Kaio bonuses unlock at 2 pieces (+10 critical chance), 4 pieces (10% less
+HP/KI consumed by Kaioken), and 5 pieces (+25% Kaioken damage and 25% less
+HP/KI consumed). The five-piece cost reduction replaces the four-piece value.
+Apply `db/migrations/V47__fix_kaio_four_piece_cost_reduction.sql` to correct
+option 253 on existing databases, then rebuild and restart the game server.
+Existing equipment keeps its option IDs; fresh seeds include the corrected label.
+
 ## Server 14 costume/pet reference
 
 The observed server 14 item templates and part data are staged under

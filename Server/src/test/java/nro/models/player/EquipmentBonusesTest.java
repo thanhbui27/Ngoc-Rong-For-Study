@@ -1,5 +1,8 @@
 package nro.models.player;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.DriverManager;
 import nro.consts.ConstPlayer;
 import nro.models.item.Item;
 import nro.models.item.ItemOption;
@@ -93,6 +96,54 @@ public class EquipmentBonusesTest extends nro.support.ItemTestCase {
         player.setClothes.setup();
         assertEquals(4, player.setClothes.champa);
         assertEquals(0, player.setClothes.gohan);
+    }
+
+    @Test public void kaioBonusesActivateAtTwoFourAndFiveEquippedPieces() {
+        Player player = player();
+        int[][] bonuses = {{0,0,0}, {0,0,0}, {10,0,0}, {10,0,0}, {10,10,0}, {10,25,25}};
+        for (int count = 0; count <= 5; count++) {
+            if (count > 0) player.inventory.itemsBody.set(count - 1,
+                    item(count - 1, count - 1, 1, SetClothes.SET_KAIO,0,252,0,253,0,254,0));
+            player.setClothes.setup();
+            assertEquals(count, player.setClothes.kaio);
+            assertEquals(bonuses[count][0], player.setClothes.getKaioCriticalBonus());
+            assertEquals(bonuses[count][1], player.setClothes.getKaiokenCostReduction());
+            assertEquals(bonuses[count][2], player.setClothes.getKaiokenDamageBonus());
+        }
+        player.inventory.itemsBody.set(0, new Item());
+        player.setClothes.setup();
+        assertEquals(10, player.setClothes.getKaiokenCostReduction());
+        assertEquals(0, player.setClothes.getKaiokenDamageBonus());
+        player.inventory.itemsBody.set(1, new Item());
+        player.setClothes.setup();
+        assertEquals(0, player.setClothes.getKaiokenCostReduction());
+        assertEquals(10, player.setClothes.getKaioCriticalBonus());
+    }
+
+    @Test public void kaioMigrationAndSeedsCorrectOnlyTheCostReductionLabel() throws Exception {
+        String label = "(4 món giảm 10% hao HP, KI khi dùng Kaioken)";
+        String migration = Files.readString(Path.of("../db/migrations/V47__fix_kaio_four_piece_cost_reduction.sql"))
+                .replaceAll("(?m)^--.*$", "");
+        try (var connection = DriverManager.getConnection("jdbc:h2:mem:kaio_options;MODE=MySQL");
+                var sql = connection.createStatement()) {
+            sql.execute("CREATE TABLE item_option_template(id INT PRIMARY KEY, NAME VARCHAR(255), TYPE INT)");
+            sql.execute("INSERT INTO item_option_template VALUES(252,'critical',0),"
+                    + "(253,'(2 món giảm 10% hao HP, KI khi dùng Kaioken)',0),(254,'five pieces',0)");
+            for (int repeat = 0; repeat < 2; repeat++) sql.execute(migration);
+            try (var rows = sql.executeQuery("SELECT id,NAME,TYPE FROM item_option_template ORDER BY id")) {
+                for (int id = 252; id <= 254; id++) {
+                    assertTrue(rows.next()); assertEquals(id, rows.getInt(1));
+                    assertEquals(id == 253 ? label : id == 252 ? "critical" : "five pieces", rows.getString(2));
+                    assertEquals(0, rows.getInt(3));
+                }
+                assertFalse(rows.next());
+            }
+        }
+        for (String file : new String[]{"ngocrong.sql", "ngocrong-clean.sql"}) {
+            String seed = Files.readString(Path.of("..", file));
+            assertTrue(file, seed.contains("(253, '" + label + "', 0)"));
+            assertFalse(file, seed.contains("(2 món giảm 10% hao HP, KI khi dùng Kaioken)"));
+        }
     }
 
     @Test public void earliestExpiryWinsAndAnExpiredOrdinaryItemRefreshesCachedStatsWithoutAPairBonus() throws Exception {

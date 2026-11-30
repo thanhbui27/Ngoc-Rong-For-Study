@@ -1925,7 +1925,7 @@ INSERT INTO `item_option_template` (`id`, `NAME`, `TYPE`) VALUES
 (250, 'Khi Biến Hình Tăng Hp, Sức Đánh, Ki Theo Từng Level ', 0),
 (251, 'Set Thần Vũ Trụ Kaio', 0),
 (252, '(2 món +10 chí mạng)', 0),
-(253, '(2 món giảm 10% hao HP, KI khi dùng Kaioken)', 0),
+(253, '(4 món giảm 10% hao HP, KI khi dùng Kaioken)', 0),
 (254, '(5 món Kaioken +25% sát thương, giảm 25% hao HP, KI)', 0),
 (255, 'Set Cadic M', 0),
 (256, '(2 món Tự Phát Nổ +10% HP và phạm vi)', 0),

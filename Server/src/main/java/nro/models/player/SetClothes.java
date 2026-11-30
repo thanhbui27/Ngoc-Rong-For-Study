@@ -138,7 +138,7 @@ public class SetClothes {
     }
 
     public int getKaiokenCostReduction() {
-        return kaio >= 5 ? 25 : kaio >= 2 ? 10 : 0;
+        return kaio >= 5 ? 25 : kaio >= 4 ? 10 : 0;
     }
 
     public int getKaiokenDamageBonus() {

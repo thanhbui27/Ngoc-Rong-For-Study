@@ -197,6 +197,20 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
         assertEquals(Integer.MAX_VALUE - (int)((long)Integer.MAX_VALUE * 10 * 75 / 10000), p.nPoint.hp);
         assertEquals((int)((long)Integer.MAX_VALUE * 25 / 100), p.nPoint.mp);
     }
+    @Test public void kaiokenHpAndManaCostsUseTheFourAndFivePieceThresholds() {
+        int[] hpCosts = {100,100,100,100,90,75};
+        int[] manaCosts = {200,200,200,200,180,150};
+        for (byte count = 0; count <= 5; count++) for (byte manaType = 0; manaType <= 2; manaType++) {
+            Player p = player(); p.setClothes.kaio = count;
+            Skill s = select(p, Skill.KAIOKEN, 1); s.template.manaUseType = manaType;
+            s.manaUse = manaType == 0 ? 200 : 20;
+            assertTrue(skills.useSkill(p, null, mob(arena, 100), null));
+            assertEquals(1000 - hpCosts[count], p.nPoint.hp);
+            assertEquals(manaType == 2 ? (count == 5 ? 250 : count == 4 ? 100 : 0)
+                    : 1000 - manaCosts[count], p.nPoint.mp);
+        }
+    }
+
     @Test public void kaiokenCannotCastWithLessHpThanItsCost() {
         Player p = player(); p.nPoint.hpMax = Integer.MAX_VALUE; p.nPoint.hp = 100000000;
         select(p, Skill.KAIOKEN, 1); assertFalse(skills.canUseSkillWithMana(p));
