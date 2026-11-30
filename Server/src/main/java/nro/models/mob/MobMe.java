@@ -29,7 +29,7 @@ public final class MobMe extends Mob {
         this.point.maxHp = SkillUtil.getHPMobMe(player.nPoint.hpMax, level);
         this.point.dame = SkillUtil.getHPMobMe(player.nPoint.getDameAttack(false), level);
         if (this.player.setClothes.pikkoroDaimao == 5) {
-            this.point.dame = (int) Math.min(Integer.MAX_VALUE, (long) this.point.dame * 2L);
+            this.point.dame = (int) Math.min(Integer.MAX_VALUE, (long) this.point.dame * 250L / 100L);
         }
         this.point.hp = this.point.maxHp;
         this.zone = player.zone;
@@ -50,8 +50,8 @@ public final class MobMe extends Mob {
         Message msg;
         try {
             if (pl != null) {
-                if (pl.nPoint.hp > this.point.dame) {
-                    int dameHit = pl.injured(null, this.point.dame, true, true);
+                if (!pl.isDie()) {
+                    int dameHit = pl.injured(this.player, this.point.dame, true, true);
                     msg = new Message(Cmd.MOB_ME_UPDATE);
                     msg.writer().writeByte(2);
 
@@ -66,18 +66,16 @@ public final class MobMe extends Mob {
             }
 
             if (mob != null) {
-                if (mob.point.getHP() > this.point.dame) {
-                    long tnsm = mob.getTiemNangForPlayer(this.player, this.point.dame);
+                if (!mob.isDie()) {
+                    int dameHit = mob.injuredAndGetDamage(this.player, this.point.dame, true);
                     msg = new Message(Cmd.MOB_ME_UPDATE);
                     msg.writer().writeByte(3);
                     msg.writer().writeInt(this.id);
                     msg.writer().writeInt((int) mob.id);
-                    mob.point.setHP(mob.point.getHP() - this.point.dame);
                     msg.writer().writeInt(mob.point.getHP());
-                    msg.writer().writeInt(this.point.dame);
+                    msg.writer().writeInt(dameHit);
                     Service.getInstance().sendMessAllPlayerInMap(this.zone, msg);
                     msg.cleanup();
-                    Service.getInstance().addSMTN(player, (byte) 2, tnsm, true);
                 }
             }
         } catch (Exception e) {

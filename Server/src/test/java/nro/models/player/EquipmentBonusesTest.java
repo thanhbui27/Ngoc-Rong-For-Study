@@ -120,6 +120,22 @@ public class EquipmentBonusesTest extends nro.support.ItemTestCase {
         assertEquals(10, player.setClothes.getKaioCriticalBonus());
     }
 
+    @Test public void piccoloAddsOneHundredFiftyPercentKiOnlyWithFiveActivePieces() {
+        Player player = player(); player.isBoss = true;
+        player.nPoint.mpg = 1000;
+        for (int count = 0; count <= 5; count++) {
+            if (count > 0) player.inventory.itemsBody.set(count - 1, item(count - 1, count - 1, 1, 130,0));
+            player.nPoint.calPoint();
+            assertEquals(count == 5 ? 2500 : 1000, player.nPoint.mpMax);
+        }
+        player.nPoint.mpg = 1_000_000_000;
+        player.nPoint.calPoint();
+        assertEquals(Integer.MAX_VALUE, player.nPoint.mpMax);
+        player.inventory.itemsBody.set(0, new Item());
+        player.nPoint.calPoint();
+        assertEquals(1_000_000_000, player.nPoint.mpMax);
+    }
+
     @Test public void kaioMigrationAndSeedsCorrectOnlyTheCostReductionLabel() throws Exception {
         String label = "(4 món giảm 10% hao HP, KI khi dùng Kaioken)";
         String migration = Files.readString(Path.of("../db/migrations/V47__fix_kaio_four_piece_cost_reduction.sql"))

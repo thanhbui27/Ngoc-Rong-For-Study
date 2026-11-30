@@ -6,12 +6,14 @@ import java.util.ArrayList;
 import java.util.List;
 import nro.consts.ConstPlayer;
 import nro.models.item.Item;
+import nro.models.item.ItemOption;
 import nro.models.item.ItemOptionTemplate;
 import nro.models.item.ItemTemplate;
 import nro.models.map.Map;
 import nro.models.map.MapTemplate;
 import nro.models.map.Zone;
 import nro.models.mob.Mob;
+import nro.models.mob.MobMe;
 import nro.models.player.NPoint;
 import nro.models.player.Pet;
 import nro.models.player.Player;
@@ -124,6 +126,100 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
     }
     private static void tie(Player caster, Player target, long start, int duration) {
         EffectSkillService.gI().setAnTroi(target, caster, start, duration);
+    }
+
+    private static void equipActivation(Player player, int tag, int count) {
+        for (int slot = 0; slot < 5; slot++) {
+            Item item = new Item();
+            if (slot < count) {
+                item.template = Manager.ITEM_TEMPLATES.get(slot); item.template.type = (byte) slot;
+                item.quantity = 1; item.itemOptions.add(new ItemOption(tag, 1));
+            }
+            player.inventory.itemsBody.set(slot, item);
+        }
+        player.setClothes.setup();
+    }
+
+    @Test public void legacySkillSetsMatchTheirAdvertisedBonusesOnlyAtFivePieces() {
+        for (int[] set : new int[][]{{129,Skill.KAMEJOKO}, {131,Skill.LIEN_HOAN}, {133,Skill.GALICK},
+                {128,Skill.QUA_CAU_KENH_KHI}}) for (int count = 0; count <= 5; count++) {
+            Player p = player(); p.isBoss = true; p.nPoint = new NPoint(p);
+            p.nPoint.dameg = set[0] == 128 ? 1 : 7;
+            equipActivation(p, set[0], count); p.nPoint.calPoint();
+            Skill skill = select(p, set[1], 1); skill.damage = 100;
+            p.zone = null; // Isolate QCKK from unrelated HP in the zone.
+            int expected = set[0] == 128 ? (count == 5 ? 25 : 10) : count == 5 ? 14 : 7;
+            assertEquals(expected, p.nPoint.getDameAttack(false));
+            assertEquals(expected, p.nPoint.getDameAttack(true));
+            select(p, Skill.DRAGON, 1).damage = 100;
+            assertEquals(set[0] == 128 ? 1 : 7, p.nPoint.getDameAttack(false));
+        }
+    }
+
+    @Test public void pikkoroAddsOneHundredFiftyPercentEggDamageWithoutChangingEggHp() {
+        Player p = player(); ((FixedPoints) p.nPoint).damage = 7;
+        select(p, Skill.DE_TRUNG, 3).point = 7;
+        for (int count = 0; count <= 5; count++) {
+            equipActivation(p, 132, count);
+            MobMe egg = new MobMe(p);
+            assertEquals(count == 5 ? 15 : 6, egg.point.dame);
+            assertEquals(900, egg.point.maxHp);
+        }
+        ((FixedPoints) p.nPoint).damage = Integer.MAX_VALUE;
+        assertEquals(Integer.MAX_VALUE, new MobMe(p).point.dame);
+    }
+
+    @Test public void eggMobHitsUseNormalDeathAndExperienceHandlingExactlyOnce() {
+        Player p = player();
+        p.nPoint = new FixedPoints(p) { @Override public long getPowerLimit() { return Long.MAX_VALUE; } };
+        p.nPoint.hpMax = 1000;
+        select(p, Skill.DE_TRUNG, 3);
+        MobMe egg = new MobMe(p);
+        class EggTarget extends Mob {
+            int deaths, experienceCalls;
+            long creditedDamage;
+            Player attacker;
+            @Override public synchronized void injured(Player owner, int damage, boolean full) {
+                attacker = owner; super.injured(owner, damage, full);
+            }
+            @Override public long getTiemNangForPlayer(Player owner, long damage) {
+                assertSame(p, owner); experienceCalls++; creditedDamage = damage; return 5;
+            }
+            @Override public void setDie() { deaths++; super.setDie(); }
+        }
+        for (int hp : new int[]{10,30,40}) {
+            EggTarget target = new EggTarget(); target.zone = arena; target.tempId = 1;
+            target.point.hp = hp; target.point.maxHp = 1000; target.location.x = target.location.y = 100;
+            long power = p.nPoint.power;
+            egg.attack(null, target);
+            assertEquals(Math.max(0, hp - 30), target.point.hp);
+            assertSame(p, target.attacker);
+            assertEquals(Math.min(hp, 30), target.creditedDamage);
+            assertEquals(1, target.experienceCalls);
+            assertEquals(power + 5, p.nPoint.power);
+            if (hp <= 30) {
+                assertEquals(1, target.deaths); assertTrue(target.lastTimeDie > 0);
+                egg.attack(null, target);
+                assertEquals(1, target.deaths); assertEquals(1, target.experienceCalls);
+                assertEquals(power + 5, p.nPoint.power);
+            }
+        }
+    }
+
+    @Test public void eggCanFinishLowHpPlayersAndCreditsItsOwnerOnce() {
+        Player p = player(); select(p, Skill.DE_TRUNG, 3); MobMe egg = new MobMe(p);
+        class Victim extends CombatPlayer {
+            Player killer;
+            @Override public void setDie(Player attacker) { killer = attacker; super.setDie(attacker); }
+        }
+        for (int hp : new int[]{10,30,40}) {
+            Victim victim = new Victim(); initialize(victim, arena); victim.nPoint.hp = hp;
+            egg.attack(victim, null);
+            assertEquals(Math.max(0, hp - 30), victim.nPoint.hp);
+            if (hp > 30) egg.attack(victim, null);
+            assertEquals(1, victim.deaths); assertSame(p, victim.killer);
+            egg.attack(victim, null); assertEquals(1, victim.deaths);
+        }
     }
 
     @Test public void meleeKeepsConfiguredCooldownAndRejectsImmediateSecondHit() {

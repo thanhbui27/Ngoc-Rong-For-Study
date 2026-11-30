@@ -733,7 +733,7 @@ public class NPoint {
         long baseMp = (long) this.mpg + this.mpAdd;
         this.mpMax = clampStat(addOptionPercent(baseMp, sumOptionPercent(this.tlMp)));
         if (this.player.setClothes.picolo == 5) {
-            this.mpMax = clampStat((long) this.mpMax * 3L);
+            this.mpMax = clampStat(addOptionPercent(this.mpMax, 150));
         }
         // ngọc rồng đen 3 sao
         if (this.player.rewardBlackBall.timeOutOfDateReward[2] > System.currentTimeMillis()) {
@@ -1159,7 +1159,7 @@ public class NPoint {
                 }
                 percentDameSkill = skillSelect.damage;
                 if (this.player.setClothes.songoku == 5) {
-                    percentXDame = 90;
+                    percentXDame = 100;
                 }
                 // if (this.player.effectSkin.xDameChuong) {
                 // percentXDame += tlDameChuong;
@@ -1212,7 +1212,7 @@ public class NPoint {
                 }
                 percentDameSkill = skillSelect.damage;
                 if (this.player.setClothes.ocTieu == 5) {
-                    percentXDame = 90;
+                    percentXDame = 100;
                 }
                 break;
             case Skill.DICH_CHUYEN_TUC_THOI:
@@ -1228,7 +1228,7 @@ public class NPoint {
                 }
                 long damage = (totalHP / 10) + dameAttack * 10L;
                 if (this.player.setClothes.kirin == 5) {
-                    damage *= 3L;
+                    damage = addOptionPercent(damage, 150);
                 }
                 return clampStat(damage);
         }
