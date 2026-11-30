@@ -1,6 +1,7 @@
 package nro.services;
 
 import java.lang.reflect.Method;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import nro.consts.ConstItem;
@@ -19,6 +20,22 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class RewardServiceTest extends nro.support.ItemTestCase {
+    @Test public void temporaryActivationBoostUsesVietnamMidnightBoundaries() {
+        assertEquals(100, RewardService.activationDropDenominator(Instant.parse("2026-11-29T16:59:59.999Z")));
+        assertEquals(10, RewardService.activationDropDenominator(Instant.parse("2026-11-29T17:00:00Z")));
+        assertEquals(10, RewardService.activationDropDenominator(Instant.parse("2026-11-30T16:59:59.999Z")));
+        assertEquals(100, RewardService.activationDropDenominator(Instant.parse("2026-11-30T17:00:00Z")));
+        assertEquals(100, RewardService.activationDropDenominator(Instant.parse("2026-12-01T12:00:00Z")));
+    }
+
+    @Test public void temporaryActivationBoostStillAppliesLuck() {
+        Player player = new Player();
+        player.nPoint.tlMayMan = 150;
+        assertEquals(0.25, RewardService.rewardChance(player, 1,
+                RewardService.activationDropDenominator(Instant.parse("2026-11-30T10:00:00Z"))), 1e-12);
+        assertEquals(0.025, RewardService.rewardChance(player, 1,
+                RewardService.activationDropDenominator(Instant.parse("2026-11-30T17:00:00Z"))), 1e-12);
+    }
     private List<ItemTemplate> templates;
     private List<ItemOptionTemplate> options;
     private List<MobReward> rewards;

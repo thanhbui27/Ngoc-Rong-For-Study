@@ -39,6 +39,14 @@ import java.util.logging.Logger;
  */
 public class RewardService {
 
+    // Temporary KH boost for 30/11/2026 in Vietnam (UTC+7), including after restarts.
+    private static final Instant ACTIVATION_BOOST_START = Instant.parse("2026-11-29T17:00:00Z");
+    private static final Instant ACTIVATION_BOOST_END = Instant.parse("2026-11-30T17:00:00Z");
+
+    static int activationDropDenominator(Instant now) {
+        return !now.isBefore(ACTIVATION_BOOST_START) && now.isBefore(ACTIVATION_BOOST_END) ? 10 : 100;
+    }
+
     // id option set kich hoat (tên set, hiệu ứng set, tỉ lệ, type tỉ lệ)
     public static final int[][][] ACTIVATION_SET = {
             { { 129, 141, 1, 1000 }, { 127, 139, 1, 1000 }, { 128, 140, 1, 1000 } }, // songoku - thien xin hang - kirin
@@ -151,7 +159,8 @@ public class RewardService {
                                             new RatioStar((byte) 6, 1, 200), new RatioStar((byte) 7, 1, 300), });
                                     initDepositOption(itemMap);
                                     // Only equipment actually dropped by this mob can become KH, with an active Mầm Xanh.
-                                    if (player.hasNewMemberBadge() && isRewardSuccessful(player, 1, 100)) {
+                                    if (player.hasNewMemberBadge()
+                                            && isRewardSuccessful(player, 1, activationDropDenominator(Instant.now()))) {
                                         int gender = itemMap.itemTemplate.gender < 3
                                                 ? itemMap.itemTemplate.gender : player.gender;
                                         initActivationOption(gender, itemMap.itemTemplate.type, itemMap.options);
