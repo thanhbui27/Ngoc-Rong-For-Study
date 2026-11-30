@@ -10,13 +10,13 @@ import struct
 import threading
 import time
 import uuid
-from collections import deque
+from collections import Counter, deque
 from concurrent.futures import Future
 from dataclasses import asdict, dataclass, field
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from protocol import ItemMap, Reader, Wire, java_utf, parse_map, parse_player, parse_shop, parse_stats, parse_task, read_items
+from protocol import ItemMap, Reader, Wire, java_utf, parse_item_update, parse_map, parse_part_update, parse_player, parse_shop, parse_stats, parse_task, read_items
 from movement import MovementUtility
 from routes import Routes
 from storage import ConfigStore
@@ -26,6 +26,9 @@ from ai import memory as ai_memory
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 ROUTES = Routes()
 MOVEMENT = MovementUtility(ROUTES)
+ITEM_CATALOGS: dict[tuple[str, int], dict] = {}
+ITEM_CATALOG_LOCK = threading.Lock()
+EQUIPPABLE_TYPES = frozenset((0, 1, 2, 3, 4, 5, 11, 17, 18, 21, 23, 24, 32, 35, 39, 72))
 PEA_ITEMS = (13, 60, 61, 62, 63, 64, 65, 352, 523, 595)
 GREEN_GRAPE_ID = 212
 DEATH_LOOP_WINDOW = 600
@@ -108,6 +111,9 @@ class BotRunner:
     def __init__(self, config: BotConfig, bot_id: str | None = None):
         self.id = bot_id or uuid.uuid4().hex[:10]
         self.config = config
+        with ITEM_CATALOG_LOCK:
+            self._item_catalog = ITEM_CATALOGS.setdefault((config.host, config.port),
+                {"items": {}, "options": {}, "parts": {}, "requested_at": 0.0})
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -122,6 +128,8 @@ class BotRunner:
         self.player_id = 0
         self.gender = 0
         self.head_id = -1
+        self.appearance: tuple[int, int, int] | None = None
+        self.bag_capacity = self.box_capacity = 0
         self.learned_skill_ids: set[int] = set()
         self.character = ""
         self.map_id = -1
@@ -144,7 +152,10 @@ class BotRunner:
         self.bag_details: dict[int, dict] = {}
         self.box_details: dict[int, dict] = {}
         self.worn_details: dict[int, dict] = {}
-        self._pending_item_action: tuple[str, int, int] | None = None
+        self._pending_item_action: dict | None = None
+        self._pending_loot: dict | None = None
+        self._filter_queue: deque[str] = deque()
+        self._filtering = False
         self._item_feedback = ""
         self.shop: dict = {}
         self.task: dict = {}
@@ -193,8 +204,9 @@ class BotRunner:
         self._travel_last_distance = 0
         self._empty_maps: set[int] = set()
         self._focused_mob: int | None = None
-        self._mob_last_killed: dict[int, float] = {}
         self._mob_attack_watch: dict[int, tuple[int, float]] = {}
+        self._skill_ready_at: dict[int, float] = {}
+        self._pick_retry_at: dict[int, float] = {}
         self._quest_target_templates: set[int] = set()
         self._ai_future: Future | None = None
         self._ai_next = 0.0
@@ -270,6 +282,8 @@ class BotRunner:
                 "farm_map_name": ROUTES.map_names.get(self.config.farm_map, ""),
                 "create_gender": self.config.gender, "gender": self.gender,
                 "head_id": self.head_id, "avatar_id": ROUTES.avatar_by_head.get(self.head_id, -1),
+                "character_layers": ROUTES.character_layers(self.head_id, self.gender, self.worn_details, self.appearance, self._item_catalog),
+                "bag_capacity": self.bag_capacity, "box_capacity": self.box_capacity,
                 "reconnect_attempt": self._reconnect_attempt,
                 "status": self.status, "action": self.action,
                 "error": self.error, "player_id": self.player_id, "character": self.character,
@@ -285,8 +299,9 @@ class BotRunner:
                 "items": len(self.items), "task": self.task.get("name", ""),
                 "task_step": self.task.get("index", -1), "last_packet": self.last_packet,
                 "task_title": self._task_title(), "task_count": self.task.get("count", 0),
-                "bag": dict(self.bag), "bag_details": self._named_items(self.bag_details),
-                "box_details": self._named_items(self.box_details), "worn_details": self._named_items(self.worn_details),
+                "bag": dict(self.bag), "bag_details": self._named_items(self.bag_details, self._item_catalog),
+                "filtering": self._filtering,
+                "box_details": self._named_items(self.box_details, self._item_catalog), "worn_details": self._named_items(self.worn_details, self._item_catalog),
                 "item_feedback": self._item_feedback,
                 "shop_item": self.config.shop_item,
                 "shop_map": self.config.shop_map, "shop_npc": self.config.shop_npc,
@@ -305,17 +320,34 @@ class BotRunner:
             return result
 
     @staticmethod
-    def _named_items(items: dict[int, dict]) -> dict[int, dict]:
-        return {item_id: {**item, "name": ROUTES.item_names.get(item_id, f"Vật phẩm #{item_id}"),
-                          "description": ROUTES.item_descriptions.get(item_id, item.get("description", "")),
-                          "type": ROUTES.item_types.get(item_id, -1),
-                          "icon_id": ROUTES.item_icon_ids.get(item_id, -1),
-                          "options": [{**option, "label": (name.replace("#", str(option["param"]))
-                                                  if name else "")}
-                                      for option in item.get("options", [])
-                                      for name in [ROUTES.option_names.get(option["id"],
-                                                   f"Chỉ số {option['id']}: {option['param']}")]]}
-                for item_id, item in items.items()}
+    def _named_items(items: dict[int, dict], catalog: dict | None = None) -> dict[int, dict]:
+        templates, option_names = (catalog or {}).get("items", {}), (catalog or {}).get("options", {})
+        result = {}
+        for slot, item in items.items():
+            item_id = item["id"]
+            template = templates.get(item_id, {})
+            item_type = template.get("type", ROUTES.item_types.get(item_id, -1))
+            options = []
+            for option in item.get("options", []):
+                name = option_names.get(option["id"], ROUTES.option_names.get(option["id"],
+                    f"Chỉ số {option['id']}: {option['param']}"))
+                options.append({**option, "label": name.replace("#", str(option["param"])) if name else ""})
+            result[slot] = {**item, "token": BotRunner._item_token(item),
+                "name": template.get("name", ROUTES.item_names.get(item_id, f"Vật phẩm #{item_id}")),
+                "description": template.get("description", ROUTES.item_descriptions.get(item_id, item.get("description", ""))),
+                "type": item_type, "equippable": item_type in EQUIPPABLE_TYPES,
+                "icon_id": template.get("icon_id", ROUTES.item_icon_ids.get(item_id, -1)), "options": options}
+        return result
+
+    @staticmethod
+    def _item_token(item: dict) -> str:
+        identity = (item["id"], sorted((opt["id"], opt["param"]) for opt in item.get("options", [])))
+        return hashlib.sha256(repr(identity).encode()).hexdigest()[:16]
+
+    def _item_label(self, item: dict) -> str:
+        name = self._item_catalog["items"].get(item["id"], {}).get("name", ROUTES.item_names.get(item["id"], "Vật phẩm"))
+        return (f"{name} (ID {item['id']}, "
+                f"ô {item['slot'] + 1}; {item.get('info', '')})")
 
     def start(self) -> bool:
         with self._lock:
@@ -342,8 +374,9 @@ class BotRunner:
             self._travel_last_distance = 0
             self._empty_maps.clear()
             self._focused_mob = None
-            self._mob_last_killed.clear()
             self._mob_attack_watch.clear()
+            self._skill_ready_at.clear()
+            self._pick_retry_at.clear()
             self._quest_target_templates.clear()
             self._ai_future = None
             self._ai_next = 0
@@ -379,6 +412,8 @@ class BotRunner:
             self._registration_checked = False
             self._character_name = ""
             self.player_id = 0
+            self.appearance = None
+            self.bag_capacity = self.box_capacity = 0
             self.character = ""
             self.gender = self.config.gender
             self.learned_skill_ids.clear()
@@ -390,6 +425,9 @@ class BotRunner:
             self.mobs, self.npcs, self.items, self.bag, self.bag_slots, self.box_slots = {}, {}, {}, {}, {}, {}
             self.bag_details, self.box_details, self.worn_details, self.shop, self.task = {}, {}, {}, {}, {}
             self._pending_item_action = None
+            self._pending_loot = None
+            self._filter_queue.clear()
+            self._filtering = False
             self.status = "connecting"
             self.error = ""
             self._thread = threading.Thread(target=self._run, name=f"Bot-{self.id}", daemon=True)
@@ -430,47 +468,171 @@ class BotRunner:
         self._send(-86, bytes([0]) + struct.pack(">i", self.config.trade_partner))
         self.log(f"Mời giao dịch trống với player {self.config.trade_partner}")
 
-    def item_action(self, action: str, location: str, item_id: int) -> None:
-        if self.status != "running":
-            raise ValueError("Bot phải đang chạy để thao tác vật phẩm")
-        if location == "box":
-            slot = self.box_details.get(item_id, {}).get("slot")
-            if slot is None or action not in ("take", "take_use", "take_throw", "take_equip"):
-                raise ValueError("Không tìm thấy vật phẩm trong rương")
-            self._send(-40, bytes([0, slot]))
-            if action in ("take_use", "take_throw", "take_equip"):
-                self._pending_item_action = (action, item_id, 0)
-            self.log(f"Chuyển {self.box_details[item_id].get('info') or f'vật phẩm #{item_id}'} từ rương vào túi")
+    def item_action(self, action: str, location: str, item_id: int,
+                    slot: int | None = None, token: str | None = None) -> None:
+        with self._lock:
+            if self.status != "running":
+                raise ValueError("Bot phải đang chạy để thao tác vật phẩm")
+            now = time.monotonic()
+            if self._pending_loot and now < self._pending_loot["deadline"]:
+                raise ValueError("Đang kiểm tra trang bị vừa nhặt; hãy chờ server phản hồi")
+            if self._pending_item_action and now < self._pending_item_action["deadline"]:
+                raise ValueError("Đang chờ server xử lý vật phẩm trước đó")
+            self._pending_item_action = None
+            inventory = {"bag": self.bag_details, "box": self.box_details,
+                         "worn": self.worn_details}.get(location)
+            if inventory is None:
+                raise ValueError("Vị trí vật phẩm không hợp lệ")
+            matches = [item for item in inventory.values() if item["id"] == item_id
+                       and (slot is None or item["slot"] == slot)]
+            if len(matches) != 1:
+                raise ValueError("Cần chọn đúng ô vật phẩm; hãy tải lại danh sách")
+            item = matches[0]
+            slot = item["slot"]
+            if token is not None and token != self._item_token(item):
+                raise ValueError("Vật phẩm trong ô đã thay đổi; hãy tải lại danh sách")
+            label = self._item_label(item)
+            if location == "box":
+                if action not in ("take", "take_use", "take_throw", "take_equip"):
+                    raise ValueError("Thao tác vật phẩm trong rương không hợp lệ")
+                if action != "take":
+                    self._pending_item_action = {"action": action, "item": item,
+                        "before": dict(self.bag_details), "deadline": now + 8}
+                self._send(-40, bytes([0, slot]))
+                self.log(f"Chuyển {label} từ rương vào túi")
+                return
+            if location == "worn":
+                if action != "unequip":
+                    raise ValueError("Trang bị này không thể tháo")
+                self._send(-40, bytes([5, slot]))
+                self.log(f"Tháo {label} vào túi")
+                return
+            if action == "equip":
+                item_type = self._item_catalog["items"].get(item_id, {}).get("type", ROUTES.item_types.get(item_id, -1))
+                if item_type not in EQUIPPABLE_TYPES:
+                    raise ValueError("Vật phẩm này không phải trang bị")
+                self._send(-40, bytes([4, slot]))
+                self.log(f"Mặc {label}")
+            elif action in ("use", "throw"):
+                self._item_feedback = "Đã gửi yêu cầu; chờ server phản hồi."
+                self._pending_item_action = {"action": action, "item": item,
+                    "where": 1, "slot": slot, "deadline": now + 8}
+                self._send(-43, bytes([0 if action == "use" else 1, 1, slot]))
+                self.log(f"{'Dùng' if action == 'use' else 'Bỏ'} {label}")
+            else:
+                raise ValueError("Thao tác vật phẩm không hợp lệ")
+
+    def _advance_item_transfer(self) -> None:
+        pending = self._pending_item_action
+        if not pending or not pending["action"].startswith("take_"):
             return
-        if location == "worn":
-            if action != "unequip" or item_id not in self.worn_details:
-                raise ValueError("Trang bị này không thể tháo")
-            slot = self.worn_details[item_id]["slot"]
-            self._send(-40, bytes([5, slot]))
-            self.log(f"Tháo {self.worn_details[item_id].get('info') or f'vật phẩm #{item_id}'} vào túi")
+        if time.monotonic() >= pending["deadline"]:
+            self._pending_item_action = None
             return
-        if location != "bag" or item_id not in self.bag_details:
-            raise ValueError("Không tìm thấy vật phẩm trong túi")
-        slot = self.bag_details[item_id]["slot"]
-        if action == "equip":
-            item_type = ROUTES.item_types.get(item_id, -1)
-            if item_type not in (0, 1, 2, 3, 4):
-                raise ValueError("Vật phẩm này không phải trang bị")
-            self._send(-40, bytes([4, slot]))
-            self.log(f"Mặc {ROUTES.item_names.get(item_id, f'vật phẩm #{item_id}')}")
+        token = self._item_token(pending["item"])
+        before = pending["before"]
+        matches = [item for slot, item in self.bag_details.items()
+                   if self._item_token(item) == token
+                   and (slot not in before or self._item_token(before[slot]) != token
+                        or item["count"] > before[slot]["count"])]
+        if not matches:
+            return  # Unrelated bag updates can arrive before the transfer response.
+        self._pending_item_action = None
+        if len(matches) != 1:
+            self._item_feedback = "Không xác định được ô vừa nhận; hãy chọn lại vật phẩm"
+            self.log(self._item_feedback)
             return
-        if action == "use":
-            self._item_feedback = "Đã gửi yêu cầu sử dụng; chờ server phản hồi."
-            self._pending_item_action = ("use", 1, slot)
-            self._send(-43, bytes([0, 1, slot]))
-            self.log(f"Dùng {self.bag_details[item_id].get('info') or f'vật phẩm #{item_id}'}")
-        elif action == "throw":
-            self._item_feedback = "Đã gửi yêu cầu bỏ vật phẩm."
-            self._pending_item_action = ("throw", 1, slot)
-            self._send(-43, bytes([1, 1, slot]))
-            self.log(f"Bỏ {self.bag_details[item_id].get('info') or f'vật phẩm #{item_id}'}")
-        else:
-            raise ValueError("Thao tác vật phẩm không hợp lệ")
+        item = matches[0]
+        action = {"take_use": "use", "take_throw": "throw", "take_equip": "equip"}[pending["action"]]
+        self.item_action(action, "bag", item["id"], item["slot"], token)
+
+    @staticmethod
+    def _keep_picked_equipment(item: dict) -> bool:
+        for option in item.get("options", []):
+            option_id = option["id"]
+            name = ROUTES.option_names.get(option_id)
+            if (127 <= option_id <= 144 or (name and name.casefold().startswith("set "))
+                    or option_id in (102, 107) and option["param"] > 0
+                    or name is None):
+                return True
+        return False
+
+    def _pick_up_item(self, item: ItemMap, now: float) -> None:
+        with self._lock:
+            if ROUTES.item_types.get(item.template_id) in (0, 1, 2, 3, 4):
+                self._pending_loot = {"map_item_id": item.map_id, "item_id": item.template_id,
+                    "before": dict(self.bag_details), "confirmed": False,
+                    "bag_seen": False, "deadline": now + 4}
+            self._send(-20, struct.pack(">H", item.map_id))
+
+    def filter_bag(self) -> int:
+        with self._lock:
+            if self.status != "running" or not self._ready:
+                raise ValueError("Bot phải vào game trước khi lọc đồ")
+            if self.map_id in (21, 22, 23):
+                raise ValueError("Hãy đưa bot ra khỏi nhà trước khi lọc đồ")
+            if self._filtering or self._pending_item_action or self._pending_loot:
+                raise ValueError("Bot đang xử lý vật phẩm; hãy chờ xong rồi lọc đồ")
+            self._filter_queue = deque(self._item_token(item) for item in self.bag_details.values()
+                if ROUTES.item_types.get(item["id"]) in (0, 1, 2, 3, 4)
+                and item["count"] == 1 and not self._keep_picked_equipment(item))
+            count = len(self._filter_queue)
+            self._filtering = count > 0
+            self._item_feedback = (f"Đã xếp lọc {count} trang bị thường không có set/sao"
+                                   if count else "Không có trang bị thường cần bỏ trong túi")
+            self.log(self._item_feedback)
+            self._next_action = 0
+            return count
+
+    def _filter_bag_step(self) -> bool:
+        with self._lock:
+            while self._filter_queue:
+                token = self._filter_queue.popleft()
+                item = next((item for item in self.bag_details.values()
+                             if self._item_token(item) == token and item["count"] == 1
+                             and not self._keep_picked_equipment(item)), None)
+                if item is not None:
+                    self.item_action("throw", "bag", item["id"], item["slot"], token)
+                    return True
+            self._filtering = False
+            self._item_feedback = "Đã lọc xong túi; giữ trang bị có set kích hoạt hoặc có sao"
+            self.log(self._item_feedback)
+            return False
+
+    def _filter_picked_equipment(self) -> None:
+        with self._lock:
+            pending = self._pending_loot
+            if not pending or not pending["confirmed"] or not pending["bag_seen"]:
+                return
+            self._pending_loot = None
+            if time.monotonic() >= pending["deadline"]:
+                return
+            before = pending["before"]
+            previous = Counter()
+            current = Counter()
+            for item in before.values():
+                if item["id"] == pending["item_id"]:
+                    previous[self._item_token(item)] += item["count"]
+            for item in self.bag_details.values():
+                if item["id"] == pending["item_id"]:
+                    current[self._item_token(item)] += item["count"]
+            added = current - previous
+            candidates = [item for slot, item in self.bag_details.items()
+                          if item["id"] == pending["item_id"] and self._item_token(item) in added
+                          and (slot not in before
+                               or self._item_token(before[slot]) != self._item_token(item))]
+            if sum(added.values()) != 1 or len(candidates) != 1 or candidates[0]["count"] != 1:
+                self.log("Giữ trang bị: chưa xác định chắc chắn ô của món vừa nhặt")
+                return
+            item = candidates[0]
+            if self._keep_picked_equipment(item):
+                self.log("Giữ trang bị vừa nhặt có set/sao hoặc chỉ số chưa biết: " + self._item_label(item))
+                return
+            if self._pending_item_action:
+                self.log("Giữ trang bị vừa nhặt: đang chờ thao tác vật phẩm khác")
+                return
+            self.log("Tự bỏ trang bị vừa nhặt không có set kích hoạt và không có sao: " + self._item_label(item))
+            self.item_action("throw", "bag", item["id"], item["slot"], self._item_token(item))
 
     def request_box(self) -> None:
         if self.status != "running":
@@ -524,8 +686,10 @@ class BotRunner:
         self._travel_progress_at = self._travel_last_distance = 0
         self._empty_maps.clear()
         self._focused_mob = None
-        self._mob_last_killed.clear()
         self._mob_attack_watch.clear()
+        self._skill_ready_at.clear()
+        self._pick_retry_at.clear()
+        self._ai_selected_skill = -1
         self._quest_target_templates.clear()
         self._recovering = False
         self._recover_hp_target = False
@@ -546,6 +710,8 @@ class BotRunner:
         self._harvest_attempts = 0
         self.player_id = 0
         self.character = ""
+        self.appearance = None
+        self.bag_capacity = self.box_capacity = 0
         self.gender = self.config.gender
         self.learned_skill_ids.clear()
         self.hp = self.mp = self.max_hp = self.max_mp = 0
@@ -556,6 +722,9 @@ class BotRunner:
         self.mobs, self.npcs, self.items, self.bag, self.bag_slots, self.box_slots, self.shop, self.task = {}, {}, {}, {}, {}, {}, {}, {}
         self.bag_details = self.box_details = self.worn_details = {}
         self._pending_item_action = None
+        self._pending_loot = None
+        self._filter_queue.clear()
+        self._filtering = False
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -572,6 +741,9 @@ class BotRunner:
                     self._send(-27)
                     self.log(f"Đã kết nối {self.config.host}:{self.config.port}; chờ khóa phiên")
                     while not self._stop.is_set():
+                        # Wake for movement/combat deadlines even on a quiet map.
+                        delay = self._next_action - time.monotonic()
+                        sock.settimeout(max(0.02, min(0.4, delay)) if self._ready else 0.4)
                         try:
                             command, payload = self._wire.read()
                             self.last_packet = time.time()
@@ -627,11 +799,19 @@ class BotRunner:
                     self._register()
                 else:
                     self._login()
-            elif command == -28 and reader.u8() == 4 and not self._finish_sent:
-                self._finish_sent = True
-                self._send(-38)
-                self.set_action("Tải nhân vật")
-                self.log("Server xác nhận phiên; đã gửi FINISH_UPDATE")
+            elif command == -87:
+                self._item_catalog["parts"] = parse_part_update(payload)
+            elif command == -28:
+                kind = reader.u8()
+                if kind == 4 and not self._finish_sent:
+                    self._finish_sent = True
+                    self._send(-38)
+                    self.set_action("Tải nhân vật")
+                    self.log("Server xác nhận phiên; đã gửi FINISH_UPDATE")
+                elif kind == 8:
+                    items, options = parse_item_update(payload)
+                    self._item_catalog["items"].update(items)
+                    self._item_catalog["options"].update(options)
             elif command == -30:
                 self._subcommand(payload)
             elif command == 2 and self._auth_phase == "login":
@@ -662,8 +842,9 @@ class BotRunner:
                     self.mobs, self.npcs, self.items = data["mobs"], data["npcs"], data["items"]
                     self.shop = {}
                     self._focused_mob = None
-                    self._mob_last_killed.clear()
                     self._mob_attack_watch.clear()
+                    self._pick_retry_at.clear()
+                    self._pending_loot = None
                     self._karin_boss_id = None
                     self.waypoints = data["waypoints"]
                     self._ready = True
@@ -680,6 +861,13 @@ class BotRunner:
                 if not self._client_ok:
                     self._client_ok = True
                     self._send(-28, bytes([13]))
+                    with ITEM_CATALOG_LOCK:
+                        request_catalog = time.monotonic() - self._item_catalog["requested_at"] >= 30
+                        if request_catalog:
+                            self._item_catalog["requested_at"] = time.monotonic()
+                    if request_catalog:
+                        self._send(-28, bytes([8]))
+                        self._send(-87)
                 self._shop_phase = 0
                 self.log(f"Vào {self._map_label(self.map_id)}, khu {self.zone}; {len(self.mobs)} quái")
             elif command == 46:
@@ -747,9 +935,10 @@ class BotRunner:
                     if mob_id in self.mobs:
                         self.mobs[mob_id].hp = 0
                     self.kills += 1
-                    self._mob_last_killed[mob_id] = time.monotonic()
+                    self._mob_attack_watch.pop(mob_id, None)
                     if self._focused_mob == mob_id:
                         self._focused_mob = None
+                        self._next_action = min(self._next_action, time.monotonic() + 0.12)
                 for _ in range(reader.u8()):
                     item_map_id, item_id = reader.u16(), reader.u16()
                     x, y, owner = reader.i16(), reader.i16(), reader.i32()
@@ -763,6 +952,8 @@ class BotRunner:
                         if mob.hp != hp:
                             self._mob_attack_watch[mob_id] = (hp, time.monotonic())
                         mob.hp = hp
+                        mob.status = 5
+                        mob.max_hp = hp
                         self.mobs[mob_id].template_id = template
                         self.mobs[mob_id].boss_level = level
             elif command == -5:
@@ -781,21 +972,29 @@ class BotRunner:
                 item_map_id = reader.u16()
                 with self._lock:
                     self.items.pop(item_map_id, None)
+                    self._pick_retry_at.pop(item_map_id, None)
                     if command == -20:
                         self.picks += 1
+                        if self._pending_loot and self._pending_loot["map_item_id"] == item_map_id:
+                            self._pending_loot["confirmed"] = True
                 if command == -20:
                     self.log(f"Nhặt vật phẩm có ID trên map: {item_map_id}")
+                    self._filter_picked_equipment()
             elif command == -36:
                 if reader.u8() == 0:
                     slots: dict[int, int] = {}
                     details: dict[int, dict] = {}
-                    bag = read_items(reader, slots, details)
+                    capacity = reader.u8()
+                    bag = read_items(reader, slots, details, capacity=capacity)
                     old_grapes = self.bag.get(GREEN_GRAPE_ID, 0)
                     new_grapes = bag.get(GREEN_GRAPE_ID, 0)
                     with self._lock:
                         self.bag = bag
                         self.bag_slots = slots
                         self.bag_details = details
+                        self.bag_capacity = capacity
+                        if self._pending_loot:
+                            self._pending_loot["bag_seen"] = True
                     if self._stamina_recovery and new_grapes > old_grapes:
                         bought = new_grapes - old_grapes
                         self.purchases += bought
@@ -808,47 +1007,59 @@ class BotRunner:
                         if bag.get(item_id, 0) < count_before:
                             self._pending_recovery_bean = None
                             self.log(f"Server xác nhận đã ăn đậu thần cấp {level}; còn {bag.get(item_id, 0)} hạt")
+                    self._advance_item_transfer()
                     pending = self._pending_item_action
-                    if pending and pending[0] in ("take_use", "take_throw", "take_equip"):
-                        item_id = pending[1]
-                        slot = self.bag_details.get(item_id, {}).get("slot")
-                        if slot is not None:
-                            action = "use" if pending[0] == "take_use" else "throw" if pending[0] == "take_throw" else "equip"
-                            if action == "equip":
-                                self._send(-40, bytes([4, slot]))
-                            else:
-                                self._pending_item_action = (action, 1, slot)
-                                self._send(-43, bytes([0 if action == "use" else 1, 1, slot]))
-                            self.log(f"{'Dùng' if action == 'use' else 'Bỏ' if action == 'throw' else 'Mặc'} vật phẩm vừa chuyển vào túi (ID: {item_id})")
-                        else:
+                    if pending and pending["action"] in ("use", "throw"):
+                        current = details.get(pending["slot"])
+                        if (current is None or self._item_token(current) != self._item_token(pending["item"])
+                                or current["count"] < pending["item"]["count"]):
                             self._pending_item_action = None
+                    self._filter_picked_equipment()
             elif command == -37:
                 if reader.u8() == 0:
-                    reader.raw(2)  # head
+                    head_id = reader.i16()
                     details: dict[int, dict] = {}
                     read_items(reader, details=details)
                     with self._lock:
                         self.worn_details = details
+                        self.head_id = head_id
+                        self.appearance = None
+                    pending = self._pending_item_action
+                    if (pending and pending["action"].startswith("take_")
+                            and any(self._item_token(item) == self._item_token(pending["item"])
+                                    for item in details.values())):
+                        self._pending_item_action = None
+                        self.log("Server chuyển trang bị từ rương lên người: " + self._item_label(pending["item"]))
             elif command == -35:
                 if reader.u8() == 0:
                     slots: dict[int, int] = {}
                     details: dict[int, dict] = {}
-                    read_items(reader, slots, details)
+                    capacity = reader.u8()
+                    read_items(reader, slots, details, capacity=capacity)
                     with self._lock:
                         self.box_slots = slots
                         self.box_details = details
+                        self.box_capacity = capacity
+            elif command == -90:
+                if reader.i8() == 1 and reader.i32() == self.player_id:
+                    with self._lock:
+                        self.appearance = (reader.i16(), reader.i16(), reader.i16())
             elif command == -43:
                 kind, where, slot = reader.u8(), reader.u8(), reader.u8()
                 prompt = reader.utf() if reader.pos < len(payload) else ""
                 pending = self._pending_item_action
-                if pending and pending[1:] == (where, slot) and kind == 1 and pending[0] == "throw":
-                    self._send(-43, bytes([2, where, slot]))
-                    self._pending_item_action = None
-                    self.log("Server xác nhận bỏ vật phẩm")
-                elif pending and pending[1:] == (where, slot) and kind == 0 and pending[0] == "use":
-                    self._send(-43, bytes([3, where, slot]))
-                    self._pending_item_action = None
-                    self.log("Server xác nhận sử dụng vật phẩm")
+                if (pending and pending.get("where") == where and pending.get("slot") == slot
+                        and time.monotonic() < pending["deadline"]):
+                    current = self.bag_details.get(slot) if where == 1 else self.worn_details.get(slot)
+                    if current is None or self._item_token(current) != self._item_token(pending["item"]):
+                        self._pending_item_action = None
+                        self._item_feedback = "Ô vật phẩm đã thay đổi; đã hủy xác nhận"
+                        self.log(self._item_feedback)
+                    elif ((kind, pending["action"]) in ((1, "throw"), (0, "use"))
+                          and not pending.get("accepted")):
+                        pending["accepted"] = True
+                        self._send(-43, bytes([2 if kind == 1 else 3, where, slot]))
+                        self.log(f"Gửi xác nhận {'bỏ' if kind == 1 else 'dùng'} {self._item_label(current)}")
                 elif prompt:
                     self.log("Server yêu cầu xác nhận vật phẩm: " + prompt[:160])
             elif command == -34:
@@ -1084,6 +1295,18 @@ class BotRunner:
         if now < self._next_action:
             return
         self._next_action = now + 0.8
+        if self._pending_item_action:
+            if now < self._pending_item_action["deadline"]:
+                return
+            self._pending_item_action = None
+            self._filter_queue.clear()
+            self._filtering = False
+            self._item_feedback = "Hết thời gian chờ thao tác vật phẩm; hãy kiểm tra lại danh sách"
+        if self._pending_loot:
+            if now < self._pending_loot["deadline"]:
+                self._next_action = now + 0.12
+                return
+            self._pending_loot = None
         if self._trade_phase:
             self.set_action("Giao dịch trống")
             if now >= self._trade_due:
@@ -1099,6 +1322,8 @@ class BotRunner:
             self.set_action("Về làng hồi sinh")
             self._send(-15)
             self._next_action = now + 5
+            return
+        if self._filtering and self._filter_bag_step():
             return
         if self._skip_quest_id is not None:
             if self.task.get("task_id") != self._skip_quest_id:
@@ -1163,19 +1388,28 @@ class BotRunner:
         if fixed_farm_map >= 0 and self.map_id != fixed_farm_map:
             self._travel_to(fixed_farm_map, now)
             return
-        owned_items = [item for item in self.items.values() if item.owner_id in (-1, self.player_id)]
+        focused = self.mobs.get(self._focused_mob)
+        fighting = focused is not None and focused.hp > 0 and focused.status not in (0, 1)
+        owned_items = [item for item in self.items.values()
+                       if item.owner_id in (-1, self.player_id)
+                       and now >= self._pick_retry_at.get(item.map_id, 0)]
+        quest_items = []
         quest_hunt = (self.task.get("task_id"), self.task.get("index"))
         if doing_quest and quest_hunt in QUEST_ITEM_HUNT_RULES:
             quest_item_id = QUEST_ITEM_HUNT_RULES[quest_hunt]["item"]
             quest_items = [item for item in owned_items if item.template_id == quest_item_id]
             if quest_items:
                 owned_items = quest_items
+        if fighting and not quest_items:
+            owned_items = [item for item in owned_items
+                           if abs(item.x - self.x) <= 55 and abs(item.y - self.y) <= 55]
         if owned_items:
             nearest = min(owned_items, key=lambda item: (item.x - self.x) ** 2 + (item.y - self.y) ** 2)
             if abs(nearest.x - self.x) <= 55 and abs(nearest.y - self.y) <= 55:
-                self._send(-20, struct.pack(">H", nearest.map_id))
+                self._pick_up_item(nearest, now)
+                self._pick_retry_at[nearest.map_id] = now + 2
                 self.set_action(f"Nhặt item {nearest.template_id}")
-                self._next_action = now + 1.1
+                self._next_action = now + 0.12
             else:
                 self._move_towards(nearest.x, nearest.y)
                 self.set_action(f"Đi nhặt item {nearest.template_id}")
@@ -1213,35 +1447,50 @@ class BotRunner:
             self.set_action("Đứng yên: chờ quái phù hợp hồi sinh")
             return
         focused = next((mob for mob in suitable if mob.mob_id == self._focused_mob), None)
-        target = focused or max(suitable, key=lambda mob: (mob.level,
-                            -self._mob_last_killed.get(mob.mob_id, 0),
-                            -((mob.x - self.x) ** 2 + (mob.y - self.y) ** 2)))
+        target = focused or min(suitable, key=lambda mob:
+                                (mob.x - self.x) ** 2 + (mob.y - self.y) ** 2)
         self._focused_mob = target.mob_id
         mob_name = ROUTES.mob_names.get(target.template_id, f"loại {target.template_id}")
-        distance_squared = (target.x - self.x) ** 2 + (target.y - self.y) ** 2
-        # The game server rejects attacks beyond Skill.RANGE_ATTACK_CHIEU_DAM (50 px).
-        # Approach to 40 px to allow for coordinate rounding and movement updates.
-        if distance_squared > 40 ** 2:
-            self._move_towards(target.x, target.y)
-            self.set_action(f"Đang áp sát quái {mob_name} (ID {target.mob_id})")
-        else:
-            watch = self._mob_attack_watch.get(target.mob_id)
-            if watch is None or watch[0] != target.hp:
-                self._mob_attack_watch[target.mob_id] = (target.hp, now)
-            elif now - watch[1] >= 8:
-                # A focused mob with unchanged HP usually means the server considered
-                # the client out of range. Move directly toward it and retry.
-                self._mob_attack_watch[target.mob_id] = (target.hp, now)
-                basic_skill = (0, 2, 4)[min(max(self.gender, 0), 2)]
-                if self.config.mode == "ai" and self._ai_selected_skill not in (-1, basic_skill):
-                    self._send(34, struct.pack(">h", basic_skill))
-                    self._ai_selected_skill = basic_skill
-                    self.log(f"AI đổi về đòn cơ bản khi quái {mob_name} không mất HP")
-                self._move_towards(target.x, target.y)
-                self.set_action(f"Quái {mob_name} (ID {target.mob_id}) chưa mất HP; áp sát lại")
-                return
-            self._send(54, bytes([target.mob_id]))
-            self.set_action(f"Đang đánh quái {mob_name} (ID {target.mob_id}, HP {target.hp})")
+        self._next_action = now + 0.12
+        watch = self._mob_attack_watch.get(target.mob_id)
+        stalled = watch is not None and watch[0] == target.hp and now - watch[1] >= 2
+        # Match GameScr.autoPlay: move onto the mob, then attack in packet order.
+        # Do not spend one slow navigation tick per 42 pixels of approach.
+        if stalled or (target.x - self.x) ** 2 + (target.y - self.y) ** 2 > 40 ** 2:
+            self._send(-7, bytes([0]) + struct.pack(">hh", target.x, target.y))
+            self.x, self.y = target.x, target.y
+        skill = self._farm_skill(now, basic_only=stalled)
+        if skill is None:
+            return
+        template = skill["template_id"]
+        if self._ai_selected_skill != template:
+            self._send(34, struct.pack(">h", template))
+            self._ai_selected_skill = template
+        if watch is None or watch[0] != target.hp or stalled:
+            self._mob_attack_watch[target.mob_id] = (target.hp, now)
+        self._send(54, bytes([target.mob_id]))
+        self._skill_ready_at[template] = now + max(0.12, skill["cool_down"] / 1000 + 0.025)
+        self.set_action(f"Đang đánh quái {mob_name} (ID {target.mob_id}, HP {target.hp})")
+
+    def _farm_skill(self, now: float, basic_only: bool = False) -> dict | None:
+        basic = (0, 2, 4)[min(max(self.gender, 0), 2)]
+        allowed = {basic} if basic_only else {basic, 17}
+        if not basic_only and self.config.mode == "ai" and self._ai_selected_skill in (0, 1, 2, 3, 4, 5, 9, 17):
+            allowed.add(self._ai_selected_skill)
+        known = [ROUTES.skills_by_id[sid] for sid in self.learned_skill_ids
+                 if sid in ROUTES.skills_by_id]
+        if not known:
+            # The initial player packet can precede its skill list.
+            known = [ROUTES.skills_by_id.get((0, 14, 28)[min(max(self.gender, 0), 2)],
+                     {"gender": self.gender, "template_id": basic, "mana_use": 1,
+                      "cool_down": 500, "point": 1})]
+        usable = [skill for skill in known
+                  if skill["gender"] == self.gender and skill["template_id"] in allowed
+                  and now >= self._skill_ready_at.get(skill["template_id"], 0)
+                  and (not self.max_mp or self.mp >= skill["mana_use"])]
+        return max(usable, key=lambda skill: (
+            self.config.mode == "ai" and skill["template_id"] == self._ai_selected_skill,
+            skill["template_id"] == 17, skill["cool_down"], skill["point"]), default=None)
 
     def _ai_skill_levels(self) -> dict[int, int]:
         levels: dict[int, int] = {}
@@ -1306,8 +1555,8 @@ class BotRunner:
                                     f"Tập trung cộng {stat} bằng tiềm năng sau mỗi 3 giây; "
                                     f"chi phí kế tiếp {stat_costs.get(stat, min(stat_costs.values()))}"})
         levels = self._ai_skill_levels()
-        worn_power = {ROUTES.item_types.get(item_id): ROUTES.item_power_require.get(item_id, 0)
-                      for item_id in self.worn_details}
+        worn_power = {ROUTES.item_types.get(item["id"]): ROUTES.item_power_require.get(item["id"], 0)
+                      for item in self.worn_details.values()}
         for item_id, slot in self.bag_slots.items():
             item_type = ROUTES.item_types.get(item_id, -1)
             if (item_type in (0, 1, 2, 3, 4)
@@ -1317,7 +1566,7 @@ class BotRunner:
                     and now >= self._ai_action_cooldown.get(f"equip:{item_id}", 0)):
                 choices.append({"id": f"equip:{item_id}", "description":
                                 f"Mặc {ROUTES.item_names.get(item_id, item_id)} từ túi; loại {item_type}; "
-                                f"chỉ số {self._ai_option_labels(self.bag_details.get(item_id, {}).get('options', []))}"})
+                                f"chỉ số {self._ai_option_labels(self.bag_details.get(slot, {}).get('options', []))}"})
             book = self._ai_book(item_id)
             if (item_type == 7 and self._ai_book_usable(book, levels)
                     and ROUTES.item_genders.get(item_id, 3) in (self.gender, 3)
@@ -1330,7 +1579,7 @@ class BotRunner:
                     or not (price["gold"] > 0 or price["gems"] > 0)
                     or ROUTES.item_genders.get(item_id, 3) not in (self.gender, 3)
                     or ROUTES.item_power_require.get(item_id, 0) > self.power
-                    or item_id in self.bag or item_id in self.worn_details
+                    or item_id in self.bag or any(item["id"] == item_id for item in self.worn_details.values())
                     or now < self._ai_action_cooldown.get(f"buy:{item_id}", 0)):
                 continue
             item_type = ROUTES.item_types.get(item_id, -1)
@@ -1384,7 +1633,7 @@ class BotRunner:
             "worn": [{"name": ROUTES.item_names.get(item_id, str(item_id)),
                       "type": ROUTES.item_types.get(item_id, -1),
                       "options": self._ai_option_labels(info.get("options", []))}
-                     for item_id, info in self.worn_details.items()],
+                     for info in self.worn_details.values() for item_id in [info["id"]]],
             "skills": self._ai_skill_levels(), "task": self._task_title(),
             "recent_feedback": ai_memory.recent(self.id),
             "deaths_last_10_minutes": len(recent_deaths),
@@ -1469,7 +1718,7 @@ class BotRunner:
             outcome = "Chưa thấy thay đổi từ server"
             if choice.startswith("buy:") and self.bag.get(int(choice.split(":")[1]), 0) > before["count"]:
                 outcome = "Đã mua và nhận vật phẩm"
-            elif choice.startswith("equip:") and int(choice.split(":")[1]) in self.worn_details:
+            elif choice.startswith("equip:") and any(item["id"] == int(choice.split(":")[1]) for item in self.worn_details.values()):
                 outcome = "Đã mặc trang bị"
             elif choice.startswith("learn:") and self.learned_skill_ids != before["skills"]:
                 outcome = "Server đã cập nhật kỹ năng"
@@ -1795,6 +2044,7 @@ class BotRunner:
             y = max(1, self.y)
         self._send(-7, bytes([0]) + struct.pack(">hh", x, y))
         self.x, self.y = x, y
+        self._next_action = time.monotonic() + 0.12
 
     def _upgrade_stat(self, force: bool = False, mode: str | None = None) -> None:
         choices = {"balanced": (0, 1, 2, 3), "hp": (0,), "mp": (1,), "attack": (2,), "def": (3,)}.get(mode or self.config.stat, ())
@@ -1813,7 +2063,7 @@ class BotRunner:
     def _equip_starter_gear(self, now: float) -> bool:
         if now < self._next_gear:
             return False
-        worn_types = {ROUTES.item_types.get(item_id) for item_id in self.worn_details}
+        worn_types = {ROUTES.item_types.get(item["id"]) for item in self.worn_details.values()}
         for item_id, slot in self.bag_slots.items():
             item_type = ROUTES.item_types.get(item_id)
             if item_type in (0, 1, 2, 3, 4) and item_type not in worn_types:
@@ -1833,7 +2083,7 @@ class BotRunner:
             village = PLANET_VILLAGE_MAPS[planet]
             if self.map_id != village and self.task:
                 return False
-            worn_types = {ROUTES.item_types.get(item) for item in self.worn_details}
+            worn_types = {ROUTES.item_types.get(item["id"]) for item in self.worn_details.values()}
             bag_types = {ROUTES.item_types.get(item) for item in self.bag if self.bag[item] > 0}
             item_id = next((item for item in STARTER_GEAR[planet]
                             if ROUTES.item_types.get(item) not in worn_types

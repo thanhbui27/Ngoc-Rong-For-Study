@@ -16,6 +16,7 @@ let createMode = 'single';
 let view = 'manage';
 let activeTab = 'overview';
 let refreshing = false;
+let inspectedItem = null;
 
 async function request(path, options = {}) {
   const response = await fetch(path, {headers:{'Content-Type':'application/json'}, ...options});
@@ -25,6 +26,7 @@ async function request(path, options = {}) {
 }
 
 function showView(next) {
+  closeItemInspector();
   view = next;
   $('nav-manage').classList.toggle('active', next === 'manage');
   $('nav-create').classList.toggle('active', next === 'create');
@@ -159,29 +161,118 @@ function renderAiBotModes() {
     </div>`).join('') : '<div class="empty-small">Chưa có bot</div>';
 }
 
-function renderItems(container, items, location, running) {
-  const entries = Object.values(items || {}).filter(item => Number(item.count) > 0);
-  if (!entries.length) {
-    container.textContent = location === 'bag' ? 'Chưa có vật phẩm trong túi' : location === 'worn' ? 'Chưa có trang bị đang mặc' : 'Chưa có vật phẩm trong rương';
-    return;
-  }
-  container.innerHTML = entries.map(item => {
-    const options = (item.options || []).map(option => option.label ?? `Chỉ số ${option.id}: ${option.param}`)
-      .filter(Boolean).map(esc).join(' · ');
-    const action = location === 'box'
-      ? `<button class="button" data-item-action="take" data-location="box" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Chuyển vào túi</button>${[0,1,2,3,4].includes(Number(item.type)) ? `<button class="button success" data-item-action="take_equip" data-location="box" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Chuyển & mặc</button>` : `<button class="button success" data-item-action="take_use" data-location="box" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Chuyển & dùng</button>`}<button class="button danger" data-item-action="take_throw" data-location="box" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Chuyển & bỏ</button>`
+function itemActions(item, location, running) {
+  return location === 'box'
+      ? `<button class="button" data-item-action="take" data-location="box" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Chuyển vào túi</button>${(item.equippable ?? [0,1,2,3,4].includes(Number(item.type))) ? `<button class="button success" data-item-action="take_equip" data-location="box" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Chuyển & mặc</button>` : `<button class="button success" data-item-action="take_use" data-location="box" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Chuyển & dùng</button>`}<button class="button danger" data-item-action="take_throw" data-location="box" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Chuyển & bỏ</button>`
       : location === 'worn'
         ? `<button class="button" data-item-action="unequip" data-location="worn" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Tháo vào túi</button>`
-      : `${[0,1,2,3,4].includes(Number(item.type)) ? `<button class="button success" data-item-action="equip" data-location="bag" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Mặc</button>` : `<button class="button success" data-item-action="use" data-location="bag" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Dùng</button>`}<button class="button danger" data-item-action="throw" data-location="bag" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Bỏ</button>`;
-    const iconId = Number(item.icon_id);
-    const icon = Number.isSafeInteger(iconId) && iconId >= 0
-      ? `<img class="item-icon" src="/assets/icon/${iconId}.png" alt="" loading="lazy" onerror="this.hidden=true">`
-      : '';
-    return `<article class="item-card">${icon}<strong>${esc(item.name || `Vật phẩm #${item.id}`)} <small>(ID: ${esc(item.id)}) × ${esc(item.count)}</small></strong><p>${esc(item.description || item.info || 'Không có mô tả')}</p>${options ? `<small>${options}</small>` : ''}<div class="item-actions">${action}</div></article>`;
-  }).join('');
+      : `${(item.equippable ?? [0,1,2,3,4].includes(Number(item.type))) ? `<button class="button success" data-item-action="equip" data-location="bag" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Mặc</button>` : `<button class="button success" data-item-action="use" data-location="bag" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Dùng</button>`}<button class="button danger" data-item-action="throw" data-location="bag" data-item="${esc(item.id)}" ${running ? '' : 'disabled'}>Bỏ</button>`;
+}
+
+function itemIcon(item) {
+  const icon = Number(item.icon_id);
+  const fallback = `<span class="item-icon-fallback" ${Number.isSafeInteger(icon) && icon >= 0 ? 'hidden' : ''}>#${esc(item.id)}</span>`;
+  return (Number.isSafeInteger(icon) && icon >= 0
+    ? `<img class="item-icon" src="/assets/icon/${icon}.png" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false">` : '') + fallback;
+}
+
+function activationSet(item) {
+  const option = (item.options || []).find(option => /^set\s/i.test((option.label || '').trim()));
+  if (!option) return null;
+  const ids = [127,128,129,130,131,132,133,134,135,210,211,212,213,214,215,216,217,218,251,255,259,263,265];
+  const index = ids.indexOf(Number(option.id));
+  const hue = ((index >= 0 ? index : Number(option.id)) * 137.508) % 360;
+  return {name:option.label.trim(), style:`--set-color:hsl(${hue} 65% 29%);--set-background:hsl(${hue} 53% 88%)`};
+}
+
+function renderItems(container, items, location, running, capacity = 0) {
+  const entries = Object.values(items || {}).filter(item => Number(item.count) > 0);
+  const size = Math.max(Number(capacity) || 0, ...entries.map(item => Number(item.slot) + 1), location === 'worn' ? 13 : 0);
+  const version = JSON.stringify([items, size, inspectedItem]);
+  if (container.dataset.version === version) return;
+  const focusSlot = container.contains(document.activeElement) ? document.activeElement.dataset.inspectSlot : null;
+  container.dataset.version = version;
+  container.innerHTML = Array.from({length:size}, (_, slot) => {
+    const item = items?.[slot];
+    const chosen = inspectedItem?.location === location && inspectedItem.slot === slot && inspectedItem.bot === selected;
+    const labels = ['Áo','Quần','Găng','Giày','Rada','Cải trang','Giáp tập','Bông tai','Cờ / lưng','Thú cưỡi','Pet theo','Pet nhỏ','Hào quang'];
+    if (!item || Number(item.count) <= 0) return `<div class="item-slot empty-slot" title="${esc(location === 'worn' ? labels[slot] || 'Trang bị' : `Ô ${slot + 1} trống`)}" aria-label="Ô ${slot + 1} trống"><span>${location === 'worn' ? esc(labels[slot] || '') : ''}</span></div>`;
+    const stars = (item.options || []).find(option => Number(option.id) === 107)?.param || 0;
+    const set = activationSet(item);
+    return `<button type="button" class="item-slot ${set ? 'has-set' : ''} ${chosen ? 'selected' : ''}" ${set ? `style="${set.style}"` : ''} data-inspect-location="${location}" data-inspect-slot="${slot}" aria-label="${esc(item.name)}${set ? ` · ${esc(set.name)}` : ''} · Ô ${slot + 1} · Số lượng ${esc(item.count)}" aria-pressed="${chosen}" title="${esc(item.name)}${set ? ` · ${esc(set.name)}` : ''} · Ô ${slot + 1}"><span class="slot-art">${itemIcon(item)}${Number(item.count) > 1 ? `<span class="slot-count">${esc(item.count)}</span>` : ''}${stars > 0 ? `<span class="slot-stars">${esc(stars)}★</span>` : ''}</span><span class="slot-name">${esc(item.name || `Vật phẩm #${item.id}`)}</span>${set ? `<span class="slot-set">${esc(set.name)}</span>` : ''}</button>`;
+  }).join('') || '<div class="inventory-empty">Chưa nhận dữ liệu vật phẩm từ server.</div>';
+  if (focusSlot !== null) container.querySelector(`[data-inspect-slot="${focusSlot}"]`)?.focus({preventScroll:true});
+}
+
+function closeItemInspector(returnFocus = false) {
+  const anchor = inspectedItem && document.querySelector(`[data-inspect-location="${inspectedItem.location}"][data-inspect-slot="${inspectedItem.slot}"]`);
+  inspectedItem = null;
+  $('item-inspector').hidden = true;
+  $('item-inspector').dataset.version = '';
+  document.querySelectorAll('.item-slot.selected').forEach(slot => {
+    slot.classList.remove('selected');
+    slot.setAttribute('aria-pressed', 'false');
+    slot.parentElement.dataset.version = '';
+  });
+  if (returnFocus) anchor?.focus({preventScroll:true});
+}
+
+function positionItemInspector() {
+  const panel = $('item-inspector');
+  if (!inspectedItem || panel.hidden) return;
+  const anchor = document.querySelector(`[data-inspect-location="${inspectedItem.location}"][data-inspect-slot="${inspectedItem.slot}"]`);
+  if (!anchor || !anchor.getClientRects().length) { closeItemInspector(); return; }
+  const rect = anchor.getBoundingClientRect();
+  const grid = anchor.parentElement.getBoundingClientRect();
+  const viewportWidth = document.documentElement.clientWidth;
+  const viewportHeight = window.innerHeight;
+  if (rect.bottom <= Math.max(0, grid.top) || rect.top >= Math.min(viewportHeight, grid.bottom)) {
+    closeItemInspector();
+    return;
+  }
+  const gap = 8, margin = 8;
+  const width = panel.offsetWidth, height = panel.offsetHeight;
+  let left, top = rect.top;
+  if (rect.right + gap + width <= viewportWidth - margin) left = rect.right + gap;
+  else if (rect.left - gap - width >= margin) left = rect.left - gap - width;
+  else {
+    left = rect.left;
+    top = rect.bottom + gap + height <= viewportHeight - margin
+      ? rect.bottom + gap : rect.top - gap - height;
+  }
+  panel.style.left = `${Math.max(margin, Math.min(left, viewportWidth - width - margin))}px`;
+  panel.style.top = `${Math.max(margin, Math.min(top, viewportHeight - height - margin))}px`;
+}
+
+function renderItemInspector(bot) {
+  const panel = $('item-inspector');
+  const details = inspectedItem && ({bag:bot.bag_details, box:bot.box_details, worn:bot.worn_details})[inspectedItem.location];
+  const item = details?.[inspectedItem?.slot];
+  if (!item || inspectedItem.bot !== bot.id || item.token !== inspectedItem.token) {
+    closeItemInspector();
+    return;
+  }
+  panel.hidden = false;
+  const version = JSON.stringify([item, inspectedItem, bot.status]);
+  if (panel.dataset.version === version) return;
+  panel.dataset.version = version;
+  panel.dataset.itemSlot = item.slot;
+  panel.dataset.itemToken = item.token;
+  panel.innerHTML = `<button type="button" class="inspector-close" id="close-item" aria-label="Đóng thông tin vật phẩm">×</button><div class="inspector-heading">${itemIcon(item)}<div><strong id="item-popup-name">${esc(item.name)}</strong><small>${({bag:'Hành trang',box:'Rương đồ',worn:'Đang mặc'})[inspectedItem.location]} · Ô ${Number(item.slot) + 1} · ID ${esc(item.id)} · Số lượng ${esc(item.count)}</small></div></div><p>${esc(item.description || item.info || 'Không có mô tả')}</p><ul class="item-options">${(item.options || []).map(option => option.label ?? `Chỉ số ${option.id}: ${option.param}`).filter(Boolean).map(label => `<li>${esc(label)}</li>`).join('')}</ul><div class="item-actions">${itemActions(item, inspectedItem.location, bot.status === 'running')}</div>`;
+}
+
+function showInventoryTab(tab) {
+  document.querySelectorAll('[data-inventory-tab]').forEach(button => {
+    button.classList.toggle('active', button.dataset.inventoryTab === tab);
+    button.setAttribute('aria-pressed', String(button.dataset.inventoryTab === tab));
+  });
+  for (const name of ['bag','box','auto']) $(`${name}-pane`).hidden = name !== tab;
+  closeItemInspector();
+  loadDetail();
 }
 
 function showTab(tab) {
+  closeItemInspector();
   activeTab = tab;
   document.querySelectorAll('[data-tab]').forEach(button => button.classList.toggle('active', button.dataset.tab === tab));
   $('summary-section').hidden = tab !== 'overview';
@@ -207,7 +298,7 @@ function populateConfig(bot) {
 
 function renderDetail(bot) {
   const changedBot = rendered !== bot.id;
-  if (changedBot) { rendered = bot.id; logVersion = aiVersion = null; $('event-log').scrollTop = 0; populateConfig(bot); showTab('overview'); }
+  if (changedBot) { inspectedItem = null; rendered = bot.id; logVersion = aiVersion = null; $('event-log').scrollTop = 0; populateConfig(bot); showTab('overview'); }
   fill('detail-name', bot.name);
   const avatar = $('character-avatar');
   const avatarFallback = $('character-avatar-fallback');
@@ -259,10 +350,32 @@ function renderDetail(bot) {
   fill('character-damage', Number(bot.damage || 0).toLocaleString('vi-VN'));
   fill('character-defense', Number(bot.defense || 0).toLocaleString('vi-VN'));
   fill('character-location', bot.map_id >= 0 ? `${mapLabel(bot)} (${bot.x}, ${bot.y})` : 'Chưa vào map');
+  fill('character-world', `${genderNames[bot.gender] || '—'} · Khu ${bot.zone >= 0 ? bot.zone : '—'}`);
+  fill('character-gender', genderNames[bot.gender] || '—');
+  fill('character-hp', `HP ${Number(bot.hp).toLocaleString('vi-VN')} / ${Number(bot.max_hp).toLocaleString('vi-VN')}`);
+  fill('character-mp', `KI ${Number(bot.mp).toLocaleString('vi-VN')} / ${Number(bot.max_mp).toLocaleString('vi-VN')}`);
+  $('character-hp-bar').style.width = `${Math.max(0, Math.min(100, bot.max_hp ? bot.hp / bot.max_hp * 100 : 0))}%`;
+  $('character-mp-bar').style.width = `${Math.max(0, Math.min(100, bot.max_mp ? bot.mp / bot.max_mp * 100 : 0))}%`;
+  fill('character-gold', Number(bot.gold || 0).toLocaleString('vi-VN'));
+  fill('character-gems', Number(bot.gems || 0).toLocaleString('vi-VN'));
+  const sprite = $('character-sprite');
+  const layers = bot.character_layers || [];
+  const spriteVersion = JSON.stringify([layers, bot.avatar_id]);
+  if (sprite.dataset.version !== spriteVersion) {
+    sprite.dataset.version = spriteVersion;
+    sprite.innerHTML = layers.length ? layers.map(layer => `<img src="/assets/icon/${Number(layer.icon_id)}.png" alt="" style="left:${Number(layer.x)}px;top:${Number(layer.y)}px" onerror="this.hidden=true">`).join('') : Number(bot.avatar_id) >= 0 ? `<img class="sprite-avatar" src="/assets/icon/${Number(bot.avatar_id)}.png" alt="Ảnh đại diện nhân vật">` : '<span class="sprite-placeholder">Chưa vào game</span>';
+  }
+  renderItemInspector(bot);
   renderItems($('character-worn'), bot.worn_details, 'worn', bot.status === 'running');
-  renderItems($('character-bag'), bot.bag_details, 'bag', bot.status === 'running');
-  renderItems($('character-box'), bot.box_details, 'box', bot.status === 'running');
+  renderItems($('character-bag'), bot.bag_details, 'bag', bot.status === 'running', bot.bag_capacity);
+  renderItems($('character-box'), bot.box_details, 'box', bot.status === 'running', bot.box_capacity);
+  positionItemInspector();
+  const bagUsed = Object.keys(bot.bag_details || {}).length;
+  const boxUsed = Object.keys(bot.box_details || {}).length;
+  fill('bag-count', bot.bag_capacity ? `${bagUsed} / ${bot.bag_capacity} ô đã dùng` : `${bagUsed} vật phẩm`);
+  fill('box-count', bot.box_capacity ? `${boxUsed} / ${bot.box_capacity} ô đã dùng` : 'Chưa nhận dữ liệu rương');
   fill('item-notice', bot.item_feedback || '');
+  $('filter-items').disabled = bot.status !== 'running' || Boolean(bot.filtering);
   fill('quest-name', bot.task || 'Chưa có nhiệm vụ');
   fill('quest-step', bot.task_title ? `Bước ${bot.task_step + 1}: ${bot.task_title}${bot.task_count ? ` · ${bot.task_count}` : ''}` : 'Chưa có bước nhiệm vụ');
   const powerGoal = /Đạt\s+([\d.,]+)\s+triệu\s+sức mạnh/i.exec(bot.task_title || '');
@@ -393,6 +506,41 @@ $('overview-view').onclick = event => {
   if (button) command(button.dataset.command);
 };
 $('character-section').onclick = async event => {
+  const inventoryButton = event.target.closest('[data-inventory-tab]');
+  if (inventoryButton) { showInventoryTab(inventoryButton.dataset.inventoryTab); return; }
+  if (event.target.closest('#close-item')) {
+    closeItemInspector(true);
+    return;
+  }
+  const slotButton = event.target.closest('[data-inspect-slot]');
+  if (slotButton && selected) {
+    const bot = bots.find(item => item.id === selected);
+    const location = slotButton.dataset.inspectLocation;
+    const slot = Number(slotButton.dataset.inspectSlot);
+    const item = ({bag:bot?.bag_details,box:bot?.box_details,worn:bot?.worn_details})[location]?.[slot];
+    if (item) {
+      inspectedItem = {bot:selected, location, slot, token:item.token};
+      renderItemInspector(bot);
+      for (const name of ['bag','box','worn']) renderItems($(`character-${name}`), ({bag:bot.bag_details,box:bot.box_details,worn:bot.worn_details})[name], name, bot.status === 'running', name === 'bag' ? bot.bag_capacity : name === 'box' ? bot.box_capacity : 0);
+      positionItemInspector();
+      if (event.detail === 0) $('item-inspector').focus({preventScroll:true});
+    }
+    return;
+  }
+  const filterButton = event.target.closest('#filter-items');
+  if (filterButton && selected) {
+    if (!confirm('Lọc túi: bỏ trang bị không có set kích hoạt và không có sao? Giữ đồ đang mặc, rương và các vật phẩm khác.')) return;
+    filterButton.disabled = true;
+    try {
+      const result = await request(`/api/bots/${selected}/filter-items`, {method:'POST', body:'{}'});
+      $('item-notice').textContent = result.item_feedback;
+      await loadDetail();
+    } catch (error) {
+      $('item-notice').textContent = error.message;
+      filterButton.disabled = false;
+    }
+    return;
+  }
   if (event.target.closest('#load-box')) {
     if (!selected) return;
     try {
@@ -404,11 +552,13 @@ $('character-section').onclick = async event => {
   const button = event.target.closest('[data-item-action]');
   if (!button || !selected) return;
   const action = button.dataset.itemAction;
+  const card = button.closest('[data-item-slot]');
   if (['throw','take_throw'].includes(action) && !confirm('Bỏ vật phẩm này?')) return;
   button.disabled = true;
   try {
     await request(`/api/bots/${selected}/item`, {method:'POST',body:JSON.stringify({
-      action, location:button.dataset.location, item_id:Number(button.dataset.item)
+      action, location:button.dataset.location, item_id:Number(button.dataset.item),
+      slot:Number(card.dataset.itemSlot), token:card.dataset.itemToken
     })});
     $('item-notice').textContent = ({take:'Đã yêu cầu chuyển vật phẩm vào túi.',use:'Đã gửi lệnh sử dụng vật phẩm.',throw:'Đã gửi lệnh bỏ vật phẩm.',take_use:'Sẽ chuyển vật phẩm vào túi rồi sử dụng.',take_throw:'Sẽ chuyển vật phẩm vào túi rồi bỏ.',take_equip:'Sẽ chuyển trang bị vào túi rồi mặc.',unequip:'Đã gửi lệnh tháo trang bị vào túi.',equip:'Đã gửi lệnh mặc trang bị.'})[action];
     setTimeout(loadDetail, 500);
@@ -417,6 +567,14 @@ $('character-section').onclick = async event => {
     button.disabled = false;
   }
 };
+document.addEventListener('pointerdown', event => {
+  if (!event.target.closest('#item-inspector, [data-inspect-slot]')) closeItemInspector();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && inspectedItem) { event.preventDefault(); closeItemInspector(true); }
+});
+document.addEventListener('scroll', positionItemInspector, true);
+window.addEventListener('resize', positionItemInspector);
 document.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => showTab(button.dataset.tab));
 $('config-form').onsubmit = async event => {
   event.preventDefault();

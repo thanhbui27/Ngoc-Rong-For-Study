@@ -14,7 +14,7 @@ import app
 import bot
 from app import Handler, LocalServer, valid_batch, valid_config, valid_config_update
 from bot import BotConfig, BotManager, BotRunner
-from protocol import ItemMap, Mob, Reader, Wire, java_utf, parse_map, parse_shop
+from protocol import ItemMap, Mob, Reader, Wire, java_utf, parse_item_update, parse_map, parse_part_update, parse_player, parse_shop, read_items
 from routes import Routes
 from storage import ConfigStore
 
@@ -35,7 +35,7 @@ def read_client(sock):
     return command, payload
 
 
-def map_payload():
+def map_payload(mob_x=120, mob_y=200):
     data = bytearray()
     data += bytes([1, 0, 0, 0, 0]) + java_utf("Test map") + bytes([0])
     data += struct.pack(">hh", 100, 200)
@@ -43,7 +43,7 @@ def map_payload():
     data += bytes([1])  # one mob
     data += bytes([0] * 5) + bytes([1, 0])
     data += struct.pack(">iBi", 100, 1, 100)
-    data += struct.pack(">hhBBB", 120, 200, 5, 0, 0)
+    data += struct.pack(">hhBBB", mob_x, mob_y, 5, 0, 0)
     data += bytes([0, 0, 0])  # players, NPCs, items
     return bytes(data)
 
@@ -309,7 +309,7 @@ class ProtocolTests(unittest.TestCase):
                     runner._tick()
                 self.assertEqual(sent[-1], (-20, struct.pack(">H", 7)))
 
-                runner.items.clear()
+                runner._packet(-21, struct.pack(">H", 7))
                 runner._next_action = 0
                 with patch.object(runner, "_best_quest_map", return_value=1):
                     runner._tick()
@@ -851,7 +851,8 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(sent[-1], (54, b"\x00"))
                 runner._packet(-12, b"\x00" + bytes(5) + b"\x00")
                 runner._next_action = 0
-                runner._tick()
+                with patch.object(bot.time, "monotonic", return_value=time.monotonic() + 0.6):
+                    runner._tick()
                 self.assertEqual(sent[-1], (54, b"\x01"))
                 runner._packet(-3, b"\x02" + struct.pack(">i", 150))
                 self.assertEqual((runner.power, runner.potential), (3150, 150))
@@ -882,6 +883,8 @@ class ProtocolTests(unittest.TestCase):
         listener.listen(1)
         listener.settimeout(8)
         commands = []
+        attacks = []
+        moves = []
 
         def fake_server():
             connection, _ = listener.accept()
@@ -897,13 +900,17 @@ class ProtocolTests(unittest.TestCase):
                 commands.append(read_client(connection)[0])
                 packet(connection, -30, bytes([0]) + struct.pack(">iBBH", 42, 0, 0, 1) + java_utf("Tester"))
                 packet(connection, -42, stats_payload())
-                packet(connection, -24, map_payload())
+                packet(connection, -24, map_payload(mob_x=800, mob_y=336))
                 deadline = time.monotonic() + 6
                 while time.monotonic() < deadline:
-                    command, _ = read_client(connection)
+                    command, payload = read_client(connection)
                     commands.append(command)
+                    if command == -7:
+                        moves.append(struct.unpack(">Bhh", payload))
                     if command == 54:
-                        return
+                        attacks.append(time.monotonic())
+                        if len(attacks) == 3:
+                            return
 
         server_thread = threading.Thread(target=fake_server, daemon=True)
         server_thread.start()
@@ -918,6 +925,11 @@ class ProtocolTests(unittest.TestCase):
             self.assertIn(-38, commands)
             self.assertIn(-39, commands)
             self.assertIn(54, commands)
+            self.assertEqual(moves[0], (0, 800, 336))
+            self.assertLess(commands.index(-7), commands.index(54))
+            self.assertEqual(len(attacks), 3)
+            self.assertTrue(all(b - a >= 0.5 for a, b in zip(attacks, attacks[1:])))
+            self.assertLess(attacks[-1] - attacks[0], 1.6)
             self.assertEqual(runner.player_id, 42)
             runner.close()
         listener.close()
@@ -1015,6 +1027,585 @@ class ProtocolTests(unittest.TestCase):
                 self.assertIn("nhiệm vụ", runner.action)
             finally:
                 runner.close()
+
+
+class InventoryTests(unittest.TestCase):
+    def test_live_parts_render_appearance_missing_from_seed(self):
+        frames = [[[200, -2, 3]] * 3, [[201, 1, -1]] * 17, [[202, 0, 2]] * 14]
+        block = struct.pack(">H", 3) + b"".join(bytes([kind]) + b"".join(
+            struct.pack(">hbb", *frame) for frame in rows) for kind, rows in enumerate(frames))
+        payload = bytes([1]) + struct.pack(">iiii", 0, 0, 0, 0) + struct.pack(">i", len(block)) + block
+        parts = parse_part_update(payload)
+        self.assertEqual(parts[1]["frames"], frames[1])
+        with patch.dict(self.runner._item_catalog, {"parts": {}}, clear=False):
+            self.runner._packet(-87, payload)
+            self.runner.appearance = (0, 1, 2)
+            layers = self.runner.snapshot()["character_layers"]
+            self.assertEqual([layer["icon_id"] for layer in layers], [200, 202, 201])
+        with self.assertRaises(ValueError):
+            parse_part_update(payload[:-1])
+
+    @staticmethod
+    def catalog_item(kind, name, icon):
+        return (bytes([kind, 3]) + java_utf(name) + java_utf("Live server item")
+                + struct.pack(">bihhB", 0, 123, icon, -1, 0))
+
+    def test_live_catalog_preserves_high_item_ids_and_frame_alignment(self):
+        payload = (bytes([8, 1, 2]) + struct.pack(">HH", 3093, 3095)
+                   + self.catalog_item(24, "Thú cưỡi", 1234)
+                   + self.catalog_item(11, "Phụ kiện", 1235))
+        items, options = parse_item_update(payload)
+        self.assertEqual(list(items), [3093, 3094])
+        self.assertEqual(items[3093]["type"], 24)
+        self.assertEqual(items[3094]["icon_id"], 1235)
+        self.assertEqual(options, {})
+        with self.assertRaises(ValueError):
+            parse_item_update(payload[:-1])
+
+    def test_oversized_live_catalog_keeps_next_packet_aligned(self):
+        client, server = socket.socketpair()
+        self.addCleanup(client.close)
+        self.addCleanup(server.close)
+        wire = Wire(client)
+        wire.key = b"\x00"
+        row = (bytes([11, 3]) + java_utf("Phụ kiện") + java_utf("x" * 40000)
+               + struct.pack(">bihhB", 0, 0, 1234, -1, 0))
+        payload = bytes([8, 1, 2]) + struct.pack(">HH", 3093, 3095) + row + row
+        self.assertGreater(len(payload), 65535)
+        data = struct.pack(">bH", -28, len(payload) & 65535) + payload + struct.pack(">bHh", -69, 2, 1000)
+        sender = threading.Thread(target=server.sendall, args=(data,), daemon=True)
+        sender.start()
+        command, received = wire.read()
+        self.assertEqual(command, -28)
+        self.assertEqual(received, payload)
+        self.assertEqual(list(parse_item_update(received)[0]), [3093, 3094])
+        self.assertEqual(wire.read(), (-69, struct.pack(">h", 1000)))
+        sender.join(timeout=2)
+
+    def test_live_catalog_supplies_unknown_equipment_names_icons_and_actions(self):
+        payload = (bytes([8, 1, 2]) + struct.pack(">HH", 3094, 3095)
+                   + self.catalog_item(11, "Phụ kiện mới", 1235))
+        with patch.dict(self.runner._item_catalog["items"], {}, clear=True):
+            self.runner._packet(-28, payload)
+            self.runner._packet(-36, b"\x00" + self.inventory((8, 3094, None)))
+            item = self.runner.snapshot()["bag_details"][8]
+            self.assertEqual(item["name"], "Phụ kiện mới")
+            self.assertEqual(item["icon_id"], 1235)
+            self.assertTrue(item["equippable"])
+            self.runner.item_action("equip", "bag", 3094, 8, item["token"])
+            self.runner._send.assert_called_with(-40, bytes([4, 8]))
+
+    def test_live_option_catalog_overrides_seed_labels(self):
+        payload = bytes([8, 1, 0]) + struct.pack(">H", 1) + java_utf("Chỉ số mới +#") + bytes([0])
+        with patch.dict(self.runner._item_catalog["options"], {}, clear=True):
+            self.runner._packet(-28, payload)
+            item = self.runner.snapshot()["bag_details"][2]
+            self.assertEqual(item["options"][0]["label"], "Chỉ số mới +4")
+
+    def test_item_catalog_is_shared_only_with_the_same_server(self):
+        same = BotRunner(BotConfig("Same", "testuser2", "testpass"))
+        other = BotRunner(BotConfig("Other", "testuser3", "testpass", port=14446))
+        self.addCleanup(same.close)
+        self.addCleanup(other.close)
+        self.assertIs(same._item_catalog, self.runner._item_catalog)
+        self.assertIsNot(other._item_catalog, self.runner._item_catalog)
+
+    @staticmethod
+    def inventory(*entries):
+        data = bytes([max((slot for slot, _, _ in entries), default=-1) + 1])
+        rows = {slot: (item_id, set_id) for slot, item_id, set_id in entries}
+        for slot in range(data[0]):
+            if slot not in rows:
+                data += struct.pack(">h", -1)
+                continue
+            item_id, set_id = rows[slot]
+            label = "Set Songoku" if set_id == 129 else "Set Champa" if set_id == 265 else ""
+            options = [(0, 4)] + (set_id if isinstance(set_id, list)
+                                 else [(set_id, 1)] if set_id is not None else [(73, 0)])
+            data += (struct.pack(">hi", item_id, 1) + java_utf("Tấn công+4 " + label)
+                     + java_utf("Trang bị") + bytes([len(options)])
+                     + b"".join(struct.pack(">HH", *option) for option in options))
+        return data
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        log_patch = patch.object(bot, "LOG_DIR", Path(directory.name))
+        log_patch.start()
+        self.addCleanup(log_patch.stop)
+        self.runner = BotRunner(BotConfig("Inventory", "testuser", "testpass", stat="off"))
+        self.addCleanup(self.runner.close)
+        self.runner.status = "running"
+        self.runner._send = Mock()
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, 129), (7, 21, 265)))
+
+    def test_duplicate_templates_keep_each_slot_set_and_aggregate_count(self):
+        self.assertEqual(self.runner.bag, {21: 2})
+        self.assertEqual(self.runner.bag_slots, {21: 2})
+        snapshot = self.runner.snapshot()
+        gloves = snapshot["bag_details"]
+        self.assertEqual(list(gloves), [2, 7])
+        self.assertEqual([g["id"] for g in gloves.values()], [21, 21])
+        self.assertEqual([g["name"] for g in gloves.values()], ["Găng vải đen"] * 2)
+        self.assertEqual(gloves[2]["options"][1]["label"], "Set Songoku")
+        self.assertEqual(gloves[7]["options"][1]["label"], "Set Thần Hủy Diệt Champa")
+        self.assertNotEqual(gloves[2]["token"], gloves[7]["token"])
+
+    def test_loot_filter_keeps_activation_sets_stars_and_unknown_options(self):
+        for option_id, param in [(i, 1) for i in range(127, 145)] + [
+                (210, 1), (212, 1), (218, 1), (251, 1), (255, 1), (259, 1),
+                (263, 1), (265, 1), (102, 1), (107, 1), (107, 7), (999, 0)]:
+            with self.subTest(option=option_id, param=param):
+                self.assertTrue(self.runner._keep_picked_equipment(
+                    {"options": [{"id": option_id, "param": param}]}))
+        for options in ([], [{"id": 0, "param": 500}],
+                        [{"id": 102, "param": 0}, {"id": 107, "param": 0}, {"id": 73, "param": 0}]):
+            self.assertFalse(self.runner._keep_picked_equipment({"options": options}))
+
+    def test_new_plain_gear_waits_for_bag_and_pickup_ack_then_throws_exact_slot(self):
+        self.runner._pick_up_item(ItemMap(300, 21, 0, 0, -1), time.monotonic())
+        self.runner._send.assert_called_once_with(-20, struct.pack(">H", 300))
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, 129), (7, 21, 265), (9, 21, None)))
+        self.runner._send.assert_called_once()
+        self.runner._packet(-20, struct.pack(">H", 300))
+        self.runner._send.assert_called_with(-43, bytes([1, 1, 9]))
+        self.assertEqual(self.runner.bag_details[2]["options"][1]["id"], 129)
+        self.assertEqual(self.runner.bag_details[7]["options"][1]["id"], 265)
+        self.runner._packet(-43, bytes([1, 1, 9]) + java_utf("Vứt trang bị?"))
+        self.runner._send.assert_called_with(-43, bytes([2, 1, 9]))
+
+    def test_loot_filter_also_handles_ack_before_bag(self):
+        self.runner._pick_up_item(ItemMap(300, 21, 0, 0, -1), time.monotonic())
+        self.runner._packet(-20, struct.pack(">H", 300))
+        self.runner._send.assert_called_once()
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, 129), (7, 21, 265), (9, 21, None)))
+        self.runner._send.assert_called_with(-43, bytes([1, 1, 9]))
+
+    def test_picked_songoku_and_starred_gear_are_kept(self):
+        initial = self.inventory((2, 21, 129), (7, 21, 265))
+        for options in (129, 265, [(107, 3)], [(102, 1)], [(999, 1)]):
+            with self.subTest(options=options):
+                self.runner._packet(-36, b"\x00" + initial)
+                self.runner._send.reset_mock()
+                self.runner._pick_up_item(ItemMap(300, 21, 0, 0, -1), time.monotonic())
+                self.runner._packet(-36, b"\x00" + self.inventory((2, 21, 129), (7, 21, 265), (9, 21, options)))
+                self.runner._packet(-20, struct.pack(">H", 300))
+                self.runner._send.assert_called_once_with(-20, struct.pack(">H", 300))
+                self.assertIsNone(self.runner._pending_loot)
+                self.assertIsNone(self.runner._pending_item_action)
+
+    def test_existing_items_and_unsolicited_bag_updates_are_never_auto_thrown(self):
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, None), (7, 21, None)))
+        self.runner._packet(-20, struct.pack(">H", 300))
+        self.runner._send.assert_not_called()
+
+    def test_non_equipment_pickups_do_not_trigger_cleanup(self):
+        for item_id in (13, 73, 212, 441, 67, 1470):
+            with self.subTest(item_id=item_id):
+                self.runner._pick_up_item(ItemMap(300, item_id, 0, 0, -1), time.monotonic())
+                self.assertIsNone(self.runner._pending_loot)
+        self.assertTrue(all(call.args[0] == -20 for call in self.runner._send.call_args_list))
+
+    def test_missing_wrong_or_expired_pickup_ack_cannot_delete_gear(self):
+        self.runner._pick_up_item(ItemMap(300, 21, 0, 0, -1), time.monotonic())
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, 129), (7, 21, 265), (9, 21, None)))
+        self.runner._packet(-21, struct.pack(">H", 300))
+        self.runner._packet(-20, struct.pack(">H", 301))
+        self.runner._send.assert_called_once()
+        self.runner._pending_loot["deadline"] = 0
+        self.runner._packet(-20, struct.pack(">H", 300))
+        self.runner._send.assert_called_once()
+        self.assertIsNone(self.runner._pending_loot)
+
+    def test_ambiguous_reordered_same_template_gear_is_kept(self):
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, None), (7, 21, 129)))
+        self.runner._pick_up_item(ItemMap(300, 21, 0, 0, -1), time.monotonic())
+        self.runner._packet(-36, b"\x00" + self.inventory((5, 21, None), (7, 21, 129), (9, 21, None)))
+        self.runner._packet(-20, struct.pack(">H", 300))
+        self.runner._send.assert_called_once()
+        self.assertIsNone(self.runner._pending_item_action)
+
+    def test_auto_throw_confirmation_is_cancelled_if_slot_now_contains_songoku(self):
+        self.runner._pick_up_item(ItemMap(300, 21, 0, 0, -1), time.monotonic())
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, 129), (7, 21, 265), (9, 21, None)))
+        self.runner._packet(-20, struct.pack(">H", 300))
+        self.runner._send.reset_mock()
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, 129), (7, 21, 265), (9, 21, 129)))
+        self.runner._packet(-43, bytes([1, 1, 9]) + java_utf("Vứt găng?"))
+        self.runner._send.assert_not_called()
+
+    def test_bot_does_not_auto_equip_gear_while_pickup_is_being_filtered(self):
+        self.runner._ready = True
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner._pick_up_item(ItemMap(300, 21, 0, 0, -1), time.monotonic())
+        with patch.object(self.runner, "_equip_starter_gear", return_value=True) as equip:
+            self.runner._tick()
+            equip.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "Đang kiểm tra"):
+            self.runner.item_action("equip", "bag", 21, 2)
+
+    def test_reconnect_cancels_unconfirmed_loot_filter(self):
+        self.runner._pick_up_item(ItemMap(300, 21, 0, 0, -1), time.monotonic())
+        self.runner._reset_session()
+        self.assertIsNone(self.runner._pending_loot)
+
+    def test_filter_button_queues_only_plain_bag_equipment(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner._packet(-36, b"\x00" + self.inventory(
+            (2, 21, None), (3, 21, 129), (4, 21, 265), (5, 37, [(107, 3)]),
+            (7, 21, None), (8, 13, None), (9, 73, None), (10, 21, [(999, 0)])))
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, None)))
+        self.runner._packet(-37, bytes(3) + self.inventory((2, 21, None)))
+        self.assertEqual(self.runner.filter_bag(), 2)
+        self.assertTrue(self.runner.snapshot()["filtering"])
+        self.runner._send.assert_not_called()
+        self.assertEqual(len(self.runner.box_details), 1)
+        self.assertEqual(len(self.runner.worn_details), 1)
+
+    def test_batch_filter_waits_for_deletion_and_relocates_after_bag_sort(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, None), (7, 21, None), (9, 21, 129)))
+        self.assertEqual(self.runner.filter_bag(), 2)
+        self.runner._tick()
+        self.runner._send.assert_called_with(-43, bytes([1, 1, 2]))
+        confirmation = bytes([1, 1, 2]) + java_utf("Vứt trang bị?")
+        self.runner._packet(-43, confirmation)
+        self.runner._packet(-43, confirmation)
+        self.assertEqual(self.runner._send.call_count, 2)
+        self.runner._next_action = 0
+        self.runner._tick()
+        self.assertEqual(self.runner._send.call_count, 2)
+        # The server sorts the remaining plain glove from slot 7 into slot 0.
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, None), (1, 21, 129)))
+        self.runner._next_action = 0
+        self.runner._tick()
+        self.runner._send.assert_called_with(-43, bytes([1, 1, 0]))
+        self.runner._packet(-43, bytes([1, 1, 0]) + java_utf("Vứt trang bị?"))
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, 129)))
+        self.assertFalse(self.runner._filter_bag_step())
+        self.assertFalse(self.runner._filtering)
+        self.assertEqual(self.runner.bag_details[0]["options"][1]["id"], 129)
+
+    def test_batch_filter_skips_gear_that_changed_to_songoku(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, None)))
+        self.assertEqual(self.runner.filter_bag(), 1)
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, 129)))
+        self.assertFalse(self.runner._filter_bag_step())
+        self.runner._send.assert_not_called()
+
+    def test_filter_button_has_nothing_to_discard_when_all_gear_is_protected(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.assertEqual(self.runner.filter_bag(), 0)
+        self.assertFalse(self.runner._filtering)
+        self.runner._send.assert_not_called()
+        self.runner.map_id = 21
+        with self.assertRaisesRegex(ValueError, "ra khỏi nhà"):
+            self.runner.filter_bag()
+
+    def test_batch_filter_cancels_remaining_work_on_server_timeout(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, None), (7, 21, None)))
+        self.runner.filter_bag()
+        self.runner._tick()
+        self.runner._pending_item_action["deadline"] = 0
+        self.runner._next_action = 0
+        with patch.object(self.runner, "_equip_starter_gear", return_value=True):
+            self.runner._tick()
+        self.assertFalse(self.runner._filtering)
+        self.assertFalse(self.runner._filter_queue)
+        self.runner._send.assert_called_once_with(-43, bytes([1, 1, 2]))
+
+    def test_filter_items_http_endpoint_starts_batch_without_immediate_deletion(self):
+        self.runner._ready = True
+        self.runner.map_id = 1
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, None), (7, 21, 129)))
+        manager = Mock()
+        manager.get.return_value = self.runner
+        server = LocalServer(("127.0.0.1", 0), Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            endpoint = f"http://127.0.0.1:{server.server_port}/api/bots/{self.runner.id}/filter-items"
+            with patch.object(app, "MANAGER", manager):
+                request = urllib.request.Request(endpoint, data=b"{}",
+                                                 headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(request) as response:
+                    snapshot = json.load(response)
+            self.assertTrue(snapshot["filtering"])
+            self.assertEqual(len(self.runner._filter_queue), 1)
+            self.runner._send.assert_not_called()
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
+    def test_initial_player_box_and_worn_packets_keep_duplicates(self):
+        items = self.inventory((2, 21, 129), (7, 21, 265))
+        self.runner._packet(-35, b"\x00" + items)
+        self.runner._packet(-37, bytes(3) + items)
+        for location in ("box_details", "worn_details"):
+            self.assertEqual(list(getattr(self.runner, location)), [2, 7])
+        player = (bytes([0]) + struct.pack(">iBBH", 123, 0, 0, 64) + java_utf("superkame")
+                  + bytes(2) + struct.pack(">q", 3000) + bytes(6)
+                  + struct.pack(">qi", 100, 0) + bytes(4) + items + items + items)
+        parsed = parse_player(player)
+        self.assertEqual(list(parsed["bag_details"]), [2, 7])
+        self.assertEqual(list(parsed["worn_details"]), [2, 7])
+        self.assertEqual(list(parsed["box_details"]), [2, 7])
+        self.assertEqual(parsed["bag_capacity"], items[0])
+        self.assertEqual(parsed["box_capacity"], items[0])
+
+    def test_inventory_capacity_includes_trailing_empty_slots(self):
+        payload = bytes([40]) + struct.pack(">h", -1) * 40
+        self.runner._packet(-36, b"\x00" + payload)
+        self.runner._packet(-35, b"\x00" + payload)
+        snapshot = self.runner.snapshot()
+        self.assertEqual(snapshot["bag_capacity"], 40)
+        self.assertEqual(snapshot["box_capacity"], 40)
+        self.assertEqual(snapshot["bag_details"], {})
+        self.assertEqual(snapshot["box_details"], {})
+        self.runner._reset_session()
+        self.assertEqual(self.runner.snapshot()["bag_capacity"], 0)
+
+    def test_character_appearance_ignores_other_players(self):
+        self.runner.player_id = 123
+        self.runner._packet(-90, b"\x01" + struct.pack(">ihhh", 999, 64, 57, 58))
+        self.assertIsNone(self.runner.appearance)
+        self.runner._packet(-90, b"\x01" + struct.pack(">ihhh", 123, 64, 57, 58))
+        self.assertEqual(self.runner.appearance, (64, 57, 58))
+        layers = self.runner.snapshot()["character_layers"]
+        self.assertEqual(len(layers), 3)
+        self.assertTrue(all(layer["icon_id"] > 0 for layer in layers))
+        self.runner._reset_session()
+        self.assertIsNone(self.runner.appearance)
+
+    def test_equip_and_throw_select_exact_duplicate_slot(self):
+        gloves = self.runner.snapshot()["bag_details"]
+        self.runner.item_action("equip", "bag", 21, 7, gloves[7]["token"])
+        self.runner._send.assert_called_with(-40, bytes([4, 7]))
+        self.runner.item_action("throw", "bag", 21, 2, gloves[2]["token"])
+        self.runner._send.assert_called_with(-43, bytes([1, 1, 2]))
+        self.runner._packet(-43, bytes([1, 1, 2]) + java_utf("Vứt găng?"))
+        self.runner._send.assert_called_with(-43, bytes([2, 1, 2]))
+        self.assertIn("Set Songoku", self.runner.logs[-1]["message"])
+
+    def test_ambiguous_or_stale_item_request_sends_nothing(self):
+        token = self.runner.snapshot()["bag_details"][2]["token"]
+        with self.assertRaisesRegex(ValueError, "đúng ô"):
+            self.runner.item_action("throw", "bag", 21)
+        with self.assertRaisesRegex(ValueError, "đã thay đổi"):
+            self.runner.item_action("throw", "bag", 21, 7, token)
+        with self.assertRaises(ValueError):
+            self.runner.item_action("equip", "bag", 147, 2)
+        self.runner._send.assert_not_called()
+
+    def test_http_item_action_uses_slot_and_rejects_stale_set(self):
+        manager = Mock()
+        manager.get.return_value = self.runner
+        server = LocalServer(("127.0.0.1", 0), Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            gloves = self.runner.snapshot()["bag_details"]
+            endpoint = f"http://127.0.0.1:{server.server_port}/api/bots/{self.runner.id}/item"
+            with patch.object(app, "MANAGER", manager):
+                for token, expected in ((gloves[7]["token"], 200), (gloves[2]["token"], 400)):
+                    body = json.dumps({"action": "equip", "location": "bag", "item_id": 21,
+                                       "slot": 7, "token": token}).encode()
+                    request = urllib.request.Request(endpoint, data=body,
+                                                     headers={"Content-Type": "application/json"})
+                    try:
+                        with urllib.request.urlopen(request) as response:
+                            self.assertEqual(response.status, expected)
+                    except urllib.error.HTTPError as exc:
+                        self.assertEqual(exc.code, expected)
+                        self.assertIn("đã thay đổi", json.load(exc)["error"])
+            self.runner._send.assert_called_once_with(-40, bytes([4, 7]))
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
+    def test_confirmation_cannot_throw_another_set_after_slot_changes(self):
+        self.runner.item_action("throw", "bag", 21, 2)
+        self.runner._send.reset_mock()
+        # Another bag packet replaces Songoku with a same-template Champa glove.
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, 265)))
+        self.runner._packet(-43, bytes([1, 1, 2]) + java_utf("Vứt găng?"))
+        self.runner._send.assert_not_called()
+
+    def test_box_transfer_waits_for_exact_new_item_and_equips_only_once(self):
+        self.runner._packet(-35, b"\x00" + self.inventory((3, 21, 265)))
+        self.runner.item_action("take_equip", "box", 21, 3)
+        self.runner._send.assert_called_with(-40, bytes([0, 3]))
+        self.runner._send.reset_mock()
+        # The pre-existing Champa glove must not be mistaken for the transfer.
+        self.runner._packet(-36, b"\x00" + self.inventory((2, 21, 129), (7, 21, 265)))
+        self.runner._send.assert_not_called()
+        moved = b"\x00" + self.inventory((2, 21, 129), (7, 21, 265), (9, 21, 265))
+        self.runner._packet(-36, moved)
+        self.runner._send.assert_called_once_with(-40, bytes([4, 9]))
+        self.runner._packet(-36, moved)
+        self.runner._send.assert_called_once_with(-40, bytes([4, 9]))
+        self.assertIsNone(self.runner._pending_item_action)
+
+    def test_transfer_auto_equipped_by_server_does_not_act_on_existing_bag_item(self):
+        self.runner._packet(-35, b"\x00" + self.inventory((3, 21, 129)))
+        self.runner.item_action("take_throw", "box", 21, 3)
+        self.runner._send.reset_mock()
+        self.runner._packet(-37, bytes(3) + self.inventory((2, 21, 129)))
+        self.runner._packet(-36, b"\x00" + self.inventory((7, 21, 265)))
+        self.runner._send.assert_not_called()
+        self.assertIsNone(self.runner._pending_item_action)
+
+    def test_bot_waits_during_manual_item_action_and_resumes_after_timeout(self):
+        self.runner._ready = True
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner.item_action("throw", "bag", 21, 2)
+        self.runner._send.reset_mock()
+        with patch.object(self.runner, "_equip_starter_gear", return_value=True) as equip:
+            self.runner._tick()
+            equip.assert_not_called()
+            self.runner._pending_item_action["deadline"] = 0
+            self.runner._next_action = 0
+            self.runner._tick()
+            equip.assert_called_once()
+        self.runner._send.assert_not_called()
+
+
+class CombatTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        log_patch = patch.object(bot, "LOG_DIR", Path(directory.name))
+        log_patch.start()
+        self.addCleanup(log_patch.stop)
+        self.runner = BotRunner(BotConfig("Farm", "testuser", "testpass",
+                                          mode="farm", stat="off", farm_map=1))
+        self.addCleanup(self.runner.close)
+        self.runner._ready = True
+        self.runner.status = "running"
+        self.runner.map_id = 1
+        self.runner.x = self.runner.y = 100
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner.mp = self.runner.max_mp = 100
+        self.runner.power, self.runner.damage = 3000, 10
+        self.runner.learned_skill_ids = {0}
+        self.sent = []
+        self.runner._send = lambda command, payload=b"": self.sent.append((command, payload))
+        clock_patch = patch.object(bot.time, "monotonic", return_value=100)
+        self.clock = clock_patch.start()
+        self.addCleanup(clock_patch.stop)
+
+    def tick(self, now):
+        self.clock.return_value = now
+        self.runner._tick()
+
+    def test_approaches_and_attacks_nearest_suitable_mob_in_one_tick(self):
+        self.runner.mobs = {
+            0: Mob(0, 1, 2, 500, 100, 200, 200, 5, 0),
+            1: Mob(1, 1, 1, 200, 180, 200, 200, 5, 0),
+            2: Mob(2, 1, 1, 100, 100, 0, 200, 0, 0),
+            3: Mob(3, 1, 1, 100, 100, 200, 200, 5, 1),
+            4: Mob(4, 1, 1, 100, 100, 5000, 5000, 5, 0),
+        }
+        self.tick(100)
+        self.assertEqual(self.sent, [(-7, b"\x00" + struct.pack(">hh", 200, 180)),
+                                     (34, struct.pack(">h", 0)), (54, b"\x01")])
+        # A newly closer mob must not steal focus during a fight.
+        self.runner.mobs[0].x, self.runner.mobs[0].y = 200, 180
+        self.tick(100.6)
+        self.assertEqual(self.sent[-1], (54, b"\x01"))
+
+    def test_skill_cooldown_survives_target_death(self):
+        self.runner.mobs = {0: Mob(0, 1, 1, 100, 100, 200, 200, 5, 0),
+                            1: Mob(1, 1, 1, 150, 100, 200, 200, 5, 0)}
+        self.tick(100)
+        self.runner._packet(-12, b"\x00" + bytes(6))
+        self.tick(100.13)
+        self.assertEqual((self.runner.x, self.runner.y), (150, 100))
+        self.assertEqual([p for c, p in self.sent if c == 54], [b"\x00"])
+        self.tick(100.53)
+        self.assertEqual([p for c, p in self.sent if c == 54], [b"\x00", b"\x01"])
+
+    def test_melee_training_uses_learned_lien_hoan_and_ready_basic(self):
+        self.runner.gender = 1
+        self.runner.learned_skill_ids = {14, 107}
+        self.runner.mobs = {0: Mob(0, 1, 1, 100, 100, 200, 200, 5, 0)}
+        self.tick(100)
+        self.assertEqual(self.sent[:2], [(34, struct.pack(">h", 17)), (54, b"\x00")])
+        self.tick(100.13)
+        self.assertEqual(self.sent[-2:], [(34, struct.pack(">h", 2)), (54, b"\x00")])
+        self.tick(100.26)
+        self.assertEqual(len([c for c, _ in self.sent if c == 54]), 2)
+
+    def test_ai_keeps_usable_selected_skill_and_falls_back_when_ki_is_low(self):
+        self.runner.config.mode = "ai"
+        self.runner.learned_skill_ids = {0, 7}
+        self.runner._ai_selected_skill = 1
+        self.assertEqual(self.runner._farm_skill(100)["template_id"], 1)
+        self.runner.mp = 10
+        self.assertEqual(self.runner._farm_skill(100)["template_id"], 0)
+        self.runner.mp = 0
+        self.assertIsNone(self.runner._farm_skill(100))
+
+    def test_far_loot_waits_for_kill_and_pending_pickup_does_not_block_attacks(self):
+        self.runner.mobs = {0: Mob(0, 1, 1, 100, 100, 200, 200, 5, 0)}
+        self.tick(100)
+        self.runner.items = {7: ItemMap(7, 100, 900, 100, -1),
+                             8: ItemMap(8, 100, 100, 100, -1),
+                             9: ItemMap(9, 100, 100, 100, 999)}
+        self.tick(100.13)
+        self.assertEqual(self.sent[-1], (-20, struct.pack(">H", 8)))
+        self.tick(100.6)
+        self.assertEqual(self.sent[-1], (54, b"\x00"))
+        self.assertEqual(len([c for c, _ in self.sent if c == -20]), 1)
+        self.runner._packet(-21, struct.pack(">H", 8))
+        self.runner._packet(-12, b"\x00" + bytes(6))
+        self.tick(100.73)
+        self.assertEqual(self.sent[-1][0], -7)
+        self.assertGreater(self.runner.x, 100)
+
+    def test_quest_drop_still_interrupts_fighting_and_filters_other_mobs(self):
+        self.runner.config.mode = "auto"
+        self.runner.task = {"task_id": 2, "index": 0, "steps": [
+            {"map_id": -1, "npc_id": -1, "title": "Tìm đùi gà"}]}
+        self.runner.mobs = {0: Mob(0, 99, 1, 100, 100, 200, 200, 5, 0),
+                            1: Mob(1, 1, 1, 200, 100, 200, 200, 5, 0)}
+        self.tick(100)
+        self.assertEqual(self.sent[-1], (54, b"\x01"))
+        self.runner.items = {7: ItemMap(7, 73, 900, 100, -1)}
+        self.tick(100.13)
+        self.assertEqual(self.sent[-1][0], -7)
+        self.assertIn("Đi nhặt", self.runner.action)
+
+    def test_unchanged_hp_repositions_and_selects_basic_skill(self):
+        self.runner.config.mode = "ai"
+        self.runner.learned_skill_ids = {0, 7}
+        self.runner._ai_selected_skill = 1
+        self.runner.mobs = {0: Mob(0, 1, 1, 100, 100, 200, 200, 5, 0)}
+        with patch.object(self.runner, "_ai_tick", return_value=False):
+            self.tick(100)
+            self.tick(102.1)
+        self.assertEqual(self.sent[-3:], [(-7, b"\x00" + struct.pack(">hh", 100, 100)),
+                                         (34, struct.pack(">h", 0)), (54, b"\x00")])
+
+    def test_respawn_restores_attackable_status_and_health(self):
+        self.runner.mobs = {0: Mob(0, 1, 1, 100, 100, 0, 200, 0, 0)}
+        self.tick(100)
+        self.assertEqual(self.sent, [])
+        self.runner._packet(-13, struct.pack(">BBBi", 0, 1, 0, 250))
+        self.tick(100.81)
+        self.assertEqual((self.runner.mobs[0].status, self.runner.mobs[0].max_hp), (5, 250))
+        self.assertEqual(self.sent[-1], (54, b"\x00"))
 
 
 if __name__ == "__main__":

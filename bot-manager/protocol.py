@@ -129,7 +129,20 @@ class Wire:
                 size = struct.unpack(">H", self._read_exact(2))[0]
             if size > MAX_PACKET:
                 raise ValueError("Server packet exceeds size limit")
-            return command, bytes(self._read_key(part) for part in self._read_exact(size))
+            payload = bytes(self._read_key(part) for part in self._read_exact(size))
+            # Legacy ItemData writes a 16-bit length even for catalogs over 64 KiB.
+            # Their indexed records delimit the full payload; consume the wrapped
+            # bytes before reading the next message's header.
+            if command == -28 and len(payload) >= 3 and payload[0] == 8 and payload[2] in (0, 1, 2):
+                while True:
+                    try:
+                        parse_item_update(payload)
+                        break
+                    except ValueError as error:
+                        if str(error) != "Truncated game packet" or len(payload) + 65536 > MAX_PACKET:
+                            raise ConnectionError("Invalid server item catalog") from error
+                        payload += bytes(self._read_key(part) for part in self._read_exact(65536))
+            return command, payload
         except socket.timeout as exc:
             raise ConnectionError("Timed out during a server packet") from exc
         finally:
@@ -171,9 +184,9 @@ class ItemMap:
 
 
 def read_items(reader: Reader, slots: dict[int, int] | None = None,
-               details: dict[int, dict] | None = None) -> dict[int, int]:
+               details: dict[int, dict] | None = None, *, capacity: int | None = None) -> dict[int, int]:
     items: dict[int, int] = {}
-    for index in range(reader.u8()):
+    for index in range(reader.u8() if capacity is None else capacity):
         item_id = reader.i16()
         if item_id == -1:
             continue
@@ -184,9 +197,60 @@ def read_items(reader: Reader, slots: dict[int, int] | None = None,
         if slots is not None:
             slots.setdefault(item_id, index)
         if details is not None:
-            details[item_id] = {"id": item_id, "count": count, "info": info,
+            # Slots identify individual items; templates can repeat with different sets.
+            details[index] = {"id": item_id, "count": count, "info": info,
                                 "description": description, "options": options, "slot": index}
     return items
+
+
+def parse_part_update(payload: bytes) -> dict[int, dict]:
+    """Read the part block in DataGame.updateData using the game's frame counts."""
+    reader = Reader(payload)
+    reader.u8()  # data version
+    for _ in range(4):  # dart, arrow, effect, image
+        reader.raw(reader.i32())
+    parts_reader = Reader(reader.raw(reader.i32()))
+    parts = {}
+    frame_counts = (3, 17, 14, 2)
+    for part_id in range(parts_reader.u16()):
+        kind = parts_reader.u8()
+        if kind >= len(frame_counts):
+            raise ValueError("Invalid character part type")
+        parts[part_id] = {"type": kind, "frames": [
+            [parts_reader.i16(), parts_reader.i8(), parts_reader.i8()]
+            for _ in range(frame_counts[kind])]}
+    if parts_reader.pos != len(parts_reader.data):
+        raise ValueError("Trailing character part bytes")
+    return parts
+
+
+def parse_item_update(payload: bytes) -> tuple[dict[int, dict], dict[int, str]]:
+    """Decode the game's -28/8 catalog using the same indexed ranges as ItemData."""
+    reader = Reader(payload)
+    if reader.u8() != 8:
+        raise ValueError("Not an item catalog packet")
+    reader.u8()  # catalog version
+    kind = reader.u8()
+    items, options = {}, {}
+    if kind == 0:
+        for option_id in range(reader.u16()):
+            options[option_id] = reader.utf()
+            reader.u8()  # option display type
+    elif kind in (1, 2):
+        start, end = (0, reader.u16()) if kind == 1 else (reader.u16(), reader.u16())
+        if end < start or end > 32768:
+            raise ValueError("Invalid item catalog range")
+        for item_id in range(start, end):
+            item = {"type": reader.i8(), "gender": reader.i8(), "name": reader.utf(),
+                    "description": reader.utf(), "level": reader.i8(), "power_require": reader.i32(),
+                    "icon_id": reader.i16(), "part": reader.i16()}
+            reader.u8()  # upgrade flag
+            items[item_id] = item
+    else:
+        return {}, {}
+    if reader.pos != len(payload):
+        raise ValueError("Trailing item catalog bytes")
+    return items, options
 
 
 def parse_player(payload: bytes) -> dict:
@@ -215,9 +279,15 @@ def parse_player(payload: bytes) -> dict:
         result["worn_details"] = worn_details
         slots: dict[int, int] = {}
         details: dict[int, dict] = {}
-        result["bag"] = read_items(reader, slots, details)
+        result["bag_capacity"] = reader.u8()
+        result["bag"] = read_items(reader, slots, details, capacity=result["bag_capacity"])
         result["bag_slots"] = slots
         result["bag_details"] = details
+        if reader.pos < len(payload):
+            result["box_capacity"] = reader.u8()
+            result["box_details"] = {}
+            result["box_slots"] = {}
+            read_items(reader, result["box_slots"], result["box_details"], capacity=result["box_capacity"])
     except ValueError:
         pass
     return result

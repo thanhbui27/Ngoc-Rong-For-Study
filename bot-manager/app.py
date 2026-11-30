@@ -262,13 +262,19 @@ class Handler(BaseHTTPRequestHandler):
                     payload = self._body()
                     try:
                         item_id = int(payload.get("item_id", -1))
+                        slot = int(payload["slot"]) if "slot" in payload else None
                     except (TypeError, ValueError) as exc:
                         raise ValueError("ID vật phẩm không hợp lệ") from exc
                     if item_id < 0:
                         raise ValueError("ID vật phẩm không hợp lệ")
-                    bot.item_action(str(payload.get("action", "")), str(payload.get("location", "")), item_id)
+                    if slot is not None and not 0 <= slot < 128:
+                        raise ValueError("Ô vật phẩm không hợp lệ")
+                    bot.item_action(str(payload.get("action", "")), str(payload.get("location", "")),
+                                    item_id, slot, payload.get("token"))
                 elif parts[3] == "box":
                     bot.request_box()
+                elif parts[3] == "filter-items":
+                    bot.filter_bag()
                 elif parts[3] == "skip-quest":
                     bot.request_skip_quest()
                     if bot.config.mode == "farm":

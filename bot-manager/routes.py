@@ -11,7 +11,8 @@ SEED = Path(__file__).resolve().parent.parent / "ngocrong-clean.sql"
 ROW = re.compile(r"^\((\d+), '((?:''|[^'])*)', '[^']*', \d+, \d+, '([^']*)', '([^']*)'")
 MOB_ROW = re.compile(r"^\((\d+), \d+, '((?:''|[^'])*)', (\d+),")
 NPC_ROW = re.compile(r"^\((\d+), '((?:''|[^'])*)',")
-ITEM_ROW = re.compile(r"^\((\d+), (\d+), (\d+), '((?:''|[^'])*)', '((?:''|[^'])*)', (\d+), -?\d+, \d+, (\d+)\)[,;]$")
+ITEM_ROW = re.compile(r"^\((\d+), (\d+), (\d+), '((?:''|[^'])*)', '((?:''|[^'])*)', (\d+), (-?\d+), \d+, (\d+)\)[,;]$")
+PART_ROW = re.compile(r"^\((\d+), ([012]), '(\[.*\])'\)[,;]$")
 SKILL_ROW = re.compile(r"^\((\d+), (\d+), '((?:''|[^'])*)', .*?, '(\[\{.*\}\])', '")
 OPTION_ROW = re.compile(r"^\((\d+), '((?:''|[^'])*)', \d+\)[,;]$")
 MOB_SPAWN = re.compile(r"\[(\d+),(\d+),(\d+),-?\d+,-?\d+\]")
@@ -33,6 +34,8 @@ class Routes:
         self.item_genders: dict[int, int] = {}
         self.item_power_require: dict[int, int] = {}
         self.item_icon_ids: dict[int, int] = {}
+        self.item_parts: dict[int, int] = {}
+        self.parts: dict[int, dict] = {}
         self.option_names: dict[int, str] = {}
         self.avatar_by_head: dict[int, int] = {}
         self.mob_hp: dict[int, int] = {}
@@ -49,8 +52,19 @@ class Routes:
         in_options = False
         in_head_avatars = False
         in_skills = False
+        in_parts = False
         with seed.open(encoding="utf-8") as source:
             for line in source:
+                if line.startswith("INSERT INTO `part`"):
+                    in_parts = True
+                    continue
+                if in_parts:
+                    match = PART_ROW.match(line)
+                    if match:
+                        self.parts[int(match.group(1))] = {"type": int(match.group(2)), "frames": json.loads(match.group(3))}
+                    elif line.startswith("CREATE TABLE") or line.strip() == "--":
+                        in_parts = False
+                    continue
                 if line.startswith("INSERT INTO `map_template`"):
                     in_maps = True
                     in_mobs = False
@@ -115,7 +129,8 @@ class Routes:
                         self.item_names[item_id] = match.group(4).replace("''", "'")
                         self.item_descriptions[item_id] = match.group(5).replace("''", "'")
                         self.item_icon_ids[item_id] = int(match.group(6))
-                        self.item_power_require[item_id] = int(match.group(7))
+                        self.item_parts[item_id] = int(match.group(7))
+                        self.item_power_require[item_id] = int(match.group(8))
                     elif line.startswith("CREATE TABLE") or line.strip() == "--":
                         in_items = False
                     continue
@@ -172,6 +187,31 @@ class Routes:
                      "enter": hit[5] == "1", "offline": hit[6] == "1", "go_map": int(hit[7])}
                     for hit in WAYPOINT.findall(match.group(3))
                 ]
+
+    def character_layers(self, head: int, gender: int, worn: dict,
+                         appearance: tuple[int, int, int] | None = None,
+                         catalog: dict | None = None) -> list[dict]:
+        # Use the same standing frames and anchors as Part Studio's preview.
+        parts = (catalog or {}).get("parts") or self.parts
+        items = (catalog or {}).get("items", {})
+        shirt, pants = worn.get(0, {}).get("id"), worn.get(1, {}).get("id")
+        body = items.get(shirt, {}).get("part", self.item_parts.get(shirt, -1))
+        leg = items.get(pants, {}).get("part", self.item_parts.get(pants, -1))
+        if parts.get(body, {}).get("type") != 1:
+            body = 59 if gender == 1 else 57
+        if parts.get(leg, {}).get("type") != 2:
+            leg = 60 if gender == 1 else 58
+        head, body, leg = appearance or (head, body, leg)
+        layers = []
+        for part_id, frame_id, x, y in ((head, 0, -13, -34), (leg, 1, -8, -10), (body, 1, -9, -16)):
+            frames = parts.get(part_id, {}).get("frames", [])
+            if len(frames) <= frame_id:
+                return []
+            icon, dx, dy = frames[frame_id]
+            if icon <= 0:
+                return []
+            layers.append({"icon_id": icon, "x": 96 + (x + dx) * 3, "y": 168 + (y + dy) * 3})
+        return layers
 
     def player_level(self, power: int) -> int:
         return max((index for index, threshold in enumerate(self.power_thresholds) if power >= threshold), default=0)
