@@ -1478,20 +1478,138 @@ class InventoryTests(unittest.TestCase):
         self.assertFalse(self.runner._filtering)
         self.runner._send.assert_not_called()
 
-    def test_full_bag_with_only_protected_items_is_not_repeatedly_scanned(self):
+    def test_full_bag_with_only_protected_items_returns_home_without_rescanning(self):
         self.runner._ready = True
         self.runner.map_id = 1
         self.runner.hp = 100
         self.runner._packet(-36, b"\x00" + self.inventory((0, 21, 129), (1, 37, [(107, 1)])))
         with patch.object(self.runner, "filter_bag", wraps=self.runner.filter_bag) as filter_bag:
-            self.assertFalse(self.runner._auto_filter_full_bag(100))
+            self.assertTrue(self.runner._auto_filter_full_bag(100))
             self.assertFalse(self.runner._auto_filter_full_bag(101))
             self.assertFalse(self.runner._auto_filter_full_bag(131))
             filter_bag.assert_called_once()
+        self.runner._send.assert_called_once_with(-15)
+        self.assertEqual(self.runner._bag_storage["return_map"], 1)
+        self.assertIn("về nhà", self.runner._item_feedback)
+
+    def start_storage_at_box(self, *rows):
+        self.runner._ready = True
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner.map_id = 1
+        self.runner._packet(-36, b"\x00" + self.inventory(*rows))
+        self.assertTrue(self.runner._auto_filter_full_bag(100))
+        self.runner.map_id = 21 + self.runner.gender
+        self.runner.npcs = {3: (self.runner.x, self.runner.y)}
+        self.runner._store_full_bag_step(101)
+        self.runner._send.assert_called_with(33, struct.pack(">h", 3))
+        self.runner._send.reset_mock()
+
+    def test_storage_waits_for_fresh_box_and_both_updates_then_uses_sorted_slots(self):
+        for first in ("bag", "box"):
+            with self.subTest(first=first):
+                self.runner._bag_storage = None
+                self.runner._full_bag_filter_due = 0
+                self.runner._full_bag_filter_state = None
+                self.start_storage_at_box((0, 21, 129), (1, 37, [(107, 3)]), (2, 13, None))
+                self.runner._store_full_bag_step(102)
+                self.runner._send.assert_not_called()
+                self.runner._packet(-35, bytes([0, 4]) + struct.pack(">h", -1) * 4)
+                self.runner._store_full_bag_step(103)
+                self.runner._send.assert_called_once_with(-40, bytes([1, 0]))
+                updates = {
+                    "bag": (-36, b"\x00" + self.inventory((0, 37, [(107, 3)]), (2, 13, None))),
+                    "box": (-35, b"\x00" + self.inventory((3, 21, 129))),
+                }
+                self.runner._packet(*updates[first])
+                self.runner._store_full_bag_step(104)
+                self.runner._send.assert_called_once()
+                self.runner._packet(*updates["box" if first == "bag" else "bag"])
+                self.runner._store_full_bag_step(105)
+                self.assertEqual(self.runner._send.call_count, 2)
+                self.runner._send.assert_called_with(-40, bytes([1, 0]))
+                self.runner._packet(-36, b"\x00" + self.inventory((2, 13, None)))
+                self.runner._packet(-35, b"\x00" + self.inventory((0, 37, [(107, 3)]), (3, 21, 129)))
+                self.runner._store_full_bag_step(106)
+                self.assertEqual(self.runner._bag_storage["phase"], "return")
+                with patch.object(self.runner, "_travel_to", return_value=True) as travel:
+                    self.runner._store_full_bag_step(107)
+                    travel.assert_called_once_with(1, 107)
+                self.runner.map_id = 1
+                self.runner._store_full_bag_step(108)
+                self.assertIsNone(self.runner._bag_storage)
+                self.assertEqual(self.runner.bag, {13: 1})
+
+    def test_storage_with_full_box_waits_at_home_and_rechecks_after_delay(self):
+        self.start_storage_at_box((0, 21, 129))
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, 265)))
+        self.runner._store_full_bag_step(102)
+        self.runner._store_full_bag_step(103)
         self.runner._send.assert_not_called()
-        self.assertIn("không có trang bị thường", self.runner._item_feedback)
-        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, None), (1, 37, [(107, 1)])))
-        self.assertTrue(self.runner._auto_filter_full_bag(162))
+        self.assertIn("Rương đã đầy", self.runner.action)
+        self.assertEqual(self.runner.map_id, 21)
+        self.runner._store_full_bag_step(132)
+        self.runner._send.assert_called_once_with(33, struct.pack(">h", 3))
+        self.runner._packet(-35, bytes([0, 1]) + struct.pack(">h", -1))
+        self.runner._store_full_bag_step(133)
+        self.runner._send.assert_called_with(-40, bytes([1, 0]))
+
+    def test_storage_timeout_keeps_pending_identity_and_blocks_item_actions(self):
+        self.start_storage_at_box((0, 21, 129))
+        self.runner._packet(-35, bytes([0, 1]) + struct.pack(">h", -1))
+        self.runner._store_full_bag_step(102)
+        self.runner._store_full_bag_step(110)
+        self.runner._store_full_bag_step(111)
+        self.runner._send.assert_called_once_with(-40, bytes([1, 0]))
+        self.assertIn("Chưa xác nhận", self.runner.action)
+        with self.assertRaisesRegex(ValueError, "cất rương"):
+            self.runner.item_action("throw", "bag", 21, 0)
+        self.runner._store_full_bag_step(140)
+        self.runner._send.assert_called_with(33, struct.pack(">h", 3))
+        # The box response alone cannot authorize another transfer from a stale bag.
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, 129)))
+        self.runner._store_full_bag_step(141)
+        self.assertIsNotNone(self.runner._bag_storage["pending"])
+        self.assertEqual(sum(call.args[0] == -40 for call in self.runner._send.call_args_list), 1)
+        self.runner._packet(-36, bytes([0, 1]) + struct.pack(">h", -1))
+        self.runner._store_full_bag_step(142)
+        self.assertEqual(self.runner._bag_storage["phase"], "return")
+        self.runner._reset_session()
+        self.assertIsNone(self.runner._bag_storage)
+
+    def test_storage_returns_when_box_fills_after_freeing_a_bag_slot(self):
+        self.start_storage_at_box((0, 21, 129), (1, 21, 265))
+        self.runner._packet(-35, bytes([0, 1]) + struct.pack(">h", -1))
+        self.runner._store_full_bag_step(102)
+        self.runner._packet(-36, b"\x00" + self.inventory((1, 21, 265)))
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, 129)))
+        self.runner._store_full_bag_step(103)
+        self.assertEqual(self.runner._bag_storage["phase"], "return")
+        self.runner._send.assert_called_once_with(-40, bytes([1, 0]))
+
+    def test_failed_filter_with_full_bag_falls_back_to_storing_protected_gear(self):
+        self.runner._ready = True
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner.map_id = 1
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, None), (1, 21, 129)))
+        self.assertTrue(self.runner._auto_filter_full_bag(100))
+        self.runner._filter_bag_step()
+        self.runner._pending_item_action["deadline"] = 0
+        self.runner._next_action = 0
+        self.runner._tick()
+        self.assertTrue(self.runner._auto_filter_full_bag(time.monotonic() + 31))
+        self.runner._send.assert_called_with(-15)
+        self.assertIsNotNone(self.runner._bag_storage)
+
+    def test_storage_walks_to_box_and_is_prioritized_over_farming(self):
+        self.start_storage_at_box((0, 21, 129))
+        self.runner.npcs = {3: (self.runner.x + 300, self.runner.y)}
+        with patch.object(self.runner, "_move_towards") as move:
+            self.runner._store_full_bag_step(102)
+            move.assert_called_once_with(*self.runner.npcs[3])
+        with patch.object(self.runner, "_recover") as recover:
+            self.runner._next_action = 0
+            self.runner._tick()
+            recover.assert_not_called()
 
     def test_full_bag_filter_defers_while_busy_or_in_house(self):
         self.runner._ready = True

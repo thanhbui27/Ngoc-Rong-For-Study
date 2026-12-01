@@ -166,6 +166,7 @@ class BotRunner:
         self._filtering = False
         self._full_bag_filter_due = 0.0
         self._full_bag_filter_state = None
+        self._bag_storage: dict | None = None
         self._discard_queue: deque[dict] = deque()
         self._discarding = False
         self._item_feedback = ""
@@ -503,6 +504,7 @@ class BotRunner:
             self._filtering = False
             self._full_bag_filter_due = 0.0
             self._full_bag_filter_state = None
+            self._bag_storage = None
             self._discard_queue.clear()
             self._discarding = False
             self.status = "connecting"
@@ -548,6 +550,8 @@ class BotRunner:
     def item_action(self, action: str, location: str, item_id: int,
                     slot: int | None = None, token: str | None = None, *, _batch: bool = False) -> None:
         with self._lock:
+            if self._bag_storage:
+                raise ValueError("Đang về nhà cất rương; hãy chờ xử lý xong")
             if self._discarding and not _batch:
                 raise ValueError("Đang bỏ vật phẩm đã chọn; hãy chờ xử lý xong")
             if self.status != "running":
@@ -654,7 +658,7 @@ class BotRunner:
                 raise ValueError("Bot phải vào game trước khi bỏ đồ")
             if self.map_id in (21, 22, 23):
                 raise ValueError("Hãy đưa bot ra khỏi nhà trước khi bỏ đồ")
-            if self._discarding or self._filtering or self._pending_item_action or self._pending_loot:
+            if self._bag_storage or self._discarding or self._filtering or self._pending_item_action or self._pending_loot:
                 raise ValueError("Bot đang xử lý vật phẩm; hãy chờ xong rồi bỏ đồ")
             if not isinstance(selections, list) or not 1 <= len(selections) <= 60:
                 raise ValueError("Chọn từ 1 đến 60 ô trong hành trang")
@@ -709,7 +713,7 @@ class BotRunner:
                 raise ValueError("Bot phải vào game trước khi lọc đồ")
             if self.map_id in (21, 22, 23):
                 raise ValueError("Hãy đưa bot ra khỏi nhà trước khi lọc đồ")
-            if self._discarding or self._filtering or self._pending_item_action or self._pending_loot:
+            if self._bag_storage or self._discarding or self._filtering or self._pending_item_action or self._pending_loot:
                 raise ValueError("Bot đang xử lý vật phẩm; hãy chờ xong rồi lọc đồ")
             self._filter_queue = deque(self._item_token(item) for item in self.bag_details.values()
                 if ROUTES.item_types.get(item["id"]) in (0, 1, 2, 3, 4)
@@ -728,23 +732,113 @@ class BotRunner:
                 self._full_bag_filter_state = None
                 return False
             if (now < self._full_bag_filter_due or not self._ready or self.status != "running"
-                    or self.hp <= 0 or self.map_id < 0 or self.map_id in (21, 22, 23)
+                    or self.hp <= 0 or self.map_id < 0 or self.map_id in (21, 22, 23) or self._bag_storage
                     or self._discarding or self._filtering or self._pending_item_action
                     or self._pending_loot or self._trade_phase):
                 return False
             self._full_bag_filter_due = now + 30
             state = (self.bag_capacity, tuple(sorted(
                 (slot, self._item_token(item), item["count"]) for slot, item in self.bag_details.items())))
-            if state == self._full_bag_filter_state:
-                return False
+            unchanged = state == self._full_bag_filter_state
+            count = 0
+            if not unchanged:
+                count = self.filter_bag()
             self._full_bag_filter_state = state
-            count = self.filter_bag()
             if count:
                 self.set_action(f"Hành trang đầy: tự lọc {count} trang bị thường")
                 return True
+            if any(ROUTES.item_types.get(item["id"]) in (0, 1, 2, 3, 4)
+                   and item["count"] == 1 and self._keep_picked_equipment(item)
+                   for item in self.bag_details.values()):
+                self._bag_storage = {"return_map": self.map_id, "phase": "home",
+                                     "due": 0, "box_ready": False, "pending": None}
+                self._focused_mob = None
+                self._item_feedback = "Hành trang vẫn đầy; về nhà cất trang bị set/sao vào rương"
+                self.log(self._item_feedback)
+                return self._store_full_bag_step(now)
+            if unchanged:
+                return False
             self._item_feedback = "Hành trang đầy; không có trang bị thường để lọc, giữ đồ set/sao và vật phẩm khác"
             self.log(self._item_feedback)
             return False
+
+    def _store_full_bag_step(self, now: float) -> bool:
+        with self._lock:
+            storage = self._bag_storage
+            if not storage:
+                return False
+            if storage["phase"] == "return":
+                if self.map_id != storage["return_map"]:
+                    self._travel_to(storage["return_map"], now)
+                    return True
+                self._bag_storage = None
+                self._item_feedback = "Đã cất trang bị vào rương; tiếp tục hoạt động"
+                self.set_action(self._item_feedback)
+                return True
+            if self.map_id != 21 + self.gender:
+                if now >= storage["due"]:
+                    self._send(-15)
+                    storage["due"] = now + 5
+                storage["box_ready"] = False
+                self.set_action("Hành trang đầy: về nhà cất rương")
+                return True
+            npc = self.npcs.get(3)
+            if npc is None:
+                self.set_action("Chờ rương đồ trong nhà")
+                return True
+            if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
+                self._move_towards(*npc)
+                self.set_action("Đi tới rương để cất trang bị set/sao")
+                return True
+            pending = storage["pending"]
+            if pending:
+                token, bag_before, box_before = pending
+                bag_count = sum(item["count"] for item in self.bag_details.values()
+                                if self._item_token(item) == token)
+                box_count = sum(item["count"] for item in self.box_details.values()
+                                if self._item_token(item) == token)
+                if bag_count == bag_before - 1 and box_count == box_before + 1:
+                    storage["pending"] = None
+                elif now < storage["due"]:
+                    return True
+                else:
+                    # Keep the pending identity until both inventories confirm it.
+                    # Retrying a stale slot could move a different, sorted item.
+                    if not storage["box_ready"]:
+                        self.request_box()
+                    storage.update(box_ready=False, due=now + 30)
+                    self._item_feedback = "Chưa xác nhận cất đồ; chờ cập nhật túi và rương"
+                    self.set_action(self._item_feedback)
+                    return True
+            if not storage["box_ready"]:
+                if storage["phase"] != "home" and now < storage["due"]:
+                    return True
+                storage.update(phase="box", due=now + 8)
+                self.request_box()
+                self.set_action("Mở rương để cất trang bị set/sao")
+                return True
+            item = next((item for item in self.bag_details.values()
+                         if ROUTES.item_types.get(item["id"]) in (0, 1, 2, 3, 4)
+                         and item["count"] == 1 and self._keep_picked_equipment(item)), None)
+            if item is None:
+                storage["phase"] = "return"
+                return True
+            if self.box_capacity <= 0 or len(self.box_details) >= self.box_capacity:
+                if self.bag_capacity > len(self.bag_details):
+                    storage["phase"] = "return"
+                else:
+                    storage.update(box_ready=False, due=now + 30)
+                    self._item_feedback = "Rương đã đầy; bot chờ ở nhà, cần dọn rương để cất đồ"
+                    self.set_action(self._item_feedback)
+                return True
+            token = self._item_token(item)
+            storage["pending"] = (token,
+                sum(row["count"] for row in self.bag_details.values() if self._item_token(row) == token),
+                sum(row["count"] for row in self.box_details.values() if self._item_token(row) == token))
+            storage["due"] = now + 8
+            self._send(-40, bytes([1, item["slot"]]))
+            self.set_action("Cất vào rương: " + self._item_label(item))
+            return True
 
     def _filter_bag_step(self) -> bool:
         with self._lock:
@@ -890,6 +984,7 @@ class BotRunner:
         self._filtering = False
         self._full_bag_filter_due = 0.0
         self._full_bag_filter_state = None
+        self._bag_storage = None
         self._discard_queue.clear()
         self._discarding = False
 
@@ -1252,6 +1347,8 @@ class BotRunner:
                         self.box_slots = slots
                         self.box_details = details
                         self.box_capacity = capacity
+                        if self._bag_storage and self._bag_storage["phase"] == "box":
+                            self._bag_storage["box_ready"] = True
             elif command == -90:
                 if reader.i8() == 1 and reader.i32() == self.player_id:
                     with self._lock:
@@ -1550,6 +1647,8 @@ class BotRunner:
             self._next_action = now + 5
             return
         if self._filtering and self._filter_bag_step():
+            return
+        if self._store_full_bag_step(now):
             return
         if self._auto_filter_full_bag(now):
             return

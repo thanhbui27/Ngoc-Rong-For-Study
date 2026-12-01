@@ -66,6 +66,8 @@ Bot tự lọc trang bị vừa nhặt (áo, quần, găng, giày, rada): giữ 
 
 Trong tab **Nhân vật**, nút **Lọc đồ** cho phép áp dụng cùng quy tắc lên trang bị đang có trong túi sau khi xác nhận. Bot bỏ từng món, chờ server cập nhật túi rồi tìm lại ô tiếp theo để xử lý đúng cả khi server sắp xếp túi. Nếu hết thời gian phản hồi, lượt lọc dừng. Bot cần đứng ngoài nhà (map 21/22/23) vì server không cho vứt đồ trong nhà.
 
+Khi hành trang đầy, bot tự lọc đồ thường trước. Nếu túi vẫn đầy và còn trang bị cần giữ (set kích hoạt, có sao hoặc chỉ số chưa nhận diện), bot về nhà, đến rương và cất lần lượt các trang bị này. Bot chờ cả túi và rương được server cập nhật trước khi cất món tiếp theo, rồi quay lại map đang làm. Đậu, sách, nguyên liệu, vật phẩm nhiệm vụ và đồ đang mặc được giữ nguyên. Nếu cả túi lẫn rương đều đầy, bot chờ ở nhà và kiểm tra lại rương mỗi 30 giây; nếu đã giải phóng được ô túi thì quay lại hoạt động.
+
 Log của từng bot được lưu trong `logs/bot-<id>.log`, quay vòng ở mức 2 MB với hai bản cũ. Khi mở lại ứng dụng, tối đa 400 dòng gần nhất của file log hiện trong giao diện. Thư mục `logs/` không được đưa lên Git.
 
 `MovementUtility` dùng waypoint trong `ngocrong-clean.sql` và các lựa chọn tàu từ NPC Dr. Brief, Cargo, Cui. Nếu thêm map hoặc đổi đường cổng trên server, cần cập nhật dữ liệu seed; tuyến tới khu riêng tư vẫn phụ thuộc điều kiện vào map của server. Hiện ứng dụng dùng định dạng gói của server trong repo này. Nếu thay giao thức hoặc dữ liệu map trên server, cần cập nhật bộ giải mã và dữ liệu đường đi. Giới hạn 50 bot mỗi ứng dụng để tránh chiếm tài nguyên máy chủ kiểm thử.
