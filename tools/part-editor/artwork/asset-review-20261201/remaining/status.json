@@ -1,0 +1,30 @@
+{
+  "status": "superseded_full_body_rig_do_not_apply",
+  "runtime_installed": false,
+  "files": [
+    "candy-voucher-2018",
+    "oracle-fish-2080",
+    "spirit-beast-egg-2090",
+    "halloween-cookie-3079",
+    "dragon-rider-2071",
+    "devil-red-2073",
+    "devil-pure-2074",
+    "death-bird-3087",
+    "angel-rose-3088",
+    "frieza-ghost-1258"
+  ],
+  "excluded_item_ids": [
+    1849,
+    1273
+  ],
+  "remaining_pending_review_items": 28,
+  "source_farmer_title_applied_migration": 57,
+  "prepared_costume_frames": 176,
+  "prepared_pet_and_back_frames": 96,
+  "backend_staged_equip_attempts": 72,
+  "backend_failures": 0,
+  "database_writes": 0,
+  "sql_temporary_rehearsal_rounds": 2,
+  "native_client_validation_pending": true,
+  "superseded_by": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+}

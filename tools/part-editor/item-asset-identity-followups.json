@@ -1,0 +1,364 @@
+{
+  "aliases": [
+    {
+      "item_id": 2023,
+      "icon_id": 32370,
+      "old_icon_id": 14518,
+      "source_url": "https://raw.githubusercontent.com/LeoGino1503/NRO/e6c3e4734f40fb7bf4cc76d00fc1c45d394a3fa2/data/girlkun/icon/x4/11177.png",
+      "source_sha256": "181c1600346d0189564fbea9e0d22af1a0756f9931ae4b3025c64cce0b809119",
+      "evidence": "Paired source solomon.sql item 1132: Vé Tặng Hồng ngọc, icon 11177; visually verified pink gem ticket.",
+      "zoom_policy": "Native x4; lower zooms derived from the same verified x4 to avoid source zoom inconsistencies.",
+      "files": [
+        {
+          "path": "Server/resources/normal/image/1/icon/32370.png",
+          "sha256": "5cea9392b37ce8464cebd364963fb2353e42f5e37e478e70f0b9bea888bae59f"
+        },
+        {
+          "path": "Server/resources/normal/image/2/icon/32370.png",
+          "sha256": "6be9bb11a967887cd5734efd7ea08d2195726595564391c4757a8f1b970b95d0"
+        },
+        {
+          "path": "Server/resources/normal/image/3/icon/32370.png",
+          "sha256": "cde31aabe67c3be052d6fbf596fadfb43ae120a02de540329685a4f6f4180295"
+        },
+        {
+          "path": "Server/resources/normal/image/4/icon/32370.png",
+          "sha256": "181c1600346d0189564fbea9e0d22af1a0756f9931ae4b3025c64cce0b809119"
+        }
+      ]
+    },
+    {
+      "item_id": 2054,
+      "name": "Tử Thần 2",
+      "icon_id": 32371,
+      "role": "sprite",
+      "source_image_id": 15063,
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15063.png",
+      "source_sha256": "c80327fe5e76cd0a6c6d5e7093b9ccd5fb9d2522ad4c5da369867b1facca1319",
+      "evidence": "Named source sprite/icon pair; full eight-frame atlas visually reviewed.",
+      "zoom_policy": "Native x4 preserved; lower zooms use the same master and nearest-neighbor.",
+      "files": [
+        {
+          "path": "Server/resources/normal/image/1/icon/32371.png",
+          "sha256": "1d0382af25a5fa581a7912a628b75baa61e872d6f64f2996cfe884c6e630f2ed"
+        },
+        {
+          "path": "Server/resources/normal/image/2/icon/32371.png",
+          "sha256": "e4a9e98cffa67f72d291dadbab6c0fcae5bc5f77c87afd1f3154b5e718e69202"
+        },
+        {
+          "path": "Server/resources/normal/image/3/icon/32371.png",
+          "sha256": "aa3da6103e7bdb8cb1034c259ba3161415a2d8e049ca9c10ab995ea4d9bf4c67"
+        },
+        {
+          "path": "Server/resources/normal/image/4/icon/32371.png",
+          "sha256": "c80327fe5e76cd0a6c6d5e7093b9ccd5fb9d2522ad4c5da369867b1facca1319"
+        }
+      ]
+    },
+    {
+      "item_id": 2054,
+      "name": "Tử Thần 2",
+      "icon_id": 32372,
+      "role": "icon",
+      "source_image_id": 15064,
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15064.png",
+      "source_sha256": "6819d63e2a1bf91ea21c9e05169a116151991954ddd717a64637db1e725eab25",
+      "evidence": "Named source sprite/icon pair; full eight-frame atlas visually reviewed.",
+      "zoom_policy": "Native x4 preserved; lower zooms use the same master and nearest-neighbor.",
+      "files": [
+        {
+          "path": "Server/resources/normal/image/1/icon/32372.png",
+          "sha256": "62600f564c33551d3ec2cd69ff05474495a41c4c49cd4964c54aece25e12d64a"
+        },
+        {
+          "path": "Server/resources/normal/image/2/icon/32372.png",
+          "sha256": "d2e9c9c1df80e4bde76aaafad8feb11389d409996001825a3933232946cd6ec8"
+        },
+        {
+          "path": "Server/resources/normal/image/3/icon/32372.png",
+          "sha256": "2a2de385770632542fcab56dd64f1fcf669cf483a249073e80b196a2ee87b8a2"
+        },
+        {
+          "path": "Server/resources/normal/image/4/icon/32372.png",
+          "sha256": "6819d63e2a1bf91ea21c9e05169a116151991954ddd717a64637db1e725eab25"
+        }
+      ]
+    },
+    {
+      "item_id": 2096,
+      "name": "Hồn Linh Thú",
+      "icon_id": 32385,
+      "old_icon_id": 14047,
+      "role": "icon",
+      "source_image_id": 15075,
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15075.png",
+      "source_sha256": "c162a02ef167f08013b76459823c418aeaa5234a4817ab588b722524ce32591b",
+      "evidence": "Paired source item_template 2029 explicitly names Hồn linh thú with icon 15075; visually verified blue spirit orb.",
+      "files": [
+        {
+          "path": "Server/resources/normal/image/1/icon/32385.png",
+          "sha256": "eb4f86b4ebab71aa12c705ce70811f07734c7b2e57afdacd0330eb5e37dc52a3"
+        },
+        {
+          "path": "Server/resources/normal/image/2/icon/32385.png",
+          "sha256": "1655dfc619de0a6322cbed68b3f9529fec234ffa4619a93ba1d7b7a849f04dcd"
+        },
+        {
+          "path": "Server/resources/normal/image/3/icon/32385.png",
+          "sha256": "8ee718ec525a9800ef85ab5102ec135eea32ef38e4120e858ea7cc94aebc3112"
+        },
+        {
+          "path": "Server/resources/normal/image/4/icon/32385.png",
+          "sha256": "c162a02ef167f08013b76459823c418aeaa5234a4817ab588b722524ce32591b"
+        }
+      ]
+    },
+    {
+      "item_id": 2031,
+      "name": "Gia vị tổng hợp",
+      "icon_id": 32386,
+      "role": "icon",
+      "source_sha256": "b6dc45f6c6e4e82040bfebba7781f3a896d471553d397d3b1314a2f45666e41e",
+      "artwork": "tools/part-editor/artwork/asset-review-20261201/mixed-spice-icon-preview.png",
+      "logical_size": 24,
+      "provenance": "Generated with built-in image_gen; approved by user before integration.",
+      "evidence": "Named cooking item preview reviewed and approved. Original art and exact prompts retained.",
+      "zoom_policy": "Same approved transparent artwork, nearest-neighbor export at 24x24 logical pixels for each zoom.",
+      "files": [
+        {
+          "path": "Server/resources/normal/image/1/icon/32386.png",
+          "sha256": "f5484c30aac7aed8839908738620ec6bffec3f9b3b434816d5fdbcab71e29b17"
+        },
+        {
+          "path": "Server/resources/normal/image/2/icon/32386.png",
+          "sha256": "8b331129cfcf696d508d37410974d13e20c4bb3734a9860df34f9a6dcf9b75a8"
+        },
+        {
+          "path": "Server/resources/normal/image/3/icon/32386.png",
+          "sha256": "08a74c531f6c9efa255ed71120cca63240ec6117b3ac9fae59d1e5633ba8c160"
+        },
+        {
+          "path": "Server/resources/normal/image/4/icon/32386.png",
+          "sha256": "90369c8c94e132f80ced9fcc72e7de85c68411118b4c077770d096c6c59fc5e1"
+        }
+      ]
+    },
+    {
+      "item_id": 2032,
+      "name": "Phụ gia tạo màu",
+      "icon_id": 32387,
+      "role": "icon",
+      "source_sha256": "0f83700a75f33e266c9d733ee182c2992791d4d0fe0819e365a044731f9cff15",
+      "artwork": "tools/part-editor/artwork/asset-review-20261201/food-coloring-icon-preview.png",
+      "logical_size": 24,
+      "provenance": "Generated with built-in image_gen; approved by user before integration.",
+      "evidence": "Named cooking item preview reviewed and approved. Original art and exact prompts retained.",
+      "zoom_policy": "Same approved transparent artwork, nearest-neighbor export at 24x24 logical pixels for each zoom.",
+      "files": [
+        {
+          "path": "Server/resources/normal/image/1/icon/32387.png",
+          "sha256": "e9c2f5c1d56a5eeda65c67ac9728d37065360452263fcca03b030e2c64ed575e"
+        },
+        {
+          "path": "Server/resources/normal/image/2/icon/32387.png",
+          "sha256": "1aa651c511e1214c785a14841d57bf3d95fa321834e01514cd2f79502fb109f4"
+        },
+        {
+          "path": "Server/resources/normal/image/3/icon/32387.png",
+          "sha256": "fd35feb0507cfe7b1dec38cbd551bd4ecd9a08af5f9e7fcb00b35a03114da734"
+        },
+        {
+          "path": "Server/resources/normal/image/4/icon/32387.png",
+          "sha256": "40b50bc32fe3ae7afd1f36c158cfdca79f68eb8d86e8fb34ca981679f2ab8877"
+        }
+      ]
+    }
+  ],
+  "repairs": [
+    {
+      "migration": 51,
+      "item_id": 1263,
+      "name": "Chổi Phù Thủy",
+      "before": {
+        "icon_id": 20039,
+        "part": -1
+      },
+      "after": {
+        "icon_id": 10601,
+        "part": 115
+      },
+      "evidence": "Same named working item 1109, existing flag 115 and all eight source frames."
+    },
+    {
+      "migration": 52,
+      "item_id": 1415,
+      "name": "Cải trang Dr Myuu",
+      "before": {
+        "head": -1,
+        "body": -1,
+        "leg": -1
+      },
+      "after": {
+        "head": 258,
+        "body": 259,
+        "leg": 260
+      },
+      "evidence": "NPC 83 Dr. Myuu explicitly names the same complete existing parts; composed poses visually verified.",
+      "source_url": "https://raw.githubusercontent.com/duykhongphai/DataNro/626e0416961da7f5c01a36035fe4e37ce4243171/TeaMobi/Server1/NpcTemplates.json"
+    },
+    {
+      "migration": 53,
+      "item_id": 2023,
+      "name": "Vé Tặng Hồng Ngọc",
+      "before": {
+        "icon_id": 14518
+      },
+      "after": {
+        "icon_id": 32370
+      },
+      "evidence": "Paired source solomon.sql item 1132: Vé Tặng Hồng ngọc, icon 11177; visually verified pink gem ticket.",
+      "source_url": "https://raw.githubusercontent.com/LeoGino1503/NRO/e6c3e4734f40fb7bf4cc76d00fc1c45d394a3fa2/data/girlkun/icon/x4/11177.png"
+    },
+    {
+      "migration": 53,
+      "item_id": 3090,
+      "name": "Hộp Zamasu Tối Thượng",
+      "before": {
+        "icon_id": 14015
+      },
+      "after": {
+        "icon_id": 32212
+      },
+      "evidence": "The old icon ID 14015 is Fusion Zamasu in the recovered legacy namespace. Reuse its V50 portrait instead of the unrelated modern Gogeta image.",
+      "evidence_type": "Named character and original legacy icon namespace; no new box artwork invented."
+    },
+    {
+      "migration": 54,
+      "item_id": 2054,
+      "name": "Tử Thần 2",
+      "before": {
+        "icon_id": 18293
+      },
+      "after": {
+        "icon_id": 32372
+      },
+      "pet_follow": {
+        "before": {
+          "icon": 18292,
+          "width": 75,
+          "height": 75,
+          "frame": 8
+        },
+        "after": {
+          "icon": 32371,
+          "width": 75,
+          "height": 75,
+          "frame": 8
+        }
+      },
+      "evidence": "Paired source item metadata names Tử Thần 2, icon 15064 and img_by_name atlas 15063. All eight distinct frames visually reviewed, native x4 preserved.",
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15063.png"
+    },
+    {
+      "migration": 55,
+      "item_id": 2096,
+      "name": "Hồn Linh Thú",
+      "before": {
+        "icon_id": 14047
+      },
+      "after": {
+        "icon_id": 32385
+      },
+      "evidence": "Paired source item_template 2029 names Hồn linh thú with icon 15075. Visually verified blue spirit orb.",
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15075.png"
+    },
+    {
+      "migration": 56,
+      "item_id": 2031,
+      "name": "Gia vị tổng hợp",
+      "before": {
+        "icon_id": 15038
+      },
+      "after": {
+        "icon_id": 32386
+      },
+      "evidence": "New icon designed with built-in image_gen, preview explicitly approved by user before integration.",
+      "provenance": "user_approved_generated",
+      "prompts": "tools/part-editor/artwork/asset-review-20261201/cooking-icon-prompts.json"
+    },
+    {
+      "migration": 56,
+      "item_id": 2032,
+      "name": "Phụ gia tạo màu",
+      "before": {
+        "icon_id": 15039
+      },
+      "after": {
+        "icon_id": 32387
+      },
+      "evidence": "New icon designed with built-in image_gen, preview explicitly approved by user before integration.",
+      "provenance": "user_approved_generated",
+      "prompts": "tools/part-editor/artwork/asset-review-20261201/cooking-icon-prompts.json"
+    },
+    {
+      "migration": 57,
+      "item_id": 1298,
+      "name": "Nông dân chăm chỉ",
+      "before": {
+        "TYPE": 11,
+        "part": -1
+      },
+      "after": {
+        "TYPE": 39,
+        "part": 223
+      },
+      "evidence": "Paired source item 1294 identifies a title and effect 223 has the exact Nông Dân Chăm Chỉ artwork. Current TYPE=11 is an erroneous back-slot classification. Title slot prevents mirrored letters and uses normal native title placement.",
+      "source_url": "https://raw.githubusercontent.com/baodubaiiii/NgocRongOnline_Data/215a2d3616676added6afcc1e200aa25a779c3bd/Effect/x4/Image/ImageEffect_223_0.png",
+      "source_sha256": "b33c85a1f95bb1d6f72fa5ad93739ca9d5d4305ae787444e0e497cd46ab1e5ab",
+      "effect_files": [
+        {
+          "path": "Server/Eff/effect/x1/img/ImgEffect_223.png",
+          "sha256": "46c714ff250b7f9e5505925952046a35ddac6145888debe64ccc81909a459372",
+          "width": 52,
+          "height": 19
+        },
+        {
+          "path": "Server/Eff/effect/x1/data/DataEffect_223",
+          "sha256": "4870fb998bfcb43422c38bea0c7faf3993fdae5e66074f8888fa635a62dae779"
+        },
+        {
+          "path": "Server/Eff/effect/x2/img/ImgEffect_223.png",
+          "sha256": "3d48877965824e26a2b23080d519349cfd1a3eb291a72887396bc6aa3d69f276",
+          "width": 104,
+          "height": 38
+        },
+        {
+          "path": "Server/Eff/effect/x2/data/DataEffect_223",
+          "sha256": "4870fb998bfcb43422c38bea0c7faf3993fdae5e66074f8888fa635a62dae779"
+        },
+        {
+          "path": "Server/Eff/effect/x3/img/ImgEffect_223.png",
+          "sha256": "d3edbf720e1b689ceb14c8536fee3ca2d8edc3e2b3057f634042a251d1f80588",
+          "width": 156,
+          "height": 57
+        },
+        {
+          "path": "Server/Eff/effect/x3/data/DataEffect_223",
+          "sha256": "4870fb998bfcb43422c38bea0c7faf3993fdae5e66074f8888fa635a62dae779"
+        },
+        {
+          "path": "Server/Eff/effect/x4/img/ImgEffect_223.png",
+          "sha256": "6d607871462f2c41edf4a5d001122424822be7bf87abf54b192733e3cb233350",
+          "width": 208,
+          "height": 76
+        },
+        {
+          "path": "Server/Eff/effect/x4/data/DataEffect_223",
+          "sha256": "4870fb998bfcb43422c38bea0c7faf3993fdae5e66074f8888fa635a62dae779"
+        }
+      ],
+      "data_policy": "One original static frame, same pixels scaled across zooms; native flat title sequence and -71 logical y-offset."
+    }
+  ]
+}

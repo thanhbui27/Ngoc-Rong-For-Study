@@ -82,7 +82,7 @@ def audit(snapshot, server):
         elif kind in [11, 17] and id >= 467 and not 1993 <= id <= 1998:
             category = 'backs'
             f = flags.get(part)
-            ready = effect(part) if part in [201, 205, 207] else bool(f and part < 201 and all(icon(int(v)) for v in f['icon_data'].split(',')))
+            ready = effect(part) if 201 <= part < 255 else bool(f and 0 <= part < 201 and all(icon(int(v)) for v in f['icon_data'].split(',')))
         elif kind == 39:
             category = 'titles'
             ready = part >= 0 and effect(part)

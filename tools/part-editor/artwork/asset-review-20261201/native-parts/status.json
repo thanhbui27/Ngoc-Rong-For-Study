@@ -1,0 +1,25 @@
+{
+  "status": "source_pose_modular_rig_prepared_pending_user_visual_review",
+  "runtime_installed": false,
+  "excluded_item_ids": [
+    1273,
+    1849
+  ],
+  "costumes": 11,
+  "part_records": 33,
+  "frame_counts_per_costume": {
+    "head": 3,
+    "body": 17,
+    "leg": 14
+  },
+  "new_separate_art_fragments": 341,
+  "reserved_source_slots": 33,
+  "composed_poses_both_directions": 726,
+  "composed_frame_clipping": 0,
+  "backend_equip_attempts": 72,
+  "backend_failures": 0,
+  "database_writes": 0,
+  "actual_native_client_validation_pending": true,
+  "source_pose_template": "native-pose-template.json",
+  "data": "data-part-costumes.json"
+}

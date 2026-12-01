@@ -1,0 +1,31 @@
+{
+  "tool": "built-in image_gen",
+  "transparent_background": true,
+  "installed": false,
+  "prompts": [
+    {
+      "item_id": 2018,
+      "key": "candy-voucher-2018",
+      "subject": "Subject: a gold-edged purple admission voucher with two small semicircular ticket notches; a single bright pink wrapped candy pictogram printed prominently in its center. This is a candy-exchange voucher, not a loose candy. No letters, writing or numbers.",
+      "prompt": "Use case: stylized-concept. Asset type: ONE transparent inventory icon for the 2D pixel-art mobile RPG Ngoc Rong. Clean authentic low-resolution pixel art, thick dark 1-pixel logical outline, restrained palette and chunky 2-3 shade clusters; designed to remain recognizable at 24x24 pixels. Square canvas, one centered isolated object occupying about 75% of the frame, full silhouette visible and ample transparent margins. Genuine transparent alpha background; no ground, scenery, UI panel, frame, glow, watermark, extra objects or text. Exactly one icon, not a sheet. Subject: a gold-edged purple admission voucher with two small semicircular ticket notches; a single bright pink wrapped candy pictogram printed prominently in its center. This is a candy-exchange voucher, not a loose candy. No letters, writing or numbers."
+    },
+    {
+      "item_id": 2080,
+      "key": "oracle-fish-2080",
+      "subject": "Subject: the Oracle Fish from Dragon Ball, a tiny blue fish with a large teardrop-shaped head, small dot eyes and a little mouth, two small side fins and a very slender blue tail, sitting upright in its familiar small transparent glass bowl/cup with a simple golden rim. Friendly comic expression. Preserve the character's blue color and distinctive teardrop head; no ordinary koi fish, no dragon.",
+      "prompt": "Use case: stylized-concept. Asset type: ONE transparent inventory icon for the 2D pixel-art mobile RPG Ngoc Rong. Clean authentic low-resolution pixel art, thick dark 1-pixel logical outline, restrained palette and chunky 2-3 shade clusters; designed to remain recognizable at 24x24 pixels. Square canvas, one centered isolated object occupying about 75% of the frame, full silhouette visible and ample transparent margins. Genuine transparent alpha background; no ground, scenery, UI panel, frame, glow, watermark, extra objects or text. Exactly one icon, not a sheet. Subject: the Oracle Fish from Dragon Ball, a tiny blue fish with a large teardrop-shaped head, small dot eyes and a little mouth, two small side fins and a very slender blue tail, sitting upright in its familiar small transparent glass bowl/cup with a simple golden rim. Friendly comic expression. Preserve the character's blue color and distinctive teardrop head; no ordinary koi fish, no dragon."
+    },
+    {
+      "item_id": 2090,
+      "key": "spirit-beast-egg-2090",
+      "subject": "Subject: a single magical spirit-beast egg, oval ivory shell decorated with large turquoise dragon-scale patches and one small gold band, a small cyan highlight suggesting magical life inside. Clearly an unhatched egg, no creature outside it, no nest, no breaking shell. Not a purple dark-god egg.",
+      "prompt": "Use case: stylized-concept. Asset type: ONE transparent inventory icon for the 2D pixel-art mobile RPG Ngoc Rong. Clean authentic low-resolution pixel art, thick dark 1-pixel logical outline, restrained palette and chunky 2-3 shade clusters; designed to remain recognizable at 24x24 pixels. Square canvas, one centered isolated object occupying about 75% of the frame, full silhouette visible and ample transparent margins. Genuine transparent alpha background; no ground, scenery, UI panel, frame, glow, watermark, extra objects or text. Exactly one icon, not a sheet. Subject: a single magical spirit-beast egg, oval ivory shell decorated with large turquoise dragon-scale patches and one small gold band, a small cyan highlight suggesting magical life inside. Clearly an unhatched egg, no creature outside it, no nest, no breaking shell. Not a purple dark-god egg."
+    },
+    {
+      "item_id": 3079,
+      "key": "halloween-cookie-3079",
+      "subject": "Subject: one baked golden-brown round cookie with a jack-o-lantern pumpkin face drawn in orange sugar icing and dark chocolate eyes and smiling mouth, a tiny green icing stem on top. Clearly a flat edible biscuit with visible baked brown edge, not a real pumpkin, pumpkin bucket or candy wrapper.",
+      "prompt": "Use case: stylized-concept. Asset type: ONE transparent inventory icon for the 2D pixel-art mobile RPG Ngoc Rong. Clean authentic low-resolution pixel art, thick dark 1-pixel logical outline, restrained palette and chunky 2-3 shade clusters; designed to remain recognizable at 24x24 pixels. Square canvas, one centered isolated object occupying about 75% of the frame, full silhouette visible and ample transparent margins. Genuine transparent alpha background; no ground, scenery, UI panel, frame, glow, watermark, extra objects or text. Exactly one icon, not a sheet. Subject: one baked golden-brown round cookie with a jack-o-lantern pumpkin face drawn in orange sugar icing and dark chocolate eyes and smiling mouth, a tiny green icing stem on top. Clearly a flat edible biscuit with visible baked brown edge, not a real pumpkin, pumpkin bucket or candy wrapper."
+    }
+  ]
+}

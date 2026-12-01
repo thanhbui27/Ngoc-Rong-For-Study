@@ -163,3 +163,153 @@ python tools/part-editor/audit_be_assets.py --out "$env:TEMP\be-asset-audit.json
 `be-asset-repair-report.json` lưu kết quả lần rà 28/11/2026 và các nguồn còn thiếu. Các mapping SQL được sửa có điều kiện trong migration V25; cần chạy migration trên DB đích và restart BE để nạp lại. V25 giữ tên item hiện tại.
 
 `EffectAssetResolver` xử lý các bộ effect thiếu zoom khi BE trả gói `-66`: chỉ chọn atlas của cùng Effect ID, khớp toàn bộ data; sửa data lệch khi có đa số nguồn rõ ràng. Pixel được nhân bằng nearest-neighbor theo zoom của client, không ghi đè PNG gốc. Công cụ `ProbeEffectAssets.java` kiểm tra khả năng resolve mà không sửa file nguồn. Nếu thiếu atlas ở mọi zoom, report vẫn ghi thiếu; không thay bằng ảnh khác.
+
+Đối chiếu `clone test/assets/zoom1..4/reference` ngày 30/11/2026: khôi phục
+data và atlas x4 của effect 59 từ bộ cùng ID đã xác minh. Các aura 2, 6, 7,
+8, 31 có sẵn ảnh động lớp sau; hoàn thiện lớp trước trong suốt và khai báo
+một frame qua migration `V48__complete_reference_aura_layers.sql`. Lớp rỗng
+giúp client nhận đủ hai lớp và vượt kiểm tra `VisualEquipment.namedPair`;
+không thêm hình vẽ hay gắn aura vào item khác. Các aura biến hình 6, 7, 31
+đã được `ConstPlayer.AURABIENHINH` tham chiếu sẵn. Chạy migration và restart
+BE khi triển khai để nạp khai báo mới. Aura 11/12 vẫn thiếu ảnh nguồn.
+Các effect 60, 62, 63, 65, 70 dùng tọa độ short (type 2); gói `-66` lấy
+type từ định nghĩa JSON khi toàn bộ dữ liệu frame khớp file runtime,
+thay cho type 0 cố định. Client trước 220 dùng serializer cũ sẵn có.
+
+Rà cả capture và sáu file `.bin` bằng decoder của Clone Studio:
+
+```powershell
+python tools/part-editor/audit_reference_bundle.py --out Server/target/reference-bundle-after.json
+```
+
+Thêm `--apply` để bổ sung các record dart/effect đã xác minh; bản cũ được giữ
+ở thư mục `.codex-backups/reference-game-data-20261130` ngang repo. Tool giữ
+nguyên record khác nội dung, chỉ điền dart 63 trống/effect 173 dùng ảnh tạm và
+nối các record còn thiếu. Kết quả đã áp dụng: dart 63–66, effect 173/174 và
+19 slot effect 175–193 trống theo nguồn. Cả 21 Image ID dùng trong các bộ
+này khớp byte với ảnh x1–x4 hiện có. Arrow, skill, image đã khớp capture.
+`part.bin` khớp nguyên bản trong `resources/reference/server14/part.bin`;
+BE đang gửi part từ SQL qua `PartManager`, không dùng file update_data/part cũ.
+
+`reference-bundle-audit.json` lưu kết quả rà 68.956 PNG (gồm icon/resource và
+2.248 ảnh reference), danh sách đủ 102 bộ flag/321 frame ở x4 và liên kết
+item. Lần kiểm tra triển khai 30/11/2026 dùng export chỉ đọc từ DB trên server
+103.116.52.124:14445 sau V49, giữ ID item hiện tại. 149 Image ID được part tham chiếu không có
+PNG trong capture, BE và các bộ server 14/15/Unity đã tìm cục bộ; report ghi
+rõ từng ID theo zoom.
+
+V49 bổ sung template Con tím #3114, Thổ Thần Lasuna #3115, Nguyện thần #3116,
+Danh Hiệu Bất Bại #3117 khi chưa có template tương ứng. Flag 77/78/79/83 chứa
+mảnh Urôn thuộc part 1583/1584/1585 (bộ cải trang nguồn #1698), không phải các
+frame nguyên người. Effect 220 ráp tám dáng từ các part đó theo `char-info.json`,
+dùng ảnh gốc ở từng zoom. V49 chuyển phụ kiện Hinatu/Kamatsu trỏ vào các mảnh
+sang effect hoàn chỉnh, giữ nguyên ID/tên item và mọi cải trang hiện có.
+Effect 219 ghép sáu frame Bất Bại từ Image ID 30502–30507; cắt phần đệm trong
+suốt, không bỏ pixel hình. Hai effect mới dùng namespace riêng với flag 210
+và không thay dynamic effect 210 đang có. Chạy V48/V49, đưa kèm resource và
+restart BE để nạp template/version mới.
+
+Effect 220 dùng nhóm action có dấu kết thúc cho client type 5; effect 219
+dùng chuỗi frame phẳng cho danh hiệu type 4. Dữ liệu danh hiệu 84 và 215 cũng
+đã bỏ dấu kết thúc action khỏi chuỗi phẳng ở cả bốn zoom: dấu này khiến client
+bỏ vẽ một nhịp mỗi vòng. File PNG và nhịp của sáu frame gốc được giữ nguyên.
+BE đọc lại file effect ở mỗi request, nên bản sửa hai danh hiệu chỉ cần client
+kết nối lại để nạp effect, không cần sửa DB hay restart server.
+
+Bản sửa đã triển khai lên server, V48/V49 đã áp dụng; bản cũ được giữ trong
+`target/reference-live-audit-20261130/backup` trên server. Kiểm tra tài nguyên
+giải mã 54.099 PNG và resolve 256 trường hợp effect/zoom đều đạt. Các file
+dart/arrow/effect/image/skill nhận trong cache Unity khớp byte với bản server
+đã chuẩn bị; toàn bộ 2.687 part nhận trong client khớp export SQL hiện tại.
+99 bộ flag có item hoặc bộ ghép hợp lệ; ba bộ 28/30/31 dùng riêng cho nhiệm vụ
+và ngọc rồng. Catalog tổng vẫn có 39 mẫu thiếu tài nguyên/mapping (38 mẫu
+ngoại hình và một mẫu trang bị thường) và 19 icon
+không có ảnh nguồn; các mẫu này được ghi blocked, không tính là đã khôi phục.
+
+Harness `ExhaustiveVisualCatalogCheck` chỉ vẽ nhân vật preview, không gửi lệnh
+đổi trang bị. Khi chạy nền, harness giữ FixedUpdate hoạt động để quá trình
+chuyển map không khóa hàng đợi gói tin. Bằng chứng triển khai, export trước/sau,
+kết quả equip trong JVM và ảnh native nằm trong `Server/target/reference-live-audit`.
+
+Rà danh tính icon ngày 01/12/2026, sau V50–V53: sửa 42 món, giữ nguyên toàn bộ
+2.257 ID/tên/loại vật phẩm. Khôi phục 166 Image ID riêng ở cả bốn zoom, 13 part
+và bốn bộ phụ kiện; sửa 1.140 PNG sai tỉ lệ thuộc 718 Image ID. Các ảnh bị trùng
+ID giữa những bộ nguồn được đưa vào namespace riêng, không chép đè frame của
+nhân vật khác. Ảnh sửa zoom thay đổi cả version theo `length % 127`, tránh giữ
+ảnh cũ trong cache client. Mọi file đã triển khai giữ quyền sở hữu `deploy`.
+
+Nguồn, SHA-256 và thay đổi từng món nằm trong `item-icon-identity-repairs.json`,
+`item-asset-identity-followups.json`, `icon-zoom-identity-repairs.json`.
+`asset-identity-audit.json` ghi kết quả và danh sách chưa hoàn tất: 28 mẫu chưa đủ
+cấu hình/tài nguyên, 12 Image ID thiếu PNG dùng bởi 13 template, cùng các món
+còn hình chưa khớp tên. Kiểm tra kỹ thuật không đồng nghĩa mọi danh tính đã đúng.
+
+Kiểm tra sau triển khai gồm 152 preview native (hai lượt, cả hai hướng), 3.571
+lượt đối chiếu hash PNG, 1.738 template và toàn bộ 2.700 part nhận trong client.
+Trang bị thật của tài khoản test không đổi. Bộ thử BE chạy 3.129 lần trang bị
+trên cả ba chủng tộc, không lỗi và không ghi DB. Bằng chứng hiện tại nằm trong
+`Server/target/admin-other-icon-audit`; các trang ảnh dùng để xác nhận nằm riêng
+trong `native-v52-verified` và `native-v53-verified`.
+
+V54/V55 khôi phục thêm hai danh tính từ dữ liệu nguồn đi kèm ảnh: Tử Thần 2
+#2054 có icon và atlas đủ tám frame 75×75; Hồn Linh Thú #2096 dùng đúng icon
+quả cầu linh hồn. Ba Image ID riêng 32371/32372/32385 có đủ bốn zoom, không
+thay ảnh dùng chung. Tổng sau V55: 44 món đã sửa, 169 Image ID đã khôi phục;
+giữ nguyên toàn bộ ID, loại và chỉ số vật phẩm. Hai migration đã chạy trên
+server sau khi diễn tập hai lượt bằng bảng tạm. Sáu bài kiểm tra danh tính đạt;
+3.129 lượt equip của catalog sau V54 không lỗi và không ghi DB. Kiểm tra native
+152 mẫu ở trên thuộc V52/V53, chưa tính là kiểm tra native cho hai món mới.
+
+Catalog sau V57 còn 26 mẫu thiếu cấu hình/tài nguyên (gồm hai món được bỏ qua), 12 template dùng 11 mã icon
+thiếu PNG và năm danh tính icon chưa xác minh. Loại trừ Cải trang Test #1849
+và Nro Not Buff #1273 theo yêu cầu, sau V57 còn 28 vật phẩm riêng biệt chờ duyệt và tích hợp. `asset-identity-audit.json`
+giữ trạng thái chưa xác minh toàn bộ. Sáu bộ pet tải từ nguồn khớp chủ đề nhưng
+chưa chứng minh là bộ gốc của item hiện tại, nên mới đưa vào bảng xem trước.
+V57 đã sửa Nông Dân Chăm Chỉ #1298 từ loại đeo lưng 11 sang danh hiệu 39, dùng
+đúng ảnh nguồn effect 223 và vị trí danh hiệu. Đây là một sửa phân loại có chủ
+đích để tránh chữ bị lật khi đổi hướng; ID, icon, tên và chỉ số món đó giữ nguyên.
+
+Các bản xem trước tự tạo bằng công cụ image_gen nằm trong
+`artwork/asset-review-20261201`, kèm prompt đầy đủ. Thú Băng được duyệt làm
+phương án dự phòng khi thiếu ảnh gốc. Gia Vị Tổng Hợp #2031 và Phụ Gia Tạo Màu
+#2032 đã được duyệt và áp dụng qua V56 bằng hai Image ID riêng 32386/32387.
+Hai ảnh mới xuất 24×24 pixel logic ở đủ bốn zoom, giữ nền trong suốt. Đây là
+thiết kế mới được duyệt, không phải ảnh gốc khôi phục. Tổng sau V56: 46 món đã
+sửa, 171 Image ID mới; ID, loại và chỉ số vật phẩm vẫn giữ nguyên. V56 đã diễn
+tập hai lượt trên bảng tạm và xác minh chỉ hai icon đổi trên DB thật. Danh sách
+còn lại nằm trong `artwork/asset-review-20261201/remaining-items-after-v56.txt`.
+
+Tổng sau V57 là 47 món đã sửa; 171 Image ID mới và effect 223 được khôi phục.
+Catalog hiện tại qua 3.129 lượt equip BE không lỗi, không ghi DB. Hai món
+Nro Not Buff #1273 và Cải trang Test #1849 được giữ nguyên theo yêu cầu.
+
+Toàn bộ 28 đề xuất còn lại đã có ảnh và cấu hình thử, chưa áp dụng lên runtime:
+11 cải trang mới, 11 linh thú (sáu bộ ảnh nguồn cùng chủ đề, năm bộ mới), một
+Hồn Ma Fide, bốn icon và một danh hiệu. `artwork/asset-review-20261201/remaining`
+chứa ảnh gốc tạo bằng công cụ image_gen, prompt đầy đủ, ba bảng xem trước,
+`review-plan.json` và bản mapping SQL nháp. Fide chai là cách dựng mới theo tên,
+không khẳng định là ngoại hình gốc. Mẫu Heles đã bỏ đuôi sai; Dragon Rider đã
+được làm sạch nền trước khi xuất. Mẫu áo #1273 có lưu bản thử nhưng đã bỏ khỏi
+toàn bộ kế hoạch tích hợp theo yêu cầu mới nhất.
+
+Người dùng yêu cầu tách đúng part và tư thế nguồn. Bản thử đặt toàn bộ người
+vào body đã bị loại, chưa từng áp dụng lên runtime. SQL nháp cũ được đánh dấu
+SUPERSEDED; không dùng lại. Bản hiện tại nằm trong
+`artwork/asset-review-20261201/native-parts`, gồm atlas tham chiếu tư thế nguồn,
+prompt tạo ảnh, 11 atlas mảnh riêng và `data-part-costumes.json`.
+
+`PrepareReviewedVisuals.java` chỉ xuất sang thư mục thử được chỉ định, không
+sửa SQL hay resource runtime. Cải trang bắt buộc cung cấp atlas tách mảnh;
+exporter từ chối kiểu dồn cả người vào thân. Mỗi bộ có 3/17/14 slot đầu/thân/chân:
+2 đầu, 16 thân và 13 chân có ảnh riêng; ba slot cuối giữ đúng frame chuyển động
+của nguồn. 341 mảnh mới được vẽ theo thứ tự/tư thế part 0/57/58 và CharInfo.
+Body/leg dùng kích thước logic zoom 1 cùng điểm gắn nguồn; head được tính lại
+kích thước và dx/dy để giữ điểm nối cổ khi đổi tóc/mũ. Mọi frame có dữ liệu
+[Image ID, dx, dy], không để head/leg trống để thay bằng ảnh nguyên người.
+
+Bộ thử hiện tại có 33 part, 388 Image ID dự kiến và 1.568 file tài nguyên.
+726 bản ghép dùng CharInfo và hai hướng không bị cắt khung; đây là kiểm tra
+ghép theo dữ liệu native, chưa phải chạy client thật. Bản dữ liệu tách part
+đã qua lại 72 lượt equip BE trên ba chủng tộc, không lỗi/không ghi DB; SQL nháp
+đã chạy hai lần bằng bảng tạm trên MySQL. Bước áp dụng và chạy client còn chờ
+duyệt hình theo yêu cầu xem trước của người dùng. ID #1273/#1849 vẫn bị loại.

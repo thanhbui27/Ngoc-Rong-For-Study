@@ -1,0 +1,20 @@
+{
+  "tool": "built-in image_gen",
+  "transparent_background": true,
+  "status": "applied",
+  "installed": true,
+  "prompts": [
+    {
+      "key": "mixed-spice-icon-preview",
+      "item_id": 2031,
+      "prompt": "Use case: stylized-concept. Asset type: ONE transparent inventory item icon for a Vietnamese Dragon Ball inspired 2D mobile pixel-art RPG. Subject: a small squat open brown ceramic seasoning jar filled with mixed golden-brown spices, three recognizable tiny red and green spice flecks, a short wooden spoon resting in the jar mouth. This represents mixed cooking seasoning, not a potion. Composition: one compact centered object with a strong simple silhouette, filling about 75% of a square canvas, all edges fully visible, generous transparent margin. Style: authentic clean low-resolution hand-drawn pixel art, dark brown 1-pixel outline on a logical 32 by 32 grid, simple chunky clusters, limited warm palette and 2-3 shade levels, nearest-neighbor enlarged presentation. Readable when reduced to a 24px inventory slot. Background: genuinely transparent alpha. No ground, shadow, glow, frame, scenery, text, letters, numerals, watermark, gradients or photorealistic rendering. Exactly one icon, no variants or contact sheet."
+    },
+    {
+      "key": "food-coloring-icon-preview",
+      "item_id": 2032,
+      "prompt": "Use case: stylized-concept. Asset type: ONE transparent inventory item icon for a Vietnamese Dragon Ball inspired 2D mobile pixel-art RPG. Subject: a tiny rounded glass food-coloring bottle with a cork stopper and ruby red liquid, a plain cream label bearing ONLY three small red yellow green droplet pictograms, no writing. This represents a cooking coloring additive, distinct from a spice jar. Composition: one compact centered object with a strong simple silhouette, filling about 75% of a square canvas, all edges fully visible, generous transparent margin. Style: authentic clean low-resolution hand-drawn pixel art, dark brown 1-pixel outline on a logical 32 by 32 grid, simple chunky clusters, limited palette and 2-3 shade levels, nearest-neighbor enlarged presentation. Readable when reduced to a 24px inventory slot. Background: genuinely transparent alpha. No ground, shadow, glow, frame, scenery, text, letters, numerals, watermark, gradients or photorealistic rendering. Exactly one icon, no variants or contact sheet."
+    }
+  ],
+  "user_review": "duyt nhe bro, con gi nua khong",
+  "migration": 56
+}

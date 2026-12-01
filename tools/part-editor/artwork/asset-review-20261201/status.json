@@ -1,0 +1,7 @@
+{
+  "status": "approved_fallback_only",
+  "installed": false,
+  "source": "built-in image_gen",
+  "file": "Server\\target\\asset-review-20261201\\generated\\ice-beast-8frames-preview.png",
+  "user_review": "Duyệt mẫu gen, dùng nếu thiếu ảnh gốc"
+}

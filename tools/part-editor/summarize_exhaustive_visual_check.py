@@ -46,6 +46,8 @@ def main():
         item.update(nativeDrawCalls=row['drawCalls'], equipAttempts=backend_rows[entry['id']]['equipAttempts'], errors=errors)
         if row.get('backRunFrames'):
             item['backRunFrames'] = row['backRunFrames']
+        if row.get('effectFrames'):
+            item['effectFrames'] = row['effectFrames']
         entries.append(item)
         if errors:
             failures.append(entry['id'])
@@ -63,6 +65,7 @@ def main():
                    'blockedItems': len(blocked), 'inventoryTemplates': len(plan['inventory']),
                    'equipAttempts': backend['equipAttempts'], 'decodedPngsAllZooms': assets['checkedPngs'],
                    'nativeRuns': len(reports), 'regressionItems': sum(len(r['items']) for r in reports[1:])},
+        'nativeRunEvidence': base.get('runEvidence'),
         'failures': failures, 'unexpectedImageErrors': sorted(set(unexpected_images)),
         'knownMissingSourceIcons': sorted(expected_missing), 'equipmentUnchanged': True,
         'blocked': blocked, 'items': entries}

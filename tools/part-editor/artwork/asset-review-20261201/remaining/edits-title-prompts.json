@@ -1,0 +1,24 @@
+{
+  "tool": "built-in image_gen",
+  "transparent_background": true,
+  "status": "pending_user_review",
+  "prompts": [
+    {
+      "item_id": 1908,
+      "key": "heles-costume-1908-v2",
+      "path": "D:/Code/game nro/Folder Server/tools/part-editor/artwork/asset-review-20261201/remaining/heles-costume-1908-v1.png",
+      "prompt": "Use case: precise-object-edit. Edit target: the attached 4x4 Heles costume sprite sheet. Make exactly one anatomical correction in all sixteen cells: REMOVE THE BLACK CAT TAIL from every pose completely. Heles is a humanoid Egyptian goddess and has NO TAIL. Reconstruct any tiny skirt/boot edge where the tail was attached without changing her outfit. Keep all 16 poses, face, black bob hair, Egyptian headdress, body, proportions, palette, cell ordering and positions unchanged. Keep full sheet four columns by four rows. Clean genuine transparent alpha around silhouettes, no detached remnants, no new characters, no text, no background."
+    },
+    {
+      "item_id": 2071,
+      "key": "dragon-rider-2071-clean",
+      "path": "D:/Code/game nro/Folder Server/tools/part-editor/artwork/asset-review-20261201/remaining/dragon-rider-2071.png",
+      "prompt": "Use case: background-extraction. Edit target: the attached eight-frame 4x2 dragon rider sprite sheet. Remove ALL grey mottled background, translucent haze, noise and colored halo around and between the characters. Output a genuinely fully transparent background, alpha zero outside the exact rider-and-dragon silhouettes. Preserve every actual sprite pixel, all eight wingbeat poses, character colors, outlines, rider, mount, saddle and reins, four columns and two rows at the same positions. Keep pixel artwork opaque. Do not invent new art, resize characters, change the layout, or introduce a checkerboard/black/white background. Transparent cutout of each of the eight original sprites only."
+    },
+    {
+      "item_id": 1308,
+      "key": "rich-check-var-title-1308",
+      "prompt": "Use case: stylized-concept. Asset type: one transparent RPG character nameplate/title. A single wide shallow ornate golden plaque, emerald inset, compact gold crown centered above, small gold coin ornament at each end. Center text exactly \"ĐẠI GIA CHECK VAR\", all words fully readable with the Vietnamese letter Đ and diacritics. Bold bright yellow-white pixel-art lettering with dark outline, laid out as one line. Classic Ngoc Rong 2D mobile game item style, clean restrained pixel shading and strong silhouette, designed to be readable at logical width 120px and height 25px. All design elements fully inside a wide transparent canvas with generous transparent margin. Exactly one nameplate, no second variant, no sprite grid, no scenery, no floating sparkles or glow outside the plate, no watermark or text beyond the exact requested title."
+    }
+  ]
+}

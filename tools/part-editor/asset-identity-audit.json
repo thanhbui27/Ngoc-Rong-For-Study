@@ -1,0 +1,1122 @@
+{
+  "date": "2026-12-01",
+  "scope": "Named inventory identities, related runtime appearances and icon zoom resources. Technical validation is distinct from full semantic identity proof.",
+  "verification": {
+    "server": "103.116.52.124:14445",
+    "applied_migrations": [
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57
+    ],
+    "all_item_ids_preserved": true,
+    "changed_identities": 47,
+    "changed_item_template_rows": 46,
+    "new_image_ids": 171,
+    "normalized_image_families": 718,
+    "normalized_png_files": 1140,
+    "native_preview_items": 152,
+    "native_png_hash_checks": 3571,
+    "named_inventory_templates_checked": 1738,
+    "backend_equip_attempts": 3129,
+    "backend_failures": 0,
+    "native_parts": 2700,
+    "native_part_matches_sql": true,
+    "blocked_catalog_entries": 26,
+    "missing_inventory_png_templates": 12,
+    "all_assets_semantically_verified": false,
+    "missing_inventory_png_image_ids": 11,
+    "excluded_item_ids": [
+      1849,
+      1273
+    ],
+    "generated_assets_installed": true,
+    "latest_source_recovery": {
+      "items": [
+        2054,
+        2096
+      ],
+      "all_zooms_checked": true,
+      "reaper_frames_per_zoom": 8,
+      "sql_rehearsals_per_migration": 2,
+      "local_identity_tests": 6,
+      "backend_equip_attempts": 3129,
+      "backend_failures": 0
+    },
+    "remote_health_previous_v53": {
+      "services": {
+        "nro-server": "active",
+        "nro-login": "active"
+      },
+      "tcp_14445": true,
+      "verified_manifest_files": 1809,
+      "manifest_differences": [],
+      "migrations_applied": [
+        50,
+        51,
+        52,
+        53
+      ],
+      "temporary_database_credential_file_exists": false
+    },
+    "remote_health": {
+      "services": {
+        "nro-server": "active",
+        "nro-login": "active"
+      },
+      "tcp_14445": true,
+      "migrations_applied": [
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57
+      ],
+      "latest_deployments_verified_files": {
+        "V54": 11,
+        "V55": 6,
+        "V56": 13,
+        "V57": 10
+      },
+      "generated_runtime_assets": 2
+    },
+    "generated_icon_items": [
+      2031,
+      2032
+    ],
+    "remaining_distinct_items_excluding_test": 28,
+    "intentional_classification_repairs": [
+      {
+        "item_id": 1298,
+        "before_type": 11,
+        "after_type": 39,
+        "reason": "Exact-named source title had been classified as back accessory."
+      }
+    ],
+    "latest_live_backend_equip_attempts": 3129,
+    "latest_live_backend_failures": 0,
+    "all_item_types_preserved": false
+  },
+  "repaired_items": [
+    {
+      "item_id": 2001,
+      "name": "Vé đổi áo hủy diệt",
+      "before": {
+        "icon_id": "15012"
+      },
+      "after": {
+        "icon_id": 32696
+      },
+      "migration": 50,
+      "evidence": "Visual inspection: original category-specific destruction voucher / activation token / protection voucher / locked gold ingot; old icon is a costume frame."
+    },
+    {
+      "item_id": 2002,
+      "name": "Vé đổi quần hủy diệt",
+      "before": {
+        "icon_id": "15013"
+      },
+      "after": {
+        "icon_id": 32697
+      },
+      "migration": 50,
+      "evidence": "Visual inspection: original category-specific destruction voucher / activation token / protection voucher / locked gold ingot; old icon is a costume frame."
+    },
+    {
+      "item_id": 2003,
+      "name": "Vé đổi găng hủy diệt",
+      "before": {
+        "icon_id": "15014"
+      },
+      "after": {
+        "icon_id": 32698
+      },
+      "migration": 50,
+      "evidence": "Visual inspection: original category-specific destruction voucher / activation token / protection voucher / locked gold ingot; old icon is a costume frame."
+    },
+    {
+      "item_id": 2004,
+      "name": "Vé đổi giày hủy diệt",
+      "before": {
+        "icon_id": "15015"
+      },
+      "after": {
+        "icon_id": 32699
+      },
+      "migration": 50,
+      "evidence": "Visual inspection: original category-specific destruction voucher / activation token / protection voucher / locked gold ingot; old icon is a costume frame."
+    },
+    {
+      "item_id": 2009,
+      "name": "Mảnh kích hoạt",
+      "before": {
+        "icon_id": "15017"
+      },
+      "after": {
+        "icon_id": 32700
+      },
+      "migration": 50,
+      "evidence": "Visual inspection: original category-specific destruction voucher / activation token / protection voucher / locked gold ingot; old icon is a costume frame."
+    },
+    {
+      "item_id": 2010,
+      "name": "Bùa bảo vệ Vé",
+      "before": {
+        "icon_id": "15018"
+      },
+      "after": {
+        "icon_id": 32701
+      },
+      "migration": 50,
+      "evidence": "Visual inspection: original category-specific destruction voucher / activation token / protection voucher / locked gold ingot; old icon is a costume frame."
+    },
+    {
+      "item_id": 2011,
+      "name": "Thỏi vàng",
+      "before": {
+        "icon_id": "15019"
+      },
+      "after": {
+        "icon_id": 32702
+      },
+      "migration": 50,
+      "evidence": "Visual inspection: original category-specific destruction voucher / activation token / protection voucher / locked gold ingot; old icon is a costume frame."
+    },
+    {
+      "item_id": 1044,
+      "name": "Pet King Kong",
+      "before": {
+        "icon_id": "12852"
+      },
+      "after": {
+        "icon_id": 12853
+      },
+      "migration": 50,
+      "evidence": "Reused existing matching source identity; see verified metadata and visual review."
+    },
+    {
+      "item_id": 1047,
+      "name": "Pet Godzilla",
+      "before": {
+        "icon_id": "12853"
+      },
+      "after": {
+        "icon_id": 12852
+      },
+      "migration": 50,
+      "evidence": "Reused existing matching source identity; see verified metadata and visual review."
+    },
+    {
+      "item_id": 1278,
+      "name": "Thổ thần Hinatu",
+      "before": {
+        "icon_id": "14055"
+      },
+      "after": {
+        "icon_id": 14048
+      },
+      "migration": 50,
+      "evidence": "Reused existing matching source identity; see verified metadata and visual review."
+    },
+    {
+      "item_id": 1279,
+      "name": "Thổ thần Kamatsu",
+      "before": {
+        "icon_id": "14062"
+      },
+      "after": {
+        "icon_id": 14048
+      },
+      "migration": 50,
+      "evidence": "Reused existing matching source identity; see verified metadata and visual review."
+    },
+    {
+      "item_id": 1284,
+      "name": "Cuốn sách cũ",
+      "before": {
+        "icon_id": "5006"
+      },
+      "after": {
+        "icon_id": 11569
+      },
+      "migration": 50,
+      "evidence": "Reused existing matching source identity; see verified metadata and visual review."
+    },
+    {
+      "item_id": 1315,
+      "name": "Cải trang Zamasu",
+      "before": {
+        "icon_id": "32613"
+      },
+      "after": {
+        "icon_id": 8211
+      },
+      "migration": 50,
+      "evidence": "Original named source character with coherent head/body/leg PNGs."
+    },
+    {
+      "item_id": 1316,
+      "name": "Cải trang Fusion Zamasu",
+      "before": {
+        "icon_id": "32614"
+      },
+      "after": {
+        "icon_id": 32212
+      },
+      "migration": 50,
+      "evidence": "Original named source character with coherent head/body/leg PNGs."
+    },
+    {
+      "item_id": 2000,
+      "name": "Cải trang Vegeta Hakai",
+      "before": {
+        "icon_id": "15009",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": 32306,
+        "part": 2687
+      },
+      "migration": 50,
+      "evidence": "Original named source character with coherent head/body/leg PNGs."
+    },
+    {
+      "item_id": 2044,
+      "name": "Cải trang Iron Man",
+      "before": {
+        "icon_id": "18079"
+      },
+      "after": {
+        "icon_id": 32276
+      },
+      "migration": 50,
+      "evidence": "Original named source character with coherent head/body/leg PNGs."
+    },
+    {
+      "item_id": 2062,
+      "name": "Cải trang Champa",
+      "before": {
+        "icon_id": "17410"
+      },
+      "after": {
+        "icon_id": 4879
+      },
+      "migration": 50,
+      "evidence": "Original named source character with coherent head/body/leg PNGs."
+    },
+    {
+      "item_id": 2079,
+      "name": "Đệ tử zenno",
+      "before": {
+        "icon_id": "16380"
+      },
+      "after": {
+        "icon_id": 32274
+      },
+      "migration": 50,
+      "evidence": "Original named source character with coherent head/body/leg PNGs."
+    },
+    {
+      "item_id": 2081,
+      "name": "Cải trang zenno",
+      "before": {
+        "icon_id": "16380"
+      },
+      "after": {
+        "icon_id": 32274
+      },
+      "migration": 50,
+      "evidence": "Original named source character with coherent head/body/leg PNGs."
+    },
+    {
+      "item_id": 1259,
+      "name": "Lồng Đèn Hallowen",
+      "before": {
+        "icon_id": "20180",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": 32308,
+        "part": 190
+      },
+      "migration": 50,
+      "evidence": "Original named flag icon and all six full-canvas animation frames."
+    },
+    {
+      "item_id": 1260,
+      "name": "Cánh",
+      "before": {
+        "icon_id": "20187",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": 32315,
+        "part": 191
+      },
+      "migration": 50,
+      "evidence": "Original named flag icon and all six full-canvas animation frames."
+    },
+    {
+      "item_id": 1261,
+      "name": "Hồn Ma Hallowen",
+      "before": {
+        "icon_id": "20194",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": 32322,
+        "part": 192
+      },
+      "migration": 50,
+      "evidence": "Original named flag icon and all six full-canvas animation frames."
+    },
+    {
+      "item_id": 1262,
+      "name": "Hồn Ma Blaze",
+      "before": {
+        "icon_id": "20201",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": 32329,
+        "part": 193
+      },
+      "migration": 50,
+      "evidence": "Original named flag icon and all six full-canvas animation frames."
+    },
+    {
+      "item_id": 2012,
+      "name": "Hộp Quà Halloween",
+      "before": {
+        "icon_id": "15020"
+      },
+      "after": {
+        "icon_id": 11740
+      },
+      "migration": 50,
+      "evidence": "Existing item 2139 with same Halloween gift identity."
+    },
+    {
+      "item_id": 2013,
+      "name": "Kẹo Halloween",
+      "before": {
+        "icon_id": "15021"
+      },
+      "after": {
+        "icon_id": 11749
+      },
+      "migration": 50,
+      "evidence": "Source Halloween pumpkin candy, Teamobi item 1357."
+    },
+    {
+      "item_id": 2017,
+      "name": "Hộp Ma Quỷ",
+      "before": {
+        "icon_id": "15025"
+      },
+      "after": {
+        "icon_id": 11743
+      },
+      "migration": 50,
+      "evidence": "Source Hộp Kẹo Ma Quỷ, Teamobi item 1356."
+    },
+    {
+      "item_id": 2021,
+      "name": "Hộp Quà Teacher Day",
+      "before": {
+        "icon_id": "15029"
+      },
+      "after": {
+        "icon_id": 12763
+      },
+      "migration": 50,
+      "evidence": "Source Hộp quà 20-11, Teamobi item 1739."
+    },
+    {
+      "item_id": 2034,
+      "name": "Bánh Tét",
+      "before": {
+        "icon_id": "15041"
+      },
+      "after": {
+        "icon_id": 7079
+      },
+      "migration": 50,
+      "evidence": "Source Bánh tét, Teamobi item 752."
+    },
+    {
+      "item_id": 2035,
+      "name": "Bánh Chưng",
+      "before": {
+        "icon_id": "15042"
+      },
+      "after": {
+        "icon_id": 7080
+      },
+      "migration": 50,
+      "evidence": "Source Bánh chưng, Teamobi item 753."
+    },
+    {
+      "item_id": 3084,
+      "name": "Bánh Chưng (đã chín)",
+      "before": {
+        "icon_id": "15043"
+      },
+      "after": {
+        "icon_id": 7080
+      },
+      "migration": 50,
+      "evidence": "Same cooked bánh chưng object as source item 753."
+    },
+    {
+      "item_id": 3085,
+      "name": "Gạo nếp",
+      "before": {
+        "icon_id": "15044"
+      },
+      "after": {
+        "icon_id": 7069
+      },
+      "migration": 50,
+      "evidence": "Source sticky rice, Teamobi item 749."
+    },
+    {
+      "item_id": 3086,
+      "name": "Đỗ xanh",
+      "before": {
+        "icon_id": "15045"
+      },
+      "after": {
+        "icon_id": 7070
+      },
+      "migration": 50,
+      "evidence": "Source mung beans, Teamobi item 750."
+    },
+    {
+      "item_id": 1254,
+      "name": "Gohan Zombie",
+      "before": {
+        "icon_id": "20000"
+      },
+      "after": {
+        "icon_id": 32336
+      },
+      "migration": 50,
+      "evidence": "Named source Gohan Zombie item 1302, parts 1279/1280/1281."
+    },
+    {
+      "item_id": 2068,
+      "name": "Trứng pet",
+      "before": {
+        "icon_id": "14010"
+      },
+      "after": {
+        "icon_id": 32367
+      },
+      "migration": 50,
+      "evidence": "Named source Trứng Pet item 1434."
+    },
+    {
+      "item_id": 2028,
+      "name": "Lá Chuối",
+      "before": {
+        "icon_id": "15035"
+      },
+      "after": {
+        "icon_id": 32368
+      },
+      "migration": 50,
+      "evidence": "Named source Lá Chuối item 1440."
+    },
+    {
+      "item_id": 2030,
+      "name": "Thịt ba chỉ",
+      "before": {
+        "icon_id": "15037"
+      },
+      "after": {
+        "icon_id": 32369
+      },
+      "migration": 50,
+      "evidence": "Source Thịt Lợn item 1442; visually verified layered pork belly."
+    },
+    {
+      "item_id": 3080,
+      "name": "Bí Ngô Halloween",
+      "before": {
+        "icon_id": "15023"
+      },
+      "after": {
+        "icon_id": 11730
+      },
+      "migration": 50,
+      "evidence": "Reuse existing named Halloween pumpkin item 2138."
+    },
+    {
+      "item_id": 3081,
+      "name": "Giỏ Kẹo Bí Ngô",
+      "before": {
+        "icon_id": "15024"
+      },
+      "after": {
+        "icon_id": 11741
+      },
+      "migration": 50,
+      "evidence": "Named source Giỏ đựng kẹo trái bí, Teamobi item 1355."
+    },
+    {
+      "migration": 51,
+      "item_id": 1263,
+      "name": "Chổi Phù Thủy",
+      "before": {
+        "icon_id": 20039,
+        "part": -1
+      },
+      "after": {
+        "icon_id": 10601,
+        "part": 115
+      },
+      "evidence": "Same named working item 1109, existing flag 115 and all eight source frames."
+    },
+    {
+      "migration": 52,
+      "item_id": 1415,
+      "name": "Cải trang Dr Myuu",
+      "before": {
+        "head": -1,
+        "body": -1,
+        "leg": -1
+      },
+      "after": {
+        "head": 258,
+        "body": 259,
+        "leg": 260
+      },
+      "evidence": "NPC 83 Dr. Myuu explicitly names the same complete existing parts; composed poses visually verified.",
+      "source_url": "https://raw.githubusercontent.com/duykhongphai/DataNro/626e0416961da7f5c01a36035fe4e37ce4243171/TeaMobi/Server1/NpcTemplates.json"
+    },
+    {
+      "migration": 53,
+      "item_id": 2023,
+      "name": "Vé Tặng Hồng Ngọc",
+      "before": {
+        "icon_id": 14518
+      },
+      "after": {
+        "icon_id": 32370
+      },
+      "evidence": "Paired source solomon.sql item 1132: Vé Tặng Hồng ngọc, icon 11177; visually verified pink gem ticket.",
+      "source_url": "https://raw.githubusercontent.com/LeoGino1503/NRO/e6c3e4734f40fb7bf4cc76d00fc1c45d394a3fa2/data/girlkun/icon/x4/11177.png"
+    },
+    {
+      "migration": 53,
+      "item_id": 3090,
+      "name": "Hộp Zamasu Tối Thượng",
+      "before": {
+        "icon_id": 14015
+      },
+      "after": {
+        "icon_id": 32212
+      },
+      "evidence": "The old icon ID 14015 is Fusion Zamasu in the recovered legacy namespace. Reuse its V50 portrait instead of the unrelated modern Gogeta image.",
+      "evidence_type": "Named character and original legacy icon namespace; no new box artwork invented."
+    },
+    {
+      "migration": 54,
+      "item_id": 2054,
+      "name": "Tử Thần 2",
+      "before": {
+        "icon_id": 18293
+      },
+      "after": {
+        "icon_id": 32372
+      },
+      "pet_follow": {
+        "before": {
+          "icon": 18292,
+          "width": 75,
+          "height": 75,
+          "frame": 8
+        },
+        "after": {
+          "icon": 32371,
+          "width": 75,
+          "height": 75,
+          "frame": 8
+        }
+      },
+      "evidence": "Paired source item metadata names Tử Thần 2, icon 15064 and img_by_name atlas 15063. All eight distinct frames visually reviewed, native x4 preserved.",
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15063.png"
+    },
+    {
+      "migration": 55,
+      "item_id": 2096,
+      "name": "Hồn Linh Thú",
+      "before": {
+        "icon_id": 14047
+      },
+      "after": {
+        "icon_id": 32385
+      },
+      "evidence": "Paired source item_template 2029 names Hồn linh thú with icon 15075. Visually verified blue spirit orb.",
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15075.png"
+    },
+    {
+      "migration": 56,
+      "item_id": 2031,
+      "name": "Gia vị tổng hợp",
+      "before": {
+        "icon_id": 15038
+      },
+      "after": {
+        "icon_id": 32386
+      },
+      "evidence": "New icon designed with built-in image_gen, preview explicitly approved by user before integration.",
+      "provenance": "user_approved_generated",
+      "prompts": "tools/part-editor/artwork/asset-review-20261201/cooking-icon-prompts.json"
+    },
+    {
+      "migration": 56,
+      "item_id": 2032,
+      "name": "Phụ gia tạo màu",
+      "before": {
+        "icon_id": 15039
+      },
+      "after": {
+        "icon_id": 32387
+      },
+      "evidence": "New icon designed with built-in image_gen, preview explicitly approved by user before integration.",
+      "provenance": "user_approved_generated",
+      "prompts": "tools/part-editor/artwork/asset-review-20261201/cooking-icon-prompts.json"
+    },
+    {
+      "migration": 57,
+      "item_id": 1298,
+      "name": "Nông dân chăm chỉ",
+      "before": {
+        "TYPE": 11,
+        "part": -1
+      },
+      "after": {
+        "TYPE": 39,
+        "part": 223
+      },
+      "evidence": "Paired source item 1294 identifies a title and effect 223 has the exact Nông Dân Chăm Chỉ artwork. Current TYPE=11 is an erroneous back-slot classification. Title slot prevents mirrored letters and uses normal native title placement.",
+      "source_url": "https://raw.githubusercontent.com/baodubaiiii/NgocRongOnline_Data/215a2d3616676added6afcc1e200aa25a779c3bd/Effect/x4/Image/ImageEffect_223_0.png",
+      "source_sha256": "b33c85a1f95bb1d6f72fa5ad93739ca9d5d4305ae787444e0e497cd46ab1e5ab",
+      "effect_files": [
+        {
+          "path": "Server/Eff/effect/x1/img/ImgEffect_223.png",
+          "sha256": "46c714ff250b7f9e5505925952046a35ddac6145888debe64ccc81909a459372",
+          "width": 52,
+          "height": 19
+        },
+        {
+          "path": "Server/Eff/effect/x1/data/DataEffect_223",
+          "sha256": "4870fb998bfcb43422c38bea0c7faf3993fdae5e66074f8888fa635a62dae779"
+        },
+        {
+          "path": "Server/Eff/effect/x2/img/ImgEffect_223.png",
+          "sha256": "3d48877965824e26a2b23080d519349cfd1a3eb291a72887396bc6aa3d69f276",
+          "width": 104,
+          "height": 38
+        },
+        {
+          "path": "Server/Eff/effect/x2/data/DataEffect_223",
+          "sha256": "4870fb998bfcb43422c38bea0c7faf3993fdae5e66074f8888fa635a62dae779"
+        },
+        {
+          "path": "Server/Eff/effect/x3/img/ImgEffect_223.png",
+          "sha256": "d3edbf720e1b689ceb14c8536fee3ca2d8edc3e2b3057f634042a251d1f80588",
+          "width": 156,
+          "height": 57
+        },
+        {
+          "path": "Server/Eff/effect/x3/data/DataEffect_223",
+          "sha256": "4870fb998bfcb43422c38bea0c7faf3993fdae5e66074f8888fa635a62dae779"
+        },
+        {
+          "path": "Server/Eff/effect/x4/img/ImgEffect_223.png",
+          "sha256": "6d607871462f2c41edf4a5d001122424822be7bf87abf54b192733e3cb233350",
+          "width": 208,
+          "height": 76
+        },
+        {
+          "path": "Server/Eff/effect/x4/data/DataEffect_223",
+          "sha256": "4870fb998bfcb43422c38bea0c7faf3993fdae5e66074f8888fa635a62dae779"
+        }
+      ],
+      "data_policy": "One original static frame, same pixels scaled across zooms; native flat title sequence and -71 logical y-offset."
+    }
+  ],
+  "blocked_catalog_entries": [
+    {
+      "item_id": 628,
+      "name": "Cải trang Hải Tặc",
+      "category": "costumes"
+    },
+    {
+      "item_id": 1258,
+      "name": "Hồn Ma Fide",
+      "category": "backs"
+    },
+    {
+      "item_id": 1273,
+      "name": "Nro Not Buff",
+      "category": "equipment"
+    },
+    {
+      "item_id": 1303,
+      "name": "Bình",
+      "category": "costumes"
+    },
+    {
+      "item_id": 1308,
+      "name": "Danh hiệu đại gia check var",
+      "category": "titles"
+    },
+    {
+      "item_id": 1790,
+      "name": "CT Đặng Văn Chiến",
+      "category": "costumes"
+    },
+    {
+      "item_id": 1839,
+      "name": "Cải trang Fide chai",
+      "category": "costumes"
+    },
+    {
+      "item_id": 1849,
+      "name": "Cải trang Test",
+      "category": "costumes"
+    },
+    {
+      "item_id": 1905,
+      "name": "Cải trang Sida",
+      "category": "costumes"
+    },
+    {
+      "item_id": 1908,
+      "name": "Cải trang Heles",
+      "category": "costumes"
+    },
+    {
+      "item_id": 1911,
+      "name": "Cải trang Rumsshi",
+      "category": "costumes"
+    },
+    {
+      "item_id": 1912,
+      "name": "Cải trang Mosco",
+      "category": "costumes"
+    },
+    {
+      "item_id": 1991,
+      "name": "Thủy Thủ Mặt Trăng",
+      "category": "costumes"
+    },
+    {
+      "item_id": 2047,
+      "name": "Cải trang Kamin",
+      "category": "costumes"
+    },
+    {
+      "item_id": 2055,
+      "name": "Thú Lửa",
+      "category": "follow_pets"
+    },
+    {
+      "item_id": 2056,
+      "name": "Thú Băng",
+      "category": "follow_pets"
+    },
+    {
+      "item_id": 2057,
+      "name": "Rừng Xanh",
+      "category": "follow_pets"
+    },
+    {
+      "item_id": 2058,
+      "name": "Chiến Binh",
+      "category": "follow_pets"
+    },
+    {
+      "item_id": 2060,
+      "name": "Phượng Hoàng Lửa",
+      "category": "follow_pets"
+    },
+    {
+      "item_id": 2063,
+      "name": "Cải trang Belmod",
+      "category": "costumes"
+    },
+    {
+      "item_id": 2071,
+      "name": "Dragon Rider",
+      "category": "follow_pets"
+    },
+    {
+      "item_id": 2073,
+      "name": "Devil (Red)",
+      "category": "follow_pets"
+    },
+    {
+      "item_id": 2074,
+      "name": "Devil (Pure)",
+      "category": "follow_pets"
+    },
+    {
+      "item_id": 2097,
+      "name": "Dragon",
+      "category": "follow_pets"
+    },
+    {
+      "item_id": 3087,
+      "name": "Tử Điểu",
+      "category": "follow_pets"
+    },
+    {
+      "item_id": 3088,
+      "name": "Angel Rose",
+      "category": "follow_pets"
+    }
+  ],
+  "missing_inventory_icons": [
+    {
+      "item_id": 1258,
+      "name": "Hồn Ma Fide",
+      "icon_id": 20058,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 2047,
+      "name": "Cải trang Kamin",
+      "icon_id": 18178,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 2055,
+      "name": "Thú Lửa",
+      "icon_id": 18281,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 2056,
+      "name": "Thú Băng",
+      "icon_id": 18281,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 2057,
+      "name": "Rừng Xanh",
+      "icon_id": 18275,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 2058,
+      "name": "Chiến Binh",
+      "icon_id": 18277,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 2060,
+      "name": "Phượng Hoàng Lửa",
+      "icon_id": 18305,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 2071,
+      "name": "Dragon Rider",
+      "icon_id": 14001,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 2073,
+      "name": "Devil (Red)",
+      "icon_id": 14005,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 2074,
+      "name": "Devil (Pure)",
+      "icon_id": 14009,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 3087,
+      "name": "Tử Điểu",
+      "icon_id": 18283,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item_id": 3088,
+      "name": "Angel Rose",
+      "icon_id": 14003,
+      "zooms": [
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "unresolved_identity_items": [
+    {
+      "item_id": 2018,
+      "name": "Vé Đổi Kẹo",
+      "icon_id": 15026,
+      "reason": "Existing image does not establish this named object; no matching source artwork verified."
+    },
+    {
+      "item_id": 2080,
+      "name": "Cá tiên tri",
+      "icon_id": 16412,
+      "reason": "Existing image does not establish this named object; no matching source artwork verified."
+    },
+    {
+      "item_id": 2090,
+      "name": "Trứng Linh Thú",
+      "icon_id": 14011,
+      "reason": "Existing image does not establish this named object; no matching source artwork verified."
+    },
+    {
+      "item_id": 2097,
+      "name": "Dragon",
+      "icon_id": 14069,
+      "reason": "Existing image does not establish this named object; no matching source artwork verified."
+    },
+    {
+      "item_id": 3079,
+      "name": "Bánh Quy Halloween",
+      "icon_id": 15022,
+      "reason": "Existing image does not establish this named object; no matching source artwork verified."
+    }
+  ],
+  "sources": [
+    "https://github.com/nuhoangcodon99/Nro-unity",
+    "https://github.com/duykhongphai/DataNro",
+    "https://github.com/ahwuoc/NgocRongServer",
+    "https://github.com/LeoGino1503/NRO"
+  ],
+  "evidence": {
+    "native_runs": [
+      "Server/target/admin-other-icon-audit/native-v52-verified",
+      "Server/target/admin-other-icon-audit/native-v53-verified"
+    ],
+    "part_comparison": "Server/target/admin-other-icon-audit/native-part-v53.json",
+    "backend": "Server/target/asset-review-20261201/be-equip-v57.json",
+    "remote_backup": "/opt/apps/Ngoc-Rong-For-Study/target/reference-live-audit-20261130/backup-asset-identity-v50",
+    "latest_source_recovery": "Server/target/asset-review-20261201",
+    "remaining_items": "tools/part-editor/artwork/asset-review-20261201/remaining-items-after-v56.txt",
+    "approved_runtime_preview": "tools/part-editor/artwork/asset-review-20261201/cooking-icons-runtime-preview.png"
+  },
+  "source_search_limits": [
+    "The public ILoveNRO sample archive requires an author-provided password; no extraction or access bypass was attempted.",
+    "A NewGen image numbered 18278 is a static 100x100 thumbnail. It does not supply the required eight 75x75 companion animation frames.",
+    "Six complete source pet atlases are compatible by theme but not proven to be the exact originals for the current item IDs; staged for user review, not deployed."
+  ],
+  "generated_review": {
+    "2056": {
+      "status": "approved_fallback_only",
+      "installed": false
+    },
+    "2031": {
+      "status": "applied_after_user_approval",
+      "installed": true,
+      "migration": 56
+    },
+    "2032": {
+      "status": "applied_after_user_approval",
+      "installed": true,
+      "migration": 56
+    },
+    "preview_directory": "tools/part-editor/artwork/asset-review-20261201",
+    "1273": {
+      "status": "excluded_by_user",
+      "installed": false,
+      "reason": "User requested skip Nro Not Buff."
+    }
+  },
+  "source_recovered_pending_mapping": [],
+  "pending_complete_review": {
+    "item_count": 28,
+    "review_directory": "tools/part-editor/artwork/asset-review-20261201/native-parts",
+    "plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json",
+    "status": "modular_source_pose_rig_pending_user_visual_review",
+    "staged_backend_equip_attempts": 72,
+    "staged_backend_failures": 0,
+    "temporary_sql_rehearsal_rounds": 2,
+    "composed_native_part_poses": 726,
+    "actual_native_client_run": false,
+    "excluded_items": [
+      1849,
+      1273
+    ],
+    "replaces": "Superseded full-body-in-body-layer proposal; never installed.",
+    "separate_part_records": 33,
+    "separate_new_art_fragments": 341,
+    "native_part_data": "tools/part-editor/artwork/asset-review-20261201/native-parts/data-part-costumes.json"
+  }
+}

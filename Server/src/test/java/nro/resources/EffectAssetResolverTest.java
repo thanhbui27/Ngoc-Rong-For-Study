@@ -5,6 +5,8 @@ import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
+import com.google.gson.Gson;
+import nro.resources.entity.EffectData;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -78,5 +80,21 @@ public class EffectAssetResolverTest {
         definition(root, 4, 7, new byte[]{9});
         image(root, 4, 7, 8, 12);
         assertArrayEquals(new byte[]{9}, EffectAssetResolver.load(root, 7, 4).data);
+    }
+
+    @Test public void matchingWideCoordinateEffectsUseTheirDeclaredPacketFormat() throws Exception {
+        for (int id : new int[]{60, 62, 63, 65, 70}) {
+            EffectData definition = new Gson().fromJson(Files.readString(
+                    Path.of("resources/normal/effect_data/" + id + ".json")), EffectData.class);
+            for (int zoom = 1; zoom <= 4; zoom++) {
+                var asset = EffectAssetResolver.load(Path.of("Eff/effect"), id, zoom);
+                assertEquals("effect " + id + " x" + zoom, 2, Resources.matchingEffectType(asset.data, definition));
+            }
+            assertEquals(0, Resources.matchingEffectType(new byte[]{1, 2}, definition));
+            byte[] changed = definition.getData(220);
+            changed[1] ^= 1;
+            assertEquals(0, Resources.matchingEffectType(changed, definition));
+        }
+        assertEquals(0, Resources.matchingEffectType(new byte[]{1, 2}, null));
     }
 }

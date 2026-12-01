@@ -307,17 +307,34 @@ public class Resources {
             EffectAssetResolver.Asset asset = EffectAssetResolver.load(java.nio.file.Path.of("Eff/effect"), idT, session.zoomLevel);
             byte[] effData = asset.data;
             byte[] effImg = asset.png;
+            AbsResources resources = getInstance().find(session.typeClient);
+            EffectData definition = resources != null && resources.getEffectDatas() != null
+                    ? resources.getEffectData(idT) : null;
+            byte type = matchingEffectType(effData, definition);
+            if (type > 1 && !session.isVersionAbove(220)) {
+                effData = definition.getData(session.version);
+                type = 0;
+            }
             msg = new Message(-66);
             msg.writer().writeShort(id);
             msg.writer().writeInt(effData.length);
             msg.writer().write(effData);
-            msg.writer().writeByte(0);
+            msg.writer().writeByte(type);
             msg.writer().writeInt(effImg.length);
             msg.writer().write(effImg);
             session.sendMessage(msg);
             msg.cleanup();
         } catch (Exception e) {
         }
+    }
+
+    static byte matchingEffectType(byte[] data, EffectData definition) {
+        if (definition == null || definition.getType() <= 1) return 0;
+        byte[] encoded = definition.getData(220);
+        // Legacy files can append two unused bytes after the animation sequence.
+        return encoded != null && encoded.length <= data.length
+                && java.util.Arrays.equals(data, 0, encoded.length, encoded, 0, encoded.length)
+                ? definition.getType() : 0;
     }
 
     public void loadEffectData(Session session, int id) {

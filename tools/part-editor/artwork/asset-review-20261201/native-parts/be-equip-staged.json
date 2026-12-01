@@ -1,0 +1,153 @@
+{
+  "passed": true,
+  "items": 24,
+  "equipAttempts": 72,
+  "failures": 0,
+  "databaseWrites": 0,
+  "results": [
+    {
+      "id": 628,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 1258,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 1303,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 1308,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 1790,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 1839,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 1905,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 1908,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 1911,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 1912,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 1991,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2047,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2055,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2056,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2057,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2058,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2060,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2063,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2071,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2073,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2074,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 2097,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 3087,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    },
+    {
+      "id": 3088,
+      "passed": true,
+      "equipAttempts": 3,
+      "errors": []
+    }
+  ]
+}

@@ -20,7 +20,7 @@ public static class ExhaustiveVisualCatalogCheck
         public int[] slots,frames,mountCounts,follow;
     }
     [Serializable] public class Plan { public Entry[] items,inventory; public Icon[] icons; }
-    [Serializable] public class Result { public int id,drawCalls;public bool ready;public List<int> backRunFrames=new List<int>();public List<string> errors=new List<string>(); }
+    [Serializable] public class Result { public int id,drawCalls;public bool ready;public List<int> backRunFrames=new List<int>();public List<int> effectFrames=new List<int>();public List<string> errors=new List<string>(); }
     [Serializable] public class Report { public bool completed,equipmentUnchanged;public int checkedImages,inventoryTemplatesChecked;public List<string> imageErrors=new List<string>();public List<Result> items=new List<Result>(); }
     public static readonly string Folder=Path.Combine(Path.GetTempPath(),"nro-exhaustive-visuals");
     public static Plan plan; public static Report report=new Report();
@@ -42,13 +42,24 @@ public static class ExhaustiveVisualCatalogCheck
     }
     private static void Tick(){
         if(done||!EditorApplication.isPlaying||EditorApplication.timeSinceStartup<next)return;
+        if(!sent&&!File.Exists(Path.Combine(Folder,"login.json")))return;
+        // OnHideUnity pauses FixedUpdate when the Editor is minimized, which can
+        // leave teleport packet processing locked during a background audit.
+        Application.runInBackground=true;
+        if(Time.timeScale==0f)Time.timeScale=1f;
         next=EditorApplication.timeSinceStartup+0.1;
         try{Run();}catch(Exception e){Status(e.GetType().Name+": "+e.Message);Finish(false);Debug.LogException(e);}
     }
     private static void Run(){
         if(GameCanvas.instance==null||!ServerListScreen.loadScreen)return;
-        if(GameMidlet.IP!="103.116.52.124"||GameMidlet.PORT!=14445)return;
         string request=Path.Combine(Folder,"login.json");
+        if(GameMidlet.IP!="103.116.52.124"||GameMidlet.PORT!=14445){
+            if(!sent&&File.Exists(request)){
+                if(Session_ME.connected)Session_ME.gI().close();
+                GameMidlet.IP="103.116.52.124";GameMidlet.PORT=14445;
+            }
+            return;
+        }
         if(!sent){
             if(!File.Exists(request))return;
             if(!Session_ME.connected){GameCanvas.connect();return;}
@@ -77,7 +88,8 @@ public static class ExhaustiveVisualCatalogCheck
         if(page*PageSize>=plan.items.Length){
             if(LoadIcons())Finish(true);return;
         }
-        Status("downloading and validating page assets");
+        Status(Controller.isStopReadMessage?"waiting for native map transition":"downloading and validating page assets");
+        if(Controller.isStopReadMessage){started=EditorApplication.timeSinceStartup;return;}
         if(!LoadIcons())return;
         bool all=true;
         for(int n=page*PageSize;n<System.Math.Min((page+1)*PageSize,plan.items.Length);n++){
@@ -116,6 +128,10 @@ public static class ExhaustiveVisualCatalogCheck
             Char actor=new Char();actor.head=0;actor.body=57;actor.leg=58;actor.bag=-1;actor.cName="catalog";
             actor.setPartTemp(entry.slots[0],entry.slots[1],entry.slots[2],entry.bag);
             actor.isMiniPet=entry.category=="mini_pets";actor.statusMe=1;actors[n]=actor;
+            if(entry.effect>=0){
+                Effect effect=new Effect(entry.effect,actor,entry.category=="backs"?2:1,-1,50,(sbyte)-1);
+                effect.typeEff=entry.category=="backs"?5:4;actor.addEffChar(effect);
+            }
             int[] ids={actor.head,actor.body,actor.leg};
             for(int s=0;s<ids.Length;s++){
                 if(ids[s]<0||ids[s]>=GameScr.parts.Length||GameScr.parts[ids[s]]==null){Error(n,"invalid native part index");continue;}
@@ -186,8 +202,15 @@ public static class ExhaustiveVisualCatalogCheck
                             actor.paintMount1(g);actor.paintCharBody(g,x,y,actor.cdir,0,false);actor.paintMount2(g);
                         }finally{GameScr.cmx=saved;}
                     }else{
-                        actor.paintCharBody(g,x,y,actor.cdir,actor.cf,entry.frames.Length>0);
-                        if(entry.effect>=0){EffectData data=Effect.getEffDataById(entry.effect);if(data==null||data.img==null||data.frame==null)throw new Exception("effect not loaded");data.paintFrame(g,cycle%data.frame.Length,x,y-70,actor.cdir<0?2:0,1);}
+                        actor.paintCharBody(g,x,y,actor.cdir,actor.cf,entry.category=="backs"||entry.frames.Length>0);
+                        if(entry.effect>=0){
+                            EffectData data=Effect.getEffDataById(entry.effect);if(data==null||data.img==null||data.frame==null)throw new Exception("effect not loaded");
+                            Effect effect=actor.getEffById(entry.effect);if(effect==null)throw new Exception("native character effect missing");
+                            effect.update();effect.paint(g);
+                            if(effect.currFrame<0||effect.currFrame>=data.frame.Length)throw new Exception("invalid native animation frame");
+                            if(!report.items[n].effectFrames.Contains(effect.currFrame))report.items[n].effectFrames.Add(effect.currFrame);
+                            if(cycle==95&&entry.effect==220&&report.items[n].effectFrames.Count<7)Error(n,"Urôn idle/walk action frames did not advance");
+                        }
                     }
                     if(cycle>=48&&FullBodyAnimation.UsesDwarfActions(entry.bag,entry.frames.Length)){
                         int tick=(int)typeof(Char).GetField("fBag",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(actor);

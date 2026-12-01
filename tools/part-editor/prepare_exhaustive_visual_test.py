@@ -13,6 +13,7 @@ def main():
     p.add_argument('--snapshot', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--hash-cache', type=Path)
+    p.add_argument('--working-tree', action='store_true', help='Validate the current prepared resources rather than HEAD')
     args = p.parse_args()
     raw = json.loads(args.snapshot.read_text(encoding='utf-8'))
     data = {t: [{k.lower(): v for k, v in r.items()} for r in rows] for t, rows in raw.items()}
@@ -66,7 +67,7 @@ def main():
             for pid in row['slots']:
                 if pid >= 0 and pid in parts:
                     icons.update(int(f[0]) for f in json.loads(parts[pid]['data']) if f and int(f[0]) > 0)
-            if row['bag'] in [201, 205, 207]:
+            if 201 <= row['bag'] < 255:
                 row['effect'] = row['bag']
             elif row['bag'] in flags:
                 row['frames'] = [int(i) for i in flags[row['bag']]['icon_data'].split(',')]
@@ -81,7 +82,7 @@ def main():
     image_rows = []
     cached = {}
     changed = set()
-    if args.hash_cache and args.hash_cache.is_file():
+    if not args.working_tree and args.hash_cache and args.hash_cache.is_file():
         previous = json.loads(args.hash_cache.read_text(encoding='utf-8'))
         revision = previous.get('resourceRevision')
         if revision:
@@ -91,6 +92,11 @@ def main():
     ordered = [id for id in sorted(icons) if id not in cached
                or f'Server/resources/normal/image/4/icon/{id}.png' in changed]
     image_rows.extend(cached[id] for id in sorted(icons) if id in cached and id not in ordered)
+    if args.working_tree:
+        for id in ordered:
+            file = Path(f'Server/resources/normal/image/4/icon/{id}.png')
+            image_rows.append({'id': id, 'sha256': hashlib.sha256(file.read_bytes()).hexdigest() if file.is_file() else ''})
+        ordered = []
     process = subprocess.Popen(['git', 'cat-file', '--batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     def feed():
         for id in ordered:
@@ -110,6 +116,7 @@ def main():
     assert process.wait() == 0
     plan = {'snapshotSha256': hashlib.sha256(args.snapshot.read_bytes()).hexdigest(),
             'resourceRevision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+            'workingTreeResources': args.working_tree,
             'inventory': [dict(id=int(r['id']), icon=int(r['icon_id']), type=int(r['type']), part=int(r['part']))
                           for r in data['item_template'] if r['name'].strip()],
             'items': tests, 'icons': image_rows, 'audit': audit['counts'],

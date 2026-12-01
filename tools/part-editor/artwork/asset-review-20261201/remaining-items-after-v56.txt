@@ -1,0 +1,45 @@
+DANH SÁCH CÒN LẠI SAU HAI ICON ĐÃ DUYỆT (V56)
+Không tính Cải trang Test #1849. Có 30 ID riêng biệt, không cộng trùng các nhóm lỗi.
+
+11 CẢI TRANG
+- #628 Cải trang Hải Tặc: Thiếu cấu hình hoặc bộ hình đầy đủ.
+- #1303 Bình: Thiếu cấu hình hoặc bộ hình đầy đủ.
+- #1790 CT Đặng Văn Chiến: Thiếu cấu hình hoặc bộ hình đầy đủ.
+- #1839 Cải trang Fide chai: Thiếu cấu hình hoặc bộ hình đầy đủ.
+- #1905 Cải trang Sida: Thiếu cấu hình hoặc bộ hình đầy đủ.
+- #1908 Cải trang Heles: Thiếu cấu hình hoặc bộ hình đầy đủ.
+- #1911 Cải trang Rumsshi: Thiếu cấu hình hoặc bộ hình đầy đủ.
+- #1912 Cải trang Mosco: Thiếu cấu hình hoặc bộ hình đầy đủ.
+- #1991 Thủy Thủ Mặt Trăng: Thiếu cấu hình hoặc bộ hình đầy đủ.
+- #2047 Cải trang Kamin: Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom.
+- #2063 Cải trang Belmod: Thiếu cấu hình hoặc bộ hình đầy đủ.
+
+11 LINH THÚ
+- #2055 Thú Lửa: Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom; Có bộ nguồn thay thế cùng chủ đề; chưa xác nhận dùng bộ thay thế này.
+- #2056 Thú Băng: Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom; Có bộ nguồn thay thế cùng chủ đề; chưa xác nhận dùng bộ thay thế này; Mẫu gen được duyệt dự phòng; chưa tích hợp.
+- #2057 Rừng Xanh: Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom; Có bộ nguồn thay thế cùng chủ đề; chưa xác nhận dùng bộ thay thế này.
+- #2058 Chiến Binh: Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom; Có bộ nguồn thay thế cùng chủ đề; chưa xác nhận dùng bộ thay thế này.
+- #2060 Phượng Hoàng Lửa: Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom; Có bộ nguồn thay thế cùng chủ đề; chưa xác nhận dùng bộ thay thế này.
+- #2071 Dragon Rider: Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom.
+- #2073 Devil (Red): Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom.
+- #2074 Devil (Pure): Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom.
+- #2097 Dragon: Thiếu cấu hình hoặc bộ hình đầy đủ; Icon chưa khớp/chưa xác minh được danh tính; Có bộ nguồn thay thế cùng chủ đề; chưa xác nhận dùng bộ thay thế này.
+- #3087 Tử Điểu: Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom.
+- #3088 Angel Rose: Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom.
+
+2 PHỤ KIỆN
+- #1258 Hồn Ma Fide: Thiếu cấu hình hoặc bộ hình đầy đủ; Thiếu PNG icon ở cả 4 zoom.
+- #1298 Nông dân chăm chỉ: Thiếu cấu hình hoặc bộ hình đầy đủ; Đã tìm thấy ảnh nguồn đúng tên; còn lệch kiểu vật phẩm đeo lưng/danh hiệu.
+
+1 DANH HIỆU
+- #1308 Danh hiệu đại gia check var: Thiếu cấu hình hoặc bộ hình đầy đủ.
+
+1 TRANG BỊ
+- #1273 Nro Not Buff: Thiếu cấu hình hoặc bộ hình đầy đủ.
+
+4 MÓN CHỈ CÒN ICON
+- #2018 Vé Đổi Kẹo: Icon chưa khớp/chưa xác minh được danh tính.
+- #2080 Cá tiên tri: Icon chưa khớp/chưa xác minh được danh tính.
+- #2090 Trứng Linh Thú: Icon chưa khớp/chưa xác minh được danh tính.
+- #3079 Bánh Quy Halloween: Icon chưa khớp/chưa xác minh được danh tính.
+
