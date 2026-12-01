@@ -3994,7 +3994,7 @@ public class NpcFactory {
 
                         @Override
                         public void openBaseMenu(Player player) {
-                            if (canOpenNpc(player)) {
+                            if (canOpenNpc(player) && player.mabuEgg != null) {
                                 player.mabuEgg.sendMabuEgg();
                                 if (player.mabuEgg.getSecondDone() != 0) {
                                     this.createOtherMenu(player, ConstNpc.CAN_NOT_OPEN_EGG,
@@ -4011,13 +4011,23 @@ public class NpcFactory {
 
                         @Override
                         public void confirmMenu(Player player, int select) {
-                            if (canOpenNpc(player)) {
+                            synchronized (player) {
+                                if (!canOpenNpc(player) || player.mabuEgg == null) {
+                                    return;
+                                }
                                 switch (player.iDMark.getIndexMenu()) {
                                     case ConstNpc.CAN_NOT_OPEN_EGG:
                                         switch (select) {
                                             case 0:
+                                                if (player.mabuEgg.getSecondDone() == 0) {
+                                                    return;
+                                                }
+                                                if (player.inventory.gold < COST_AP_TRUNG_NHANH) {
+                                                    Service.getInstance().sendThongBao(player, "Bạn không đủ 1 tỷ vàng");
+                                                    return;
+                                                }
                                                 player.mabuEgg.timeDone = 0;
-                                                player.inventory.gold -= 1000000000;
+                                                player.inventory.gold -= COST_AP_TRUNG_NHANH;
                                                 Service.getInstance().sendMoney(player);
                                                 Service.getInstance().sendThongBao(player,
                                                         "Đã nở trứng nhanh thành công");
@@ -4046,6 +4056,14 @@ public class NpcFactory {
                                     case ConstNpc.CONFIRM_OPEN_EGG:
                                         switch (select) {
                                             case 0:
+                                                if (player.mabuEgg.getSecondDone() != 0) {
+                                                    Service.gI().sendThongBao(player, "Trứng chưa đủ thời gian nở");
+                                                    return;
+                                                }
+                                                if (player.pet == null) {
+                                                    Service.gI().sendThongBao(player, "Yêu cầu phải có đệ tử");
+                                                    return;
+                                                }
                                                 if (player.pet.nPoint.power >= 10000) {
                                                     player.mabuEgg.openEgg(player.pet.gender);
                                                 } else {

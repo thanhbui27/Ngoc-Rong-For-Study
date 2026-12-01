@@ -695,7 +695,7 @@ public abstract class Boss extends Player implements BossInterface {
     public Player getPlayerAttack() throws Exception {
         if (countChangePlayerAttack < targetCountChangePlayerAttack && plAttack != null && plAttack.zone != null
                 && plAttack.zone.equals(this.zone)) {
-            if (!plAttack.isDie() && !plAttack.effectSkin.isVoHinh && !plAttack.isMiniPet) {
+            if (plAttack != this.pet && !plAttack.isDie() && !plAttack.effectSkin.isVoHinh && !plAttack.isMiniPet) {
                 this.countChangePlayerAttack++;
                 return plAttack;
             } else {
@@ -711,7 +711,7 @@ public abstract class Boss extends Player implements BossInterface {
                 List<Player> playersInZone = this.zone.getNotBosses();
                 synchronized (playersInZone) {
                     for (Player candidate : playersInZone) {
-                        if (candidate != null && candidate.zone == this.zone && !candidate.isDie()
+                        if (candidate != null && candidate != this.pet && candidate.zone == this.zone && !candidate.isDie()
                                 && !candidate.isMiniPet && candidate.effectSkin != null
                                 && !candidate.effectSkin.isVoHinh) {
                             candidates.add(candidate);

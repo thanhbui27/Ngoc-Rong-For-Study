@@ -15,6 +15,9 @@ import nro.consts.ConstMap;
 import nro.models.boss.Boss;
 import nro.models.boss.BossData;
 import nro.models.boss.BossManager;
+import nro.models.boss.BossFactory;
+import nro.models.boss.broly.Broly;
+import nro.models.boss.broly.SuperBroly;
 import nro.models.boss.boss_doanh_trai.BossDoanhTrai;
 import nro.models.clan.Clan;
 import nro.models.clan.ClanMember;
@@ -37,6 +40,7 @@ import nro.models.map.phoban.KhiGas;
 import nro.models.map.zones.Barrack;
 import nro.models.mob.Mob;
 import nro.models.player.Player;
+import nro.models.player.Pet;
 import nro.models.skill.NClass;
 import nro.models.skill.Skill;
 import nro.models.skill.SkillTemplate;
@@ -61,6 +65,7 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
     private List<ItemOptionTemplate> savedOptions;
     private List<NClass> savedClasses;
     private List<Boss> savedBosses;
+    private nro.server.ServerManager savedServer;
     private List<Boss> savedMabuBosses;
     private final java.util.Map<NClass, List<SkillTemplate>> savedSkills = new java.util.IdentityHashMap<>();
     private List<List<Zone>> savedTreasureZones;
@@ -88,6 +93,10 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
     }
 
     @Before public void setUp() throws Exception {
+        Field server = nro.server.ServerManager.class.getDeclaredField("instance"); server.setAccessible(true);
+        savedServer = (nro.server.ServerManager) server.get(null);
+        nro.server.ServerManager offlineServer = new nro.server.ServerManager();
+        offlineServer.setAttributeManager(new nro.attr.AttributeManager()); server.set(null, offlineServer);
         savedMaps = new ArrayList<>(Manager.MAPS); savedItems = new ArrayList<>(Manager.ITEM_TEMPLATES);
         savedMapTemplates = Manager.MAP_TEMPLATES; Manager.MAP_TEMPLATES = new MapTemplate[0];
         savedOptions = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES); savedClasses = new ArrayList<>(Manager.NCLASS);
@@ -165,6 +174,7 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
             BanDoKhoBau.BAN_DO_KHO_BAUS.get(i).zones.addAll(savedTreasureZones.get(i));
         }
         DaiHoiVoThuatManager.gI().lstIDPlayers.clear(); DaiHoiVoThuatManager.gI().lstIDPlayers2.clear();
+        Field server = nro.server.ServerManager.class.getDeclaredField("instance"); server.setAccessible(true); server.set(null, savedServer);
     }
 
     private static Map map(int id) {
@@ -308,6 +318,98 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         assertEquals(1100, a.inventory.gem);
     }
 
+    private static class LoveBoss extends SuperBroly {
+        @Override public Zone getMapCanJoin(int mapId) { return zone(0); }
+        void target(Player player) { plAttack = player; targetCountChangePlayerAttack = 100; countChangePlayerAttack = 0; }
+    }
+
+    @Test public void transformedBrolyRespawnsAsBrolyAndRemovesOldCompanion() {
+        class PhasedBroly extends Broly {
+            void transformForTest() { bossType = BossFactory.SUPER_BROLY; data = BossData.BROLY.get(bossType); init(); }
+        }
+        PhasedBroly boss = new PhasedBroly(); boss.zone = zone(0); boss.transformForTest();
+        nro.services.PetService.gI().createNewPet(boss, false, false, false, false, false, false);
+        Pet companion = boss.pet; companion.joinMapMaster();
+        boss.leaveMap(); assertNull(companion.zone); assertNull(companion.master); assertNull(boss.pet);
+        boss.respawn(); assertEquals(BossFactory.BROLY, boss.bossType); assertTrue(boss.name.startsWith("Broly "));
+    }
+
+    @Test public void brolyLoveGrantsNormalPetAtOnePointFiveMillionPowerOnlyOnce() {
+        SuperBroly boss = new LoveBoss(); Player winner = player(1, zone(0), null); winner.isBoss = false;
+        boss.rewards(winner);
+        assertNotNull(winner.pet); assertEquals(1_500_000, winner.pet.nPoint.power);
+        assertFalse(winner.pet.isMabu); assertSame(winner, winner.pet.master);
+        Pet granted = winner.pet; boss.rewards(winner); assertSame(granted, winner.pet);
+        granted.nPoint.power = 2_000_000; boss.rewards(winner); assertEquals(2_000_000, winner.pet.nPoint.power);
+    }
+
+    @Test public void brolyLoveRejectsInvalidWinnersAndPetKillsKeepMastersExistingPet() {
+        SuperBroly boss = new LoveBoss(); boss.rewards(null);
+        Player otherBoss = player(2, zone(0), null); boss.rewards(otherBoss); assertNull(otherBoss.pet);
+        Player master = player(1, zone(0), null); master.isBoss = false;
+        Pet pet = new Pet(master); master.pet = pet;
+        boss.zone = zone(0); boss.nPoint.hp = 1;
+        assertEquals(1, boss.injured(pet, 100, true, false));
+        assertTrue(boss.isDie()); assertSame(pet, master.pet); assertNull(pet.pet);
+    }
+
+    @Test public void brolyLoveCompanionFollowsAndIsRemovedBeforeNextSpawn() throws Exception {
+        LoveBoss boss = new LoveBoss(); boss.joinMap(); Pet companion = boss.pet;
+        assertNotNull(companion); assertSame(boss, companion.master); assertSame(boss.zone, companion.zone);
+        assertEquals(Pet.FOLLOW, companion.status); assertEquals(1_500_000, companion.nPoint.power);
+        boss.target(companion); assertNull(boss.getPlayerAttack()); assertNull(boss.getPlayerAttack());
+        int x = boss.location.x < 500 ? 1000 : 100;
+        nro.services.PlayerService.gI().playerMove(boss, x, boss.location.y);
+        assertTrue(Math.abs(companion.location.x - boss.location.x) <= 100);
+        Zone arena = boss.zone; boss.leaveMap();
+        assertNull(boss.pet); assertNull(companion.master); assertNull(companion.zone);
+        assertFalse(arena.getHumanoids().contains(companion));
+        boss.respawn(); boss.joinMap(); assertNotSame(companion, boss.pet); assertSame(boss.zone, boss.pet.zone);
+        Pet replacement = boss.pet; BossManager.gI().removeBoss(boss);
+        assertNull(replacement.master); assertNull(replacement.zone); assertNull(boss.zone);
+    }
+
+    @Test public void brolyLoveTargetsOnlyVisibleLivingCombatants() throws Exception {
+        LoveBoss boss = new LoveBoss(); boss.joinMap();
+        Player winner = player(1, boss.zone, null); winner.isBoss = false; boss.zone.addPlayer(winner);
+        Player hidden = player(2, boss.zone, null); hidden.isBoss = false; hidden.effectSkin.isVoHinh = true; boss.zone.addPlayer(hidden);
+        Player dead = player(3, boss.zone, null); dead.isBoss = false; dead.nPoint.hp = 0; boss.zone.addPlayer(dead);
+        assertSame(winner, boss.getPlayerAttack());
+        boss.target(hidden); assertNull(boss.getPlayerAttack()); assertSame(winner, boss.getPlayerAttack());
+        boss.target(dead); assertNull(boss.getPlayerAttack()); assertSame(winner, boss.getPlayerAttack());
+    }
+
+    @Test public void mabuEggFastHatchRequiresGoldAndCannotChargeTwice() {
+        Player p = player(1, zone(0), null);
+        nro.models.npc.specialnpc.MabuEgg.createMabuEgg(p);
+        long duration = p.mabuEgg.timeDone; p.location.x = p.location.y = 0;
+        nro.models.npc.Npc npc = nro.models.npc.NpcFactory.createNPC(0, 1, 0, 0, nro.consts.ConstNpc.QUA_TRUNG, 0);
+        try {
+            p.iDMark.setIndexMenu(nro.consts.ConstNpc.CAN_NOT_OPEN_EGG);
+            p.inventory.gold = 999_999_999; npc.confirmMenu(p, 0);
+            assertEquals(999_999_999, p.inventory.gold); assertEquals(duration, p.mabuEgg.timeDone);
+            p.inventory.gold = 1_000_000_000; npc.confirmMenu(p, 0);
+            assertEquals(0, p.inventory.gold); assertEquals(0, p.mabuEgg.getSecondDone());
+            npc.confirmMenu(p, 0); assertEquals(0, p.inventory.gold);
+            p.mabuEgg = null; npc.confirmMenu(p, 0); npc.openBaseMenu(p);
+            assertEquals(0, p.inventory.gold);
+        } finally { Manager.NPCS.remove(npc); }
+    }
+
+    @Test public void mabuEggOldConfirmationCannotOpenUnreadyEggOrMissingPet() {
+        Player p = player(1, zone(0), null); p.location.x = p.location.y = 0;
+        nro.models.npc.specialnpc.MabuEgg.createMabuEgg(p);
+        nro.models.npc.specialnpc.MabuEgg egg = p.mabuEgg;
+        Pet pet = new Pet(p); p.pet = pet; pet.nPoint.power = 1_500_000;
+        nro.models.npc.Npc npc = nro.models.npc.NpcFactory.createNPC(0, 1, 0, 0, nro.consts.ConstNpc.QUA_TRUNG, 0);
+        try {
+            p.iDMark.setIndexMenu(nro.consts.ConstNpc.CONFIRM_OPEN_EGG); npc.confirmMenu(p, 0);
+            assertSame(egg, p.mabuEgg); assertSame(pet, p.pet);
+            egg.timeDone = 0; p.pet = null; npc.confirmMenu(p, 0);
+            assertSame(egg, p.mabuEgg); assertNull(p.pet);
+        } finally { Manager.NPCS.remove(npc); }
+    }
+
     @Test public void mabuFloorRequiresCurrentMapPointsAndActiveHours() {
         MabuWar war = MabuWar.gI(); Player p = player(1, zone(114), null);
         assertFalse(war.canEnter(p, zone(115))); p.addPercentPowerPoint(20);
@@ -315,6 +417,25 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         p.zone = zone(115); assertTrue(war.canEnter(p, zone(117))); assertFalse(war.canEnter(p, zone(116)));
         p.zone = zone(27); assertFalse(war.canEnter(p, zone(120))); assertTrue(war.canEnter(p, zone(114)));
         MabuWar.TIME_CLOSE = System.currentTimeMillis() - 1; assertFalse(war.canEnter(p, zone(114)));
+    }
+
+    @Test public void defeatedMabuFinishesItsZoneAndLeavesBothBossRegistries() {
+        MabuWar war = MabuWar.gI();
+        nro.models.boss.mabu_war.Mabu_Tang6 boss = new nro.models.boss.mabu_war.Mabu_Tang6();
+        boss.zone = zone(120); war.addBoss(boss); boss.nPoint.hp = 1;
+        assertEquals(1, boss.injured(null, 100, true, false)); assertTrue(boss.isDie());
+        boss.attack(); assertTrue(zone(120).finishMabuWar); assertNull(boss.zone);
+        assertFalse(war.bosses.contains(boss)); assertFalse(BossManager.BOSSES_IN_GAME.contains(boss));
+    }
+
+    @Test public void hirudegarnRestoresHpForTwoTransformationsThenLeavesDead() {
+        Mob seed = new Mob(); seed.tempId = nro.consts.ConstMob.HIRUDEGARN; seed.point.setHpFull(1000);
+        nro.models.mob.Hirudegarn boss = new nro.models.mob.Hirudegarn(seed); boss.zone = zone(0);
+        for (int phase = 1; phase <= 3; phase++) {
+            boss.point.hp = 0; boss.transform(); assertEquals(phase, boss.getSys());
+            if (phase < 3) { assertFalse(boss.isDie()); assertEquals(1000, boss.point.hp); }
+        }
+        assertTrue(boss.isDie()); assertEquals(-1000, boss.location.x); assertEquals(-1000, boss.location.y);
     }
 
     @Test public void mabuOldMenuWithoutPointsDoesNotTeleportOrGrantRuby() {

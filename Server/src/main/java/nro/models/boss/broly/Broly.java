@@ -286,14 +286,36 @@ public class Broly extends Boss {
 
     @Override
     public void respawn() {
+        this.bossType = this.typeBosses.get(0);
+        this.data = this.nextLevel.get(this.bossType);
         super.respawn();
         this.plAttack = null;
+        this.angry = false;
+        this.countResetPoint = 0;
+        if (this.stopWatch != null) {
+            this.stopWatch.reset();
+        }
         if (this.playersAttack != null) {
             this.playersAttack.clear();
         }
         if (this.angryPlayers != null) {
             this.angryPlayers.clear();
         }
+    }
+
+    @Override
+    public void leaveMap() {
+        if (this.pet != null) {
+            this.pet.dispose();
+            this.pet = null;
+        }
+        super.leaveMap();
+    }
+
+    @Override
+    public void dispose() {
+        leaveMap();
+        super.dispose();
     }
 
     @Override
