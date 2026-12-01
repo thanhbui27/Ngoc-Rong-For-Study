@@ -41,7 +41,7 @@ public class RewardService {
 
     // Temporary KH boost for 30/11/2026 in Vietnam (UTC+7), including after restarts.
     private static final Instant ACTIVATION_BOOST_START = Instant.parse("2026-11-29T17:00:00Z");
-    private static final Instant ACTIVATION_BOOST_END = Instant.parse("2026-11-30T17:00:00Z");
+    private static final Instant ACTIVATION_BOOST_END = Instant.parse("2026-12-01T17:00:00Z");
 
     static int activationDropDenominator(Instant now) {
         return !now.isBefore(ACTIVATION_BOOST_START) && now.isBefore(ACTIVATION_BOOST_END) ? 10 : 100;
