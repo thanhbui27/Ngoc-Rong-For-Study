@@ -24,8 +24,11 @@ public class RewardServiceTest extends nro.support.ItemTestCase {
         assertEquals(100, RewardService.activationDropDenominator(Instant.parse("2026-11-29T16:59:59.999Z")));
         assertEquals(10, RewardService.activationDropDenominator(Instant.parse("2026-11-29T17:00:00Z")));
         assertEquals(10, RewardService.activationDropDenominator(Instant.parse("2026-11-30T16:59:59.999Z")));
-        assertEquals(100, RewardService.activationDropDenominator(Instant.parse("2026-11-30T17:00:00Z")));
-        assertEquals(100, RewardService.activationDropDenominator(Instant.parse("2026-12-01T12:00:00Z")));
+        assertEquals(10, RewardService.activationDropDenominator(Instant.parse("2026-11-30T17:00:00Z")));
+        assertEquals(10, RewardService.activationDropDenominator(Instant.parse("2026-12-01T12:00:00Z")));
+        assertEquals(10, RewardService.activationDropDenominator(Instant.parse("2026-12-01T16:59:59.999Z")));
+        assertEquals(100, RewardService.activationDropDenominator(Instant.parse("2026-12-01T17:00:00Z")));
+        assertEquals(100, RewardService.activationDropDenominator(Instant.parse("2026-12-02T12:00:00Z")));
     }
 
     @Test public void temporaryActivationBoostStillAppliesLuck() {
@@ -33,8 +36,12 @@ public class RewardServiceTest extends nro.support.ItemTestCase {
         player.nPoint.tlMayMan = 150;
         assertEquals(0.25, RewardService.rewardChance(player, 1,
                 RewardService.activationDropDenominator(Instant.parse("2026-11-30T10:00:00Z"))), 1e-12);
-        assertEquals(0.025, RewardService.rewardChance(player, 1,
+        assertEquals(0.25, RewardService.rewardChance(player, 1,
                 RewardService.activationDropDenominator(Instant.parse("2026-11-30T17:00:00Z"))), 1e-12);
+        assertEquals(0.25, RewardService.rewardChance(player, 1,
+                RewardService.activationDropDenominator(Instant.parse("2026-12-01T16:59:59.999Z"))), 1e-12);
+        assertEquals(0.025, RewardService.rewardChance(player, 1,
+                RewardService.activationDropDenominator(Instant.parse("2026-12-01T17:00:00Z"))), 1e-12);
     }
     private List<ItemTemplate> templates;
     private List<ItemOptionTemplate> options;

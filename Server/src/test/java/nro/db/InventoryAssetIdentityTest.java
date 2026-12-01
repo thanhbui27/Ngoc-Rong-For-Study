@@ -108,7 +108,9 @@ public class InventoryAssetIdentityTest {
     @Test public void correctedZoomsHaveLogicalDimensionsAndInvalidateClientCache()throws Exception {
         JsonArray repairs=JsonParser.parseString(Files.readString(Path.of("../tools/part-editor/icon-zoom-identity-repairs.json"))).getAsJsonArray();
         for(JsonElement e:repairs) {
-            JsonObject row=e.getAsJsonObject();Path source=Path.of("..").resolve(row.get("source").getAsString());
+            JsonObject row=e.getAsJsonObject();String sourcePath=row.get("source").getAsString();
+            assertFalse("Manifest source paths must also resolve on Linux: "+sourcePath,sourcePath.contains("\\"));
+            Path source=Path.of("..").resolve(sourcePath);
             assertEquals(row.get("source_sha256").getAsString(),HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(source))));
             var master=ImageIO.read(source.toFile());int masterZoom=row.get("master_zoom").getAsInt();
             for(JsonElement f:row.getAsJsonArray("files")) {
