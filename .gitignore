@@ -1,4 +1,5 @@
 **/target/
+/.build-target-backups/
 **/.idea/
 Server/log/
 Login/server.ini

@@ -22,7 +22,17 @@ case "$tool" in
     for arg in "$@"; do args+=("${arg/\/run\/systemd\/system/$NRO_APP_DIR/systemd}"); done
     exec "${args[@]}"
     ;;
-  mvn) [[ ${FAIL_AT:-} != build ]] ;;
+  mvn)
+    [[ ${FAIL_AT:-} != build ]] || exit 1
+    mkdir -p target
+    printf new > target/test-jar-with-dependencies.jar
+    ;;
+  find)
+    [[ ${FAIL_AT:-} != inspect-target ]] || exit 1
+    if [[ $1 == "${BLOCKED_TARGET:-}/target" ]]; then
+      echo "$1/asset-review-20261201"
+    fi
+    ;;
   javac) [[ ${FAIL_AT:-} != compile-helper ]] ;;
   jar) touch "$NRO_APP_DIR/target/item-id-maintenance/maintenance-agent.jar" ;;
   java)
@@ -89,8 +99,12 @@ class DeployTest(unittest.TestCase):
                 (app / module / "target").mkdir(parents=True)
                 (app / module / "target/test-jar-with-dependencies.jar").write_text("new")
                 (app / module / (module + ".jar")).write_text("old")
+            if env.get("BLOCKED_TARGET"):
+                report = app / env["BLOCKED_TARGET"] / "target/asset-review-20261201/be-equip-v58.json"
+                report.parent.mkdir()
+                report.write_text("preserved audit evidence")
             (app / "bin").mkdir()
-            for command in ("sudo", "mvn", "javac", "jar", "java", "systemctl", "journalctl", "sleep"):
+            for command in ("sudo", "mvn", "find", "javac", "jar", "java", "systemctl", "journalctl", "sleep"):
                 mock = app / "bin" / command
                 mock.write_text(MOCK, encoding="utf-8", newline="\n")
                 mock.chmod(0o755)
@@ -110,7 +124,34 @@ class DeployTest(unittest.TestCase):
             log = (app / "commands.log").read_text() if (app / "commands.log").exists() else ""
             installed = (app / "Server/Server.jar").read_text()
             override = (app / "systemd/nro-server.service.d/item-id-deploy.conf").exists()
+            result.backup_reports = [p.read_text() for p in (app / ".build-target-backups").glob(
+                "*/target/asset-review-20261201/be-equip-v58.json")]
             return result, log, installed, override
+
+    def test_unwritable_target_is_preserved_and_rebuilt_without_root(self):
+        for module in ("Login", "Server"):
+            with self.subTest(module=module):
+                result, log, installed, _ = self.run_deploy(BLOCKED_TARGET=module, PENDING_V40="none")
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                self.assertEqual(["preserved audit evidence"], result.backup_reports)
+                self.assertIn("Preserved unwritable " + module + "/target", result.stdout)
+                self.assertNotIn("sudo -n chown", log)
+                self.assertNotIn("chmod", log)
+                self.assertEqual("new", installed)
+
+    def test_writable_targets_do_not_need_backup(self):
+        result, _, _, _ = self.run_deploy(PENDING_V40="none")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn("Preserved unwritable", result.stdout)
+        self.assertEqual([], result.backup_reports)
+
+    def test_failed_target_inspection_leaves_services_and_jars_untouched(self):
+        result, log, installed, _ = self.run_deploy(FAIL_AT="inspect-target")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("Cannot inspect build directory", result.stderr)
+        self.assertNotIn("mvn ", log)
+        self.assertNotIn("systemctl", log)
+        self.assertEqual("old", installed)
 
     def test_v40_saves_stops_migrates_and_installs_without_backup(self):
         result, log, installed, override = self.run_deploy()

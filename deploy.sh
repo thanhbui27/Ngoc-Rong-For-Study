@@ -10,6 +10,28 @@ if (( $# != 0 )) && [[ ${1:-} != --skip-database-backup || $# != 1 ]]; then
   exit 1
 fi
 
+# Preserve build output created by another user instead of asking Maven to
+# delete files inside directories the deployment user cannot write to.
+for module in Login Server; do
+  build_target="$module/target"
+  if [[ -L "$build_target" ]]; then
+    echo "ERROR: Refusing to clean symlinked build directory: $build_target" >&2
+    exit 1
+  fi
+  if [[ -d "$build_target" ]]; then
+    if ! blocked_dir=$(find "$build_target" -type d ! -writable -print -quit); then
+      echo "ERROR: Cannot inspect build directory: $build_target" >&2
+      exit 1
+    fi
+    if [[ -n "$blocked_dir" ]]; then
+      mkdir -p .build-target-backups
+      backup_dir=$(mktemp -d "$APP_DIR/.build-target-backups/$module-XXXXXX")
+      mv -- "$build_target" "$backup_dir/target"
+      echo "=== Preserved unwritable $build_target at $backup_dir/target ==="
+    fi
+  fi
+done
+
 echo "=== Build Login ==="
 (cd Login && mvn clean package -DskipTests)
 
