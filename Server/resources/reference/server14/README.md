@@ -76,3 +76,5 @@ need their original images to display correctly.
 See [MAP_SYNC.md](MAP_SYNC.md) for map 181 / Cađíc M runtime assets and local configuration.
 
 See [MAPS_IMPORT.md](MAPS_IMPORT.md) for the remaining 33 terrain imports and their local configuration.
+
+See [POPULATION.md](POPULATION.md) for the imported map mobs, ordinary drops and scene props.

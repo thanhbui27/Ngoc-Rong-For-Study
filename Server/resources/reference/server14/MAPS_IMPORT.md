@@ -15,9 +15,10 @@ All other imported terrains were byte-compared against that export.
 
 This is a terrain import with local playability settings, not a full live-map
 clone. Tilesets, backgrounds, collision groups, zones and Ôsin positions are
-configured locally; live map-info/spawn packets were not captured. The maps
-have no mobs, bosses, quest NPCs, rewards or event triggers. Source names `95`
-and `101` are retained as numbered maps because the source gives no real name.
+configured locally; live map-info/spawn packets were not captured. V61 adds
+222 ordinary mobs/training targets across all 33 maps and map-appropriate props;
+see [POPULATION.md](POPULATION.md). Boss/event/quest scripts are not imported.
+Source names `95` and `101` are retained as numbered maps because the source gives no real name.
 Visual bindings were reviewed using terrain previews and adjacent tile-edge
 continuity in the existing artwork. They remain inferred local bindings.
 

@@ -253,6 +253,12 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
                 java.nio.file.Path.of("resources/reference/server14/maps-import.json")));
         var imported=new ArrayList<Map>();
         var npcs=new ArrayList<nro.models.npc.Npc>();
+        var savedMobTemplates=new ArrayList<>(Manager.MOB_TEMPLATES);
+        Manager.MOB_TEMPLATES.clear();
+        for (int id=0;id<=95;id++) {
+            var template=new nro.models.mob.MobTemplate(); template.id=id;
+            template.percentDame=5; template.percentTiemNang=50; Manager.MOB_TEMPLATES.add(template);
+        }
         var tops=new HashMap<Integer,int[]>();
         try (var in=new java.io.DataInputStream(java.nio.file.Files.newInputStream(
                 java.nio.file.Path.of("resources/ThanhBN/map/tile_set_info")))) {
@@ -281,6 +287,26 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
                 assertEquals(y,map.yPhysicInTop(x,y));
                 map.initNpc(new byte[]{nro.consts.ConstNpc.OSIN},new short[]{x},new short[]{y},new short[]{4390});
                 npcs.addAll(map.npcs);
+                var spawns=(org.json.simple.JSONArray)row.get("mobs");
+                assertTrue("Map must have encounters: "+id,spawns.size()>=4);
+                byte[] types=new byte[spawns.size()],levels=new byte[spawns.size()];
+                int[] hp=new int[spawns.size()]; short[] mx=new short[spawns.size()],my=new short[spawns.size()];
+                for (int i=0;i<spawns.size();i++) {
+                    var spawn=(org.json.simple.JSONArray)spawns.get(i);
+                    types[i]=((Number)spawn.get(0)).byteValue(); levels[i]=((Number)spawn.get(1)).byteValue();
+                    hp[i]=((Number)spawn.get(2)).intValue(); mx[i]=((Number)spawn.get(3)).shortValue(); my[i]=((Number)spawn.get(4)).shortValue();
+                    int floor=map.yPhysicInTop(mx[i],my[i]);
+                    assertTrue("Invalid ground/hover in map "+id+" mob "+types[i]+" at "+mx[i]+","+my[i]+" floor="+floor,
+                            floor==my[i] || floor==my[i]+72);
+                    assertTrue(Math.hypot(mx[i]-x,my[i]-y)>=(types[i]==82 ? 96 : 160));
+                }
+                map.initMob(types,levels,hp,mx,my); assertEquals(spawns.size(),map.zones.get(0).mobs.size());
+                for (Mob mob:map.zones.get(0).mobs) {
+                    int full=mob.point.getHP(); mob.injured(null,1,false); assertEquals(full-1,mob.point.getHP());
+                    mob.injured(null,Integer.MAX_VALUE,true); assertTrue(mob.isDie());
+                    mob.lastTimeDie=System.currentTimeMillis()-3000; mob.update();
+                    assertFalse(mob.isDie()); assertEquals(full,mob.point.getHP());
+                }
             }
             Player p=player(1,zone(52),null); p.isBoss=false; MabuWar.TIME_CLOSE=System.currentTimeMillis()-1;
             for (Map target:imported) {
@@ -302,7 +328,10 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
                 menu.getRunable().setIndexSelected(selected); p.location.x=1000; menu.run();
                 assertEquals(52,p.zone.map.mapId);
             }
-        } finally { Manager.NPCS.removeAll(npcs); Manager.MAPS.removeAll(imported); }
+        } finally {
+            Manager.NPCS.removeAll(npcs); Manager.MAPS.removeAll(imported);
+            Manager.MOB_TEMPLATES.clear(); Manager.MOB_TEMPLATES.addAll(savedMobTemplates);
+        }
     }
 
     @Test public void duplicateAndStaleRegistrationNeverChargeTwice() throws Exception {

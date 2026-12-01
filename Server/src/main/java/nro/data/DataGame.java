@@ -35,7 +35,7 @@ import java.util.function.ToIntFunction;
  */
 public class DataGame {
     public static byte vsData = 7;
-    public static byte vsMap = 8;
+    public static byte vsMap = 9;
     public static byte vsSkill = 5;
     public static byte vsItem = 8;
 
