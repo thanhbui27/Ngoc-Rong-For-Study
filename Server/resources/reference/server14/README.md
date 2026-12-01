@@ -74,3 +74,5 @@ type-72 pets with no follow sprite or item icon in the bundled assets still
 need their original images to display correctly.
 
 See [MAP_SYNC.md](MAP_SYNC.md) for map 181 / Cađíc M runtime assets and local configuration.
+
+See [MAPS_IMPORT.md](MAPS_IMPORT.md) for the remaining 33 terrain imports and their local configuration.

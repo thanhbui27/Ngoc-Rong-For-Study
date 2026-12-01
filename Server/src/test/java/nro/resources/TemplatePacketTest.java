@@ -16,14 +16,15 @@ public class TemplatePacketTest {
     @Test public void sparseUnorderedCatalogsKeepTheirRealClientIds() throws Exception {
         MapTemplate map = new MapTemplate(); map.id=181; map.name="Sa mạc hoang vu";
         MapTemplate first = new MapTemplate(); first.id=0; first.name="Làng";
+        MapTemplate imported = new MapTemplate(); imported.id=199; imported.name="Bụng Mabư";
         NpcTemplate npc = new NpcTemplate(); npc.id=44; npc.name="Ôsin"; npc.head=433; npc.body=434; npc.leg=435;
         MobTemplate mob = new MobTemplate(); mob.id=95; mob.type=1; mob.name="Cađíc M";
         mob.hp=6000000; mob.rangeMove=33; mob.speed=2; mob.dartType=66;
         var bytes = new ByteArrayOutputStream();
-        TemplatePacket.write(new DataOutputStream(bytes), new MapTemplate[]{map,null,first}, List.of(npc), List.of(mob));
+        TemplatePacket.write(new DataOutputStream(bytes), new MapTemplate[]{map,null,first,imported}, List.of(npc), List.of(mob));
         try (var in = new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            assertEquals(182, in.readUnsignedByte());
-            for (int i=0;i<182;i++) assertEquals(i==0 ? "Làng" : i==181 ? map.name : "",in.readUTF());
+            assertEquals(200, in.readUnsignedByte());
+            for (int i=0;i<200;i++) assertEquals(i==0 ? "Làng" : i==181 ? map.name : i==199 ? imported.name : "",in.readUTF());
             assertEquals(45,in.readUnsignedByte());
             for (int i=0;i<45;i++) {
                 assertEquals(i==44 ? npc.name : "",in.readUTF());

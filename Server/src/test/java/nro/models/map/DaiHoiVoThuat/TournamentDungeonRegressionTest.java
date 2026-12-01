@@ -248,6 +248,63 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         } finally { Manager.NPCS.remove(entrance); Manager.NPCS.remove(exit); Manager.MAPS.remove(wasteland); }
     }
 
+    @Test public void everyImportedMapCanBeSelectedAndLeftThroughOsin() throws Exception {
+        var manifest=(org.json.simple.JSONObject)org.json.simple.JSONValue.parse(java.nio.file.Files.readString(
+                java.nio.file.Path.of("resources/reference/server14/maps-import.json")));
+        var imported=new ArrayList<Map>();
+        var npcs=new ArrayList<nro.models.npc.Npc>();
+        var tops=new HashMap<Integer,int[]>();
+        try (var in=new java.io.DataInputStream(java.nio.file.Files.newInputStream(
+                java.nio.file.Path.of("resources/ThanhBN/map/tile_set_info")))) {
+            int count=in.readUnsignedByte();
+            for (int set=1;set<=count;set++) {
+                int groups=in.readUnsignedByte();
+                for (int group=0;group<groups;group++) {
+                    int flag=in.readInt(),size=in.readUnsignedByte(); int[] tiles=new int[size];
+                    for (int i=0;i<size;i++) tiles[i]=in.readUnsignedByte();
+                    if (flag==ConstMap.TILE_TOP) tops.put(set,tiles);
+                }
+            }
+        }
+        var entrance=nro.models.npc.NpcFactory.createNPC(52,1,184,330,nro.consts.ConstNpc.OSIN,4390); npcs.add(entrance);
+        try {
+            for (Object value:(org.json.simple.JSONArray)manifest.get("maps")) {
+                var row=(org.json.simple.JSONObject)value;
+                int id=((Number)row.get("id")).intValue(),set=((Number)row.get("tile_id")).intValue();
+                byte[] terrain=java.nio.file.Files.readAllBytes(java.nio.file.Path.of("resources/map/"+id));
+                int width=terrain[0]&255,height=terrain[1]&255; int[][] tiles=new int[height][width];
+                for (int y=0;y<height;y++) for (int x=0;x<width;x++) tiles[y][x]=terrain[2+y*width+x]&255;
+                Map map=new Map(id,(String)row.get("name"),(byte)0,(byte)set,((Number)row.get("bg_id")).byteValue(),
+                        (byte)0,ConstMap.MAP_NORMAL,tiles,tops.get(set),1,false,30,new ArrayList<>(),new ArrayList<>());
+                Manager.MAPS.add(map); imported.add(map);
+                short x=((Number)row.get("x")).shortValue(),y=((Number)row.get("y")).shortValue();
+                assertEquals(y,map.yPhysicInTop(x,y));
+                map.initNpc(new byte[]{nro.consts.ConstNpc.OSIN},new short[]{x},new short[]{y},new short[]{4390});
+                npcs.addAll(map.npcs);
+            }
+            Player p=player(1,zone(52),null); p.isBoss=false; MabuWar.TIME_CLOSE=System.currentTimeMillis()-1;
+            for (Map target:imported) {
+                p.location.x=184; p.location.y=330; entrance.openBaseMenu(p); entrance.confirmMenu(p,3);
+                nro.dialog.MenuDialog menu=(nro.dialog.MenuDialog)p.getConfirmDialog();
+                int selected=-1;
+                for (int page=0;page<6 && selected<0;page++) {
+                    for (int i=0;i<menu.menu.length;i++) if (menu.menu[i].endsWith("\n#"+target.mapId)) selected=i;
+                    if (selected<0) {
+                        menu.getRunable().setIndexSelected(menu.menu.length-2); menu.run();
+                        menu=(nro.dialog.MenuDialog)p.getConfirmDialog();
+                    }
+                }
+                assertTrue("Missing map in paginated menu: "+target.mapId,selected>=0);
+                menu.getRunable().setIndexSelected(selected); menu.run(); assertSame(target,p.zone.map);
+                var exit=target.npcs.get(0); exit.openBaseMenu(p); exit.confirmMenu(p,0);
+                assertEquals(52,p.zone.map.mapId);
+                // A stale teleport dialog from another map cannot move the player.
+                menu.getRunable().setIndexSelected(selected); p.location.x=1000; menu.run();
+                assertEquals(52,p.zone.map.mapId);
+            }
+        } finally { Manager.NPCS.removeAll(npcs); Manager.MAPS.removeAll(imported); }
+    }
+
     @Test public void duplicateAndStaleRegistrationNeverChargeTwice() throws Exception {
         Player p = entrant(1); int balance = p.inventory.gem;
         assertFalse(tournament.register(p, registration)); assertEquals(balance, p.inventory.gem);
