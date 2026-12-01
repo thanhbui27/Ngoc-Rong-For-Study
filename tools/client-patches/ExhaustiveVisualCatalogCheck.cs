@@ -20,7 +20,7 @@ public static class ExhaustiveVisualCatalogCheck
         public int[] slots,frames,mountCounts,follow;
     }
     [Serializable] public class Plan { public Entry[] items,inventory; public Icon[] icons; }
-    [Serializable] public class Result { public int id,drawCalls;public bool ready;public List<int> backRunFrames=new List<int>();public List<int> effectFrames=new List<int>();public List<string> errors=new List<string>(); }
+    [Serializable] public class Result { public int id,drawCalls;public bool ready;public List<int> nativePoses=new List<int>();public List<int> nativeDirections=new List<int>();public List<int> backRunFrames=new List<int>();public List<int> effectFrames=new List<int>();public List<string> errors=new List<string>(); }
     [Serializable] public class Report { public bool completed,equipmentUnchanged;public int checkedImages,inventoryTemplatesChecked;public List<string> imageErrors=new List<string>();public List<Result> items=new List<Result>(); }
     public static readonly string Folder=Path.Combine(Path.GetTempPath(),"nro-exhaustive-visuals");
     public static Plan plan; public static Report report=new Report();
@@ -219,13 +219,17 @@ public static class ExhaustiveVisualCatalogCheck
                         if(cycle==95&&report.items[n].backRunFrames.Count<3)Error(n,"walking bag frames did not advance");
                     }
                     report.items[n].drawCalls++;
-                    if(cycle==95){actor.resetPartTemp();if(actor.head!=0||actor.body!=57||actor.leg!=58||actor.bag!=-1)Error(n,"preview restore kept previous item");}
+                    if(!report.items[n].nativePoses.Contains(actor.cf))report.items[n].nativePoses.Add(actor.cf);
+                    if(!report.items[n].nativeDirections.Contains(actor.cdir))report.items[n].nativeDirections.Add(actor.cdir);
+                    if(cycle==95&&Event.current.type==EventType.Repaint){actor.resetPartTemp();if(actor.head!=0||actor.body!=57||actor.leg!=58||actor.bag!=-1)Error(n,"preview restore kept previous item");}
                 }
             }catch(Exception e){Error(n,e.GetType().Name+": "+e.Message);}
             finally{GUI.matrix=Matrix4x4.identity;GUI.EndGroup();}
         }
         if(drawing&&Event.current.type==EventType.Repaint){
             if(cycle==0&&!captured){ScreenCapture.CaptureScreenshot(Path.Combine(Folder,"page-"+page.ToString("D3")+".png"));captured=true;}
+            if(cycle==3||cycle==7||cycle==9||cycle==11||cycle==25||cycle==66||cycle==69||cycle==73||cycle==75||cycle==77||cycle==91)
+                ScreenCapture.CaptureScreenshot(Path.Combine(Folder,"page-"+page.ToString("D3")+"-pose-"+(cycle%Char.CharInfo.Length).ToString("D2")+"-"+(cycle<48?"left":"right")+".png"));
             cycle++;
         }
     }

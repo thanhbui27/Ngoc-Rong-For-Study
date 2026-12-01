@@ -1,6 +1,6 @@
 {
-  "status": "source_pose_modular_rig_prepared_pending_user_visual_review",
-  "runtime_installed": false,
+  "status": "applied_v58_native_client_verified",
+  "runtime_installed": true,
   "excluded_item_ids": [
     1273,
     1849
@@ -18,8 +18,25 @@
   "composed_frame_clipping": 0,
   "backend_equip_attempts": 72,
   "backend_failures": 0,
-  "database_writes": 0,
-  "actual_native_client_validation_pending": true,
+  "database_writes": "V58 applied 28 visual item repairs and 33 new part rows; equipment tests performed zero writes.",
+  "actual_native_client_validation_pending": false,
   "source_pose_template": "native-pose-template.json",
-  "data": "data-part-costumes.json"
+  "data": "data-part-costumes.json",
+  "actual_native_client_validation": {
+    "completed": true,
+    "items": 26,
+    "native_poses_per_item": 33,
+    "native_directions": [
+      -1,
+      1
+    ],
+    "checked_images": 421,
+    "inventory_templates_checked": 1738,
+    "equipment_unchanged": true,
+    "native_parts": 2733,
+    "all_parts_match_sql": true,
+    "captures": 24,
+    "rms_sha256": "82e977a6b22f12b791a3da81dac1a4d21fe9fe0a296f34e91fc4832d16cb9ad2"
+  },
+  "migration": 58
 }

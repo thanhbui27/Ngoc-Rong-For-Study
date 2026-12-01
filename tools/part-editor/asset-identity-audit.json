@@ -11,12 +11,13 @@
       54,
       55,
       56,
-      57
+      57,
+      58
     ],
     "all_item_ids_preserved": true,
-    "changed_identities": 47,
-    "changed_item_template_rows": 46,
-    "new_image_ids": 171,
+    "changed_identities": 75,
+    "changed_item_template_rows": 74,
+    "new_image_ids": 559,
     "normalized_image_families": 718,
     "normalized_png_files": 1140,
     "native_preview_items": 152,
@@ -24,15 +25,15 @@
     "named_inventory_templates_checked": 1738,
     "backend_equip_attempts": 3129,
     "backend_failures": 0,
-    "native_parts": 2700,
+    "native_parts": 2733,
     "native_part_matches_sql": true,
-    "blocked_catalog_entries": 26,
-    "missing_inventory_png_templates": 12,
+    "blocked_catalog_entries": 2,
+    "missing_inventory_png_templates": 0,
     "all_assets_semantically_verified": false,
-    "missing_inventory_png_image_ids": 11,
+    "missing_inventory_png_image_ids": 0,
     "excluded_item_ids": [
-      1849,
-      1273
+      1273,
+      1849
     ],
     "generated_assets_installed": true,
     "latest_source_recovery": {
@@ -77,21 +78,23 @@
         54,
         55,
         56,
-        57
+        57,
+        58
       ],
       "latest_deployments_verified_files": {
         "V54": 11,
         "V55": 6,
         "V56": 13,
-        "V57": 10
+        "V57": 10,
+        "V58": 1563
       },
-      "generated_runtime_assets": 2
+      "generated_runtime_assets": 24
     },
     "generated_icon_items": [
       2031,
       2032
     ],
-    "remaining_distinct_items_excluding_test": 28,
+    "remaining_distinct_items_excluding_test": 0,
     "intentional_classification_repairs": [
       {
         "item_id": 1298,
@@ -102,7 +105,58 @@
     ],
     "latest_live_backend_equip_attempts": 3129,
     "latest_live_backend_failures": 0,
-    "all_item_types_preserved": false
+    "all_item_types_preserved": false,
+    "new_generated_item_designs": [
+      628,
+      1303,
+      1790,
+      1839,
+      1905,
+      1908,
+      1911,
+      1912,
+      1991,
+      2047,
+      2063,
+      2071,
+      2073,
+      2074,
+      3087,
+      3088,
+      1258,
+      2018,
+      2080,
+      2090,
+      3079,
+      1308,
+      2031,
+      2032
+    ],
+    "sourced_theme_substitutions": [
+      2055,
+      2056,
+      2057,
+      2058,
+      2060,
+      2097
+    ],
+    "latest_native_validation": {
+      "completed": true,
+      "items": 26,
+      "native_poses_per_item": 33,
+      "native_directions": [
+        -1,
+        1
+      ],
+      "checked_images": 421,
+      "inventory_templates_checked": 1738,
+      "equipment_unchanged": true,
+      "native_parts": 2733,
+      "all_parts_match_sql": true,
+      "captures": 24,
+      "rms_sha256": "82e977a6b22f12b791a3da81dac1a4d21fe9fe0a296f34e91fc4832d16cb9ad2",
+      "evidence_directory": "Server/target/asset-review-20261201/native-v58-verified"
+    }
   },
   "repaired_items": [
     {
@@ -754,306 +808,470 @@
         }
       ],
       "data_policy": "One original static frame, same pixels scaled across zooms; native flat title sequence and -71 logical y-offset."
+    },
+    {
+      "migration": 58,
+      "item_id": 628,
+      "name": "Cải trang Hải Tặc",
+      "before": {
+        "icon_id": "5721",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32419",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 1303,
+      "name": "Bình",
+      "before": {
+        "icon_id": "11183",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32451",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 1790,
+      "name": "CT Đặng Văn Chiến",
+      "before": {
+        "icon_id": "14794",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32483",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 1839,
+      "name": "Cải trang Fide chai",
+      "before": {
+        "icon_id": "15327",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32515",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 1905,
+      "name": "Cải trang Sida",
+      "before": {
+        "icon_id": "15948",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32548",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 1908,
+      "name": "Cải trang Heles",
+      "before": {
+        "icon_id": "15977",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32725",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 1911,
+      "name": "Cải trang Rumsshi",
+      "before": {
+        "icon_id": "16007",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32757",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 1912,
+      "name": "Cải trang Mosco",
+      "before": {
+        "icon_id": "16009",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "20119",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 1991,
+      "name": "Thủy Thủ Mặt Trăng",
+      "before": {
+        "icon_id": "16761",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "20217",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2047,
+      "name": "Cải trang Kamin",
+      "before": {
+        "icon_id": "18178",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "20249",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2063,
+      "name": "Cải trang Belmod",
+      "before": {
+        "icon_id": "17470",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "20281",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2055,
+      "name": "Thú Lửa",
+      "before": {
+        "icon_id": "18281",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32374",
+        "part": "-1"
+      },
+      "provenance": "compatible_sourced_artwork",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2056,
+      "name": "Thú Băng",
+      "before": {
+        "icon_id": "18281",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32376",
+        "part": "-1"
+      },
+      "provenance": "compatible_sourced_artwork",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2057,
+      "name": "Rừng Xanh",
+      "before": {
+        "icon_id": "18275",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32378",
+        "part": "-1"
+      },
+      "provenance": "compatible_sourced_artwork",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2058,
+      "name": "Chiến Binh",
+      "before": {
+        "icon_id": "18277",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32380",
+        "part": "-1"
+      },
+      "provenance": "compatible_sourced_artwork",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2060,
+      "name": "Phượng Hoàng Lửa",
+      "before": {
+        "icon_id": "18305",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32382",
+        "part": "-1"
+      },
+      "provenance": "compatible_sourced_artwork",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2097,
+      "name": "Dragon",
+      "before": {
+        "icon_id": "14069",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32384",
+        "part": "-1"
+      },
+      "provenance": "compatible_sourced_artwork",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2071,
+      "name": "Dragon Rider",
+      "before": {
+        "icon_id": "14001",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32577",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2073,
+      "name": "Devil (Red)",
+      "before": {
+        "icon_id": "14005",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32579",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2074,
+      "name": "Devil (Pure)",
+      "before": {
+        "icon_id": "14009",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32581",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 3087,
+      "name": "Tử Điểu",
+      "before": {
+        "icon_id": "18283",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32704",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 3088,
+      "name": "Angel Rose",
+      "before": {
+        "icon_id": "14003",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32706",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 1258,
+      "name": "Hồn Ma Fide",
+      "before": {
+        "icon_id": "20058",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32715",
+        "part": "194"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2018,
+      "name": "Vé Đổi Kẹo",
+      "before": {
+        "icon_id": "15026",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32716",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2080,
+      "name": "Cá tiên tri",
+      "before": {
+        "icon_id": "16412",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32717",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 2090,
+      "name": "Trứng Linh Thú",
+      "before": {
+        "icon_id": "14011",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32718",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 3079,
+      "name": "Bánh Quy Halloween",
+      "before": {
+        "icon_id": "15022",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32719",
+        "part": "-1"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
+    },
+    {
+      "migration": 58,
+      "item_id": 1308,
+      "name": "Danh hiệu đại gia check var",
+      "before": {
+        "icon_id": "11608",
+        "part": "-1"
+      },
+      "after": {
+        "icon_id": "32720",
+        "part": "221"
+      },
+      "provenance": "new_generated_design",
+      "evidence": "User reviewed designs and requested source-pose head/body/leg part separation; subsequently instructed to continue integration and native testing.",
+      "review_plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json"
     }
   ],
   "blocked_catalog_entries": [
-    {
-      "item_id": 628,
-      "name": "Cải trang Hải Tặc",
-      "category": "costumes"
-    },
-    {
-      "item_id": 1258,
-      "name": "Hồn Ma Fide",
-      "category": "backs"
-    },
     {
       "item_id": 1273,
       "name": "Nro Not Buff",
       "category": "equipment"
     },
     {
-      "item_id": 1303,
-      "name": "Bình",
-      "category": "costumes"
-    },
-    {
-      "item_id": 1308,
-      "name": "Danh hiệu đại gia check var",
-      "category": "titles"
-    },
-    {
-      "item_id": 1790,
-      "name": "CT Đặng Văn Chiến",
-      "category": "costumes"
-    },
-    {
-      "item_id": 1839,
-      "name": "Cải trang Fide chai",
-      "category": "costumes"
-    },
-    {
       "item_id": 1849,
       "name": "Cải trang Test",
       "category": "costumes"
-    },
-    {
-      "item_id": 1905,
-      "name": "Cải trang Sida",
-      "category": "costumes"
-    },
-    {
-      "item_id": 1908,
-      "name": "Cải trang Heles",
-      "category": "costumes"
-    },
-    {
-      "item_id": 1911,
-      "name": "Cải trang Rumsshi",
-      "category": "costumes"
-    },
-    {
-      "item_id": 1912,
-      "name": "Cải trang Mosco",
-      "category": "costumes"
-    },
-    {
-      "item_id": 1991,
-      "name": "Thủy Thủ Mặt Trăng",
-      "category": "costumes"
-    },
-    {
-      "item_id": 2047,
-      "name": "Cải trang Kamin",
-      "category": "costumes"
-    },
-    {
-      "item_id": 2055,
-      "name": "Thú Lửa",
-      "category": "follow_pets"
-    },
-    {
-      "item_id": 2056,
-      "name": "Thú Băng",
-      "category": "follow_pets"
-    },
-    {
-      "item_id": 2057,
-      "name": "Rừng Xanh",
-      "category": "follow_pets"
-    },
-    {
-      "item_id": 2058,
-      "name": "Chiến Binh",
-      "category": "follow_pets"
-    },
-    {
-      "item_id": 2060,
-      "name": "Phượng Hoàng Lửa",
-      "category": "follow_pets"
-    },
-    {
-      "item_id": 2063,
-      "name": "Cải trang Belmod",
-      "category": "costumes"
-    },
-    {
-      "item_id": 2071,
-      "name": "Dragon Rider",
-      "category": "follow_pets"
-    },
-    {
-      "item_id": 2073,
-      "name": "Devil (Red)",
-      "category": "follow_pets"
-    },
-    {
-      "item_id": 2074,
-      "name": "Devil (Pure)",
-      "category": "follow_pets"
-    },
-    {
-      "item_id": 2097,
-      "name": "Dragon",
-      "category": "follow_pets"
-    },
-    {
-      "item_id": 3087,
-      "name": "Tử Điểu",
-      "category": "follow_pets"
-    },
-    {
-      "item_id": 3088,
-      "name": "Angel Rose",
-      "category": "follow_pets"
     }
   ],
-  "missing_inventory_icons": [
-    {
-      "item_id": 1258,
-      "name": "Hồn Ma Fide",
-      "icon_id": 20058,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 2047,
-      "name": "Cải trang Kamin",
-      "icon_id": 18178,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 2055,
-      "name": "Thú Lửa",
-      "icon_id": 18281,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 2056,
-      "name": "Thú Băng",
-      "icon_id": 18281,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 2057,
-      "name": "Rừng Xanh",
-      "icon_id": 18275,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 2058,
-      "name": "Chiến Binh",
-      "icon_id": 18277,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 2060,
-      "name": "Phượng Hoàng Lửa",
-      "icon_id": 18305,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 2071,
-      "name": "Dragon Rider",
-      "icon_id": 14001,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 2073,
-      "name": "Devil (Red)",
-      "icon_id": 14005,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 2074,
-      "name": "Devil (Pure)",
-      "icon_id": 14009,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 3087,
-      "name": "Tử Điểu",
-      "icon_id": 18283,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item_id": 3088,
-      "name": "Angel Rose",
-      "icon_id": 14003,
-      "zooms": [
-        1,
-        2,
-        3,
-        4
-      ]
-    }
-  ],
-  "unresolved_identity_items": [
-    {
-      "item_id": 2018,
-      "name": "Vé Đổi Kẹo",
-      "icon_id": 15026,
-      "reason": "Existing image does not establish this named object; no matching source artwork verified."
-    },
-    {
-      "item_id": 2080,
-      "name": "Cá tiên tri",
-      "icon_id": 16412,
-      "reason": "Existing image does not establish this named object; no matching source artwork verified."
-    },
-    {
-      "item_id": 2090,
-      "name": "Trứng Linh Thú",
-      "icon_id": 14011,
-      "reason": "Existing image does not establish this named object; no matching source artwork verified."
-    },
-    {
-      "item_id": 2097,
-      "name": "Dragon",
-      "icon_id": 14069,
-      "reason": "Existing image does not establish this named object; no matching source artwork verified."
-    },
-    {
-      "item_id": 3079,
-      "name": "Bánh Quy Halloween",
-      "icon_id": 15022,
-      "reason": "Existing image does not establish this named object; no matching source artwork verified."
-    }
-  ],
+  "missing_inventory_icons": [],
+  "unresolved_identity_items": [],
   "sources": [
     "https://github.com/nuhoangcodon99/Nro-unity",
     "https://github.com/duykhongphai/DataNro",
@@ -1063,19 +1281,20 @@
   "evidence": {
     "native_runs": [
       "Server/target/admin-other-icon-audit/native-v52-verified",
-      "Server/target/admin-other-icon-audit/native-v53-verified"
+      "Server/target/admin-other-icon-audit/native-v53-verified",
+      "Server/target/asset-review-20261201/native-v58-verified"
     ],
-    "part_comparison": "Server/target/admin-other-icon-audit/native-part-v53.json",
-    "backend": "Server/target/asset-review-20261201/be-equip-v57.json",
+    "part_comparison": "Server/target/asset-review-20261201/native-part-v58.json",
+    "backend": "Server/target/asset-review-20261201/be-equip-v58.json",
     "remote_backup": "/opt/apps/Ngoc-Rong-For-Study/target/reference-live-audit-20261130/backup-asset-identity-v50",
     "latest_source_recovery": "Server/target/asset-review-20261201",
-    "remaining_items": "tools/part-editor/artwork/asset-review-20261201/remaining-items-after-v56.txt",
+    "remaining_items": "tools/part-editor/artwork/asset-review-20261201/native-parts/README-review.txt",
     "approved_runtime_preview": "tools/part-editor/artwork/asset-review-20261201/cooking-icons-runtime-preview.png"
   },
   "source_search_limits": [
     "The public ILoveNRO sample archive requires an author-provided password; no extraction or access bypass was attempted.",
     "A NewGen image numbered 18278 is a static 100x100 thumbnail. It does not supply the required eight 75x75 companion animation frames.",
-    "Six complete source pet atlases are compatible by theme but not proven to be the exact originals for the current item IDs; staged for user review, not deployed."
+    "Six complete source pet atlases are compatible by theme but not proven to be the exact originals for the current item IDs; deployed after user review; provenance remains a theme substitution rather than a recovered original."
   ],
   "generated_review": {
     "2056": {
@@ -1104,12 +1323,12 @@
     "item_count": 28,
     "review_directory": "tools/part-editor/artwork/asset-review-20261201/native-parts",
     "plan": "tools/part-editor/artwork/asset-review-20261201/native-parts/review-plan.json",
-    "status": "modular_source_pose_rig_pending_user_visual_review",
+    "status": "applied_v58_native_client_verified",
     "staged_backend_equip_attempts": 72,
     "staged_backend_failures": 0,
     "temporary_sql_rehearsal_rounds": 2,
     "composed_native_part_poses": 726,
-    "actual_native_client_run": false,
+    "actual_native_client_run": true,
     "excluded_items": [
       1849,
       1273
@@ -1117,6 +1336,8 @@
     "replaces": "Superseded full-body-in-body-layer proposal; never installed.",
     "separate_part_records": 33,
     "separate_new_art_fragments": 341,
-    "native_part_data": "tools/part-editor/artwork/asset-review-20261201/native-parts/data-part-costumes.json"
+    "native_part_data": "tools/part-editor/artwork/asset-review-20261201/native-parts/data-part-costumes.json",
+    "remaining_unapplied_items": 0,
+    "native_client_evidence": "Server/target/asset-review-20261201/native-part-v58.json"
   }
 }

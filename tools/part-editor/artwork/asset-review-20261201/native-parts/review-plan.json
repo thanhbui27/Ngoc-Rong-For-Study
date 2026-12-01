@@ -1,6 +1,6 @@
 {
-  "status": "separate_native_parts_prepared_pending_visual_validation",
-  "runtime_installed": false,
+  "status": "applied_v58_native_client_verified",
+  "runtime_installed": true,
   "excluded_item_ids": [
     1849,
     1273
@@ -12,8 +12,8 @@
       "name": "Cải trang Hải Tặc",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/pirate-costume-628.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "628",
         "TYPE": "5",
@@ -74,15 +74,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/628.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.15,
-      "head_height_factor": 1.15
+      "head_height_factor": 1.15,
+      "applied_migration": 58
     },
     {
       "item_id": 1303,
       "name": "Bình",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/jar-costume-1303.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "1303",
         "TYPE": "5",
@@ -143,15 +144,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/1303.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.15,
-      "head_height_factor": 1.15
+      "head_height_factor": 1.15,
+      "applied_migration": 58
     },
     {
       "item_id": 1790,
       "name": "CT Đặng Văn Chiến",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/dvc-costume-1790.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "1790",
         "TYPE": "5",
@@ -213,15 +215,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/1790.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.15,
-      "head_height_factor": 1.15
+      "head_height_factor": 1.15,
+      "applied_migration": 58
     },
     {
       "item_id": 1839,
       "name": "Cải trang Fide chai",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/frieza-bottle-costume-1839.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "1839",
         "TYPE": "5",
@@ -283,15 +286,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/1839.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.15,
-      "head_height_factor": 1.15
+      "head_height_factor": 1.15,
+      "applied_migration": 58
     },
     {
       "item_id": 1905,
       "name": "Cải trang Sida",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/sidra-costume-1905.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "1905",
         "TYPE": "5",
@@ -352,15 +356,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/1905.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.35,
-      "head_height_factor": 1.25
+      "head_height_factor": 1.25,
+      "applied_migration": 58
     },
     {
       "item_id": 1908,
       "name": "Cải trang Heles",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/heles-costume-1908-v2.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "1908",
         "TYPE": "5",
@@ -421,15 +426,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/1908.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.15,
-      "head_height_factor": 1.15
+      "head_height_factor": 1.15,
+      "applied_migration": 58
     },
     {
       "item_id": 1911,
       "name": "Cải trang Rumsshi",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/rumsshi-costume-1911.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "1911",
         "TYPE": "5",
@@ -490,15 +496,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/1911.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.35,
-      "head_height_factor": 1.25
+      "head_height_factor": 1.25,
+      "applied_migration": 58
     },
     {
       "item_id": 1912,
       "name": "Cải trang Mosco",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/mosco-costume-1912.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "1912",
         "TYPE": "5",
@@ -559,15 +566,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/1912.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.35,
-      "head_height_factor": 1.25
+      "head_height_factor": 1.25,
+      "applied_migration": 58
     },
     {
       "item_id": 1991,
       "name": "Thủy Thủ Mặt Trăng",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/sailor-moon-costume-1991-v2.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "1991",
         "TYPE": "5",
@@ -629,15 +637,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/1991.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.15,
-      "head_height_factor": 1.15
+      "head_height_factor": 1.15,
+      "applied_migration": 58
     },
     {
       "item_id": 2047,
       "name": "Cải trang Kamin",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/kamin-costume-2047.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "2047",
         "TYPE": "5",
@@ -698,15 +707,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/2047.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.15,
-      "head_height_factor": 1.15
+      "head_height_factor": 1.15,
+      "applied_migration": 58
     },
     {
       "item_id": 2063,
       "name": "Cải trang Belmod",
       "kind": "costume",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/belmod-costume-2063.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "2063",
         "TYPE": "5",
@@ -767,15 +777,16 @@
       "native_parts_file": "tools/part-editor/artwork/asset-review-20261201/native-parts/2063.png",
       "native_template": "tools/part-editor/artwork/asset-review-20261201/native-parts/native-pose-template.json",
       "head_width_factor": 1.15,
-      "head_height_factor": 1.15
+      "head_height_factor": 1.15,
+      "applied_migration": 58
     },
     {
       "item_id": 2055,
       "name": "Thú Lửa",
       "kind": "pet",
       "file": "Server/target/admin-other-icon-audit/online/nuhoangcodon99/Nro-unity/nro/data/girlkun/icon/x4/15046.png",
-      "provenance": "compatible_sourced_artwork_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "compatible_sourced_artwork",
+      "runtime_installed": true,
       "before": {
         "id": "2055",
         "TYPE": "72",
@@ -795,15 +806,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "source_name": "Phi Phoai",
-      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15046.png"
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15046.png",
+      "applied_migration": 58
     },
     {
       "item_id": 2056,
       "name": "Thú Băng",
       "kind": "pet",
       "file": "Server/target/admin-other-icon-audit/online/nuhoangcodon99/Nro-unity/nro/data/girlkun/icon/x4/15044.png",
-      "provenance": "compatible_sourced_artwork_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "compatible_sourced_artwork",
+      "runtime_installed": true,
       "before": {
         "id": "2056",
         "TYPE": "72",
@@ -823,15 +835,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "source_name": "Elquines",
-      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15044.png"
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15044.png",
+      "applied_migration": 58
     },
     {
       "item_id": 2057,
       "name": "Rừng Xanh",
       "kind": "pet",
       "file": "Server/target/admin-other-icon-audit/online/nuhoangcodon99/Nro-unity/nro/data/girlkun/icon/x4/15055.png",
-      "provenance": "compatible_sourced_artwork_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "compatible_sourced_artwork",
+      "runtime_installed": true,
       "before": {
         "id": "2057",
         "TYPE": "72",
@@ -851,15 +864,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "source_name": "Dreamlet",
-      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15055.png"
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15055.png",
+      "applied_migration": 58
     },
     {
       "item_id": 2058,
       "name": "Chiến Binh",
       "kind": "pet",
       "file": "Server/target/admin-other-icon-audit/online/nuhoangcodon99/Nro-unity/nro/data/girlkun/icon/x4/15041.png",
-      "provenance": "compatible_sourced_artwork_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "compatible_sourced_artwork",
+      "runtime_installed": true,
       "before": {
         "id": "2058",
         "TYPE": "72",
@@ -879,15 +893,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "source_name": "Odium",
-      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15041.png"
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15041.png",
+      "applied_migration": 58
     },
     {
       "item_id": 2060,
       "name": "Phượng Hoàng Lửa",
       "kind": "pet",
       "file": "Server/target/admin-other-icon-audit/online/nuhoangcodon99/Nro-unity/nro/data/girlkun/icon/x4/15059.png",
-      "provenance": "compatible_sourced_artwork_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "compatible_sourced_artwork",
+      "runtime_installed": true,
       "before": {
         "id": "2060",
         "TYPE": "72",
@@ -907,15 +922,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "source_name": "Firenix",
-      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15059.png"
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/15059.png",
+      "applied_migration": 58
     },
     {
       "item_id": 2097,
       "name": "Dragon",
       "kind": "pet",
       "file": "Server/target/admin-other-icon-audit/online/nuhoangcodon99/Nro-unity/nro/data/girlkun/icon/x4/20626.png",
-      "provenance": "compatible_sourced_artwork_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "compatible_sourced_artwork",
+      "runtime_installed": true,
       "before": {
         "id": "2097",
         "TYPE": "72",
@@ -935,15 +951,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "source_name": "Linh thú",
-      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/20626.png"
+      "source_url": "https://raw.githubusercontent.com/nuhoangcodon99/Nro-unity/5931563ac1ef670bedb3f7562c6870c23425e130/nro/data/girlkun/icon/x4/20626.png",
+      "applied_migration": 58
     },
     {
       "item_id": 2071,
       "name": "Dragon Rider",
       "kind": "pet",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/dragon-rider-2071-clean.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "2071",
         "TYPE": "72",
@@ -962,15 +979,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "sprite_limit_width": 65,
-      "sprite_limit_height": 60
+      "sprite_limit_height": 60,
+      "applied_migration": 58
     },
     {
       "item_id": 2073,
       "name": "Devil (Red)",
       "kind": "pet",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/devil-red-2073.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "2073",
         "TYPE": "72",
@@ -989,15 +1007,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "sprite_limit_width": 65,
-      "sprite_limit_height": 60
+      "sprite_limit_height": 60,
+      "applied_migration": 58
     },
     {
       "item_id": 2074,
       "name": "Devil (Pure)",
       "kind": "pet",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/devil-pure-2074.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "2074",
         "TYPE": "72",
@@ -1016,15 +1035,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "sprite_limit_width": 65,
-      "sprite_limit_height": 60
+      "sprite_limit_height": 60,
+      "applied_migration": 58
     },
     {
       "item_id": 3087,
       "name": "Tử Điểu",
       "kind": "pet",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/death-bird-3087.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "3087",
         "TYPE": "72",
@@ -1043,15 +1063,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "sprite_limit_width": 65,
-      "sprite_limit_height": 60
+      "sprite_limit_height": 60,
+      "applied_migration": 58
     },
     {
       "item_id": 3088,
       "name": "Angel Rose",
       "kind": "pet",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/angel-rose-3088.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "3088",
         "TYPE": "72",
@@ -1070,15 +1091,16 @@
       "logical_width": 75,
       "logical_height": 75,
       "sprite_limit_width": 65,
-      "sprite_limit_height": 60
+      "sprite_limit_height": 60,
+      "applied_migration": 58
     },
     {
       "item_id": 1258,
       "name": "Hồn Ma Fide",
       "kind": "back",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/frieza-ghost-1258.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "1258",
         "TYPE": "11",
@@ -1107,15 +1129,16 @@
       "logical_width": 48,
       "logical_height": 52,
       "sprite_limit_width": 38,
-      "sprite_limit_height": 44
+      "sprite_limit_height": 44,
+      "applied_migration": 58
     },
     {
       "item_id": 2018,
       "name": "Vé Đổi Kẹo",
       "kind": "icon",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/candy-voucher-2018.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "2018",
         "TYPE": "27",
@@ -1131,15 +1154,16 @@
       "rows": 1,
       "icon_id": 32716,
       "logical_width": 24,
-      "logical_height": 24
+      "logical_height": 24,
+      "applied_migration": 58
     },
     {
       "item_id": 2080,
       "name": "Cá tiên tri",
       "kind": "icon",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/oracle-fish-2080.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "2080",
         "TYPE": "27",
@@ -1155,15 +1179,16 @@
       "rows": 1,
       "icon_id": 32717,
       "logical_width": 24,
-      "logical_height": 24
+      "logical_height": 24,
+      "applied_migration": 58
     },
     {
       "item_id": 2090,
       "name": "Trứng Linh Thú",
       "kind": "icon",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/spirit-beast-egg-2090.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "2090",
         "TYPE": "27",
@@ -1179,15 +1204,16 @@
       "rows": 1,
       "icon_id": 32718,
       "logical_width": 24,
-      "logical_height": 24
+      "logical_height": 24,
+      "applied_migration": 58
     },
     {
       "item_id": 3079,
       "name": "Bánh Quy Halloween",
       "kind": "icon",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/halloween-cookie-3079.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "3079",
         "TYPE": "27",
@@ -1203,15 +1229,16 @@
       "rows": 1,
       "icon_id": 32719,
       "logical_width": 24,
-      "logical_height": 24
+      "logical_height": 24,
+      "applied_migration": 58
     },
     {
       "item_id": 1308,
       "name": "Danh hiệu đại gia check var",
       "kind": "title",
       "file": "tools/part-editor/artwork/asset-review-20261201/remaining/rich-check-var-title-1308.png",
-      "provenance": "new_generated_design_pending_user_review",
-      "runtime_installed": false,
+      "provenance": "new_generated_design",
+      "runtime_installed": true,
       "before": {
         "id": "1308",
         "TYPE": "39",
@@ -1228,7 +1255,8 @@
       "icon_id": 32720,
       "effect_id": 221,
       "logical_width": 120,
-      "logical_height": 32
+      "logical_height": 32,
+      "applied_migration": 58
     },
     {
       "item_id": 1298,
@@ -1236,7 +1264,7 @@
       "kind": "title",
       "file": "Server/target/admin-other-icon-audit/online/baodubaiiii/NgocRongOnline_Data/Effect/x4/Image/ImageEffect_223_0.png",
       "provenance": "exact_named_source_title",
-      "runtime_installed": false,
+      "runtime_installed": true,
       "before": {
         "id": "1298",
         "TYPE": "11",
@@ -1260,7 +1288,8 @@
         "before": 11,
         "after": 39,
         "reason": "Source names Nông dân chăm chỉ as a title; current record incorrectly uses the back-accessory slot."
-      }
+      },
+      "applied_migration": 57
     }
   ],
   "new_image_ids": [
@@ -1654,5 +1683,7 @@
     32720
   ],
   "new_part_count": 33,
-  "native_parts_required": true
+  "native_parts_required": true,
+  "migration": 58,
+  "native_client_evidence": "Server/target/asset-review-20261201/native-part-v58.json"
 }
