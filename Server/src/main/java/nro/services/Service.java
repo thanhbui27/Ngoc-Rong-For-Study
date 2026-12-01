@@ -793,7 +793,7 @@ public class Service {
                 }
             } else if (text.startsWith("m")) {
                 try {
-                    int mapId = Integer.parseInt(text.replace("m", ""));
+                    int mapId = Integer.parseInt(text.substring(1).replace('_', ' ').trim());
                     Zone zone = MapService.gI().getZoneJoinByMapIdAndZoneId(player, mapId, 0);
                     if (zone != null) {
                         player.location.x = 500;
@@ -803,11 +803,13 @@ public class Service {
                         zone.mapInfo(player);
                         player.zone.loadAnotherToMe(player);
                         player.zone.load_Me_To_Another(player);
+                    } else {
+                        sendThongBaoOK(player, "Map #" + mapId + " chưa được nạp trên server.");
                     }
                     return;
                 } catch (Exception e) {
 
-                    Service.gI().sendThongBaoOK(player, "Cú pháp: m_MapId ( _ là dấu cách )");
+                    Service.gI().sendThongBaoOK(player, "Cú pháp: m181, m 181 hoặc m_181.");
                 }
             }
         }
