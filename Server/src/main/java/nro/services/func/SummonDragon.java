@@ -79,6 +79,27 @@ public class SummonDragon {
 
     public static final String[] BLACK_SHENRON_WISHES = new String[]{"Điều\nước 1", "Điều\nước 2", "Điều\nước 3",
         "Điều\nước 4", "Điều\nước 5"};
+    public static final String[] BLACK_SHENRON_WISHES_WITH_PET_SKILL5 = new String[]{"Điều\nước 1", "Điều\nước 2",
+        "Điều\nước 3", "Điều\nước 4", "Điều\nước 5", "Nâng cấp\nchiêu 5\nđệ tử"};
+
+    public static boolean canWishUpgradePetSkill5(Player pl) {
+        return pl != null && pl.pet != null && pl.pet.isGen2
+                && pl.pet.playerSkill != null && pl.pet.playerSkill.skills.size() >= 5
+                && pl.pet.playerSkill.skills.get(4) != null
+                && pl.pet.playerSkill.skills.get(4).skillId != -1
+                && pl.pet.playerSkill.skills.get(4).point < nro.models.player.Pet.GEN2_SKILL5_MAX_LEVEL;
+    }
+
+    public static String[] getBlackShenronWishes(Player pl) {
+        return canWishUpgradePetSkill5(pl) ? BLACK_SHENRON_WISHES_WITH_PET_SKILL5 : BLACK_SHENRON_WISHES;
+    }
+
+    public static String getBlackShenronSay(Player pl) {
+        if (canWishUpgradePetSkill5(pl)) {
+            return BLACK_SHENRON_SAY + "\n 6) Nâng cấp chiêu 5 đệ tử (+1 cấp, tối đa cấp 3)";
+        }
+        return BLACK_SHENRON_SAY;
+    }
     // -----------------------------------------------------------------------------
     public static final String ICE_SHENRON_SAY = "Ta sẽ ban cho người 1 điều ước, ngươi có 5 phút, hãy suy nghĩ thật kỹ trước khi quyết định"
             + "\n 1) Cải trang chichi noel chỉ số SĐ: 20-35%, HP: 12%, KI: 25%, SĐCM: 10-35%, Kháng Lạnh."
@@ -178,6 +199,7 @@ public class SummonDragon {
                 }
             }
         });
+        this.update.setDaemon(true);
         this.active();
     }
 
@@ -361,8 +383,8 @@ public class SummonDragon {
                 NpcService.gI().createMenuRongThieng(pl, ConstNpc.SHENRON_3, SHENRON_SAY, SHENRON_3_STARS_WHISHES);
                 break;
             case (byte) NGOC_RONG_SIEU_CAP:
-                NpcService.gI().createMenuRongThieng(pl, ConstNpc.BLACK_SHENRON, BLACK_SHENRON_SAY,
-                        BLACK_SHENRON_WISHES);
+                NpcService.gI().createMenuRongThieng(pl, ConstNpc.BLACK_SHENRON, getBlackShenronSay(pl),
+                        getBlackShenronWishes(pl));
                 break;
             case (byte) 925:
                 NpcService.gI().createMenuRongThieng(pl, ConstNpc.ICE_SHENRON, ICE_SHENRON_SAY, ICE_SHENRON_WISHES);
@@ -784,6 +806,21 @@ public class SummonDragon {
                             return;
                         }
                         break;
+                    case 5:
+                        if (canWishUpgradePetSkill5(playerSummonShenron)
+                                && nro.utils.SkillUtil.upSkillPet5(playerSummonShenron.pet.playerSkill.skills)) {
+                            Service.getInstance().showInfoPet(playerSummonShenron);
+                            Service.getInstance().sendThongBao(playerSummonShenron,
+                                    "Nâng cấp chiêu 5 đệ tử lên cấp "
+                                            + playerSummonShenron.pet.playerSkill.skills.get(4).point
+                                            + " thành công!");
+                        } else {
+                            Service.getInstance().sendThongBao(playerSummonShenron,
+                                    "Đệ tử chưa mở chiêu 5 hoặc chiêu 5 đã đạt cấp tối đa (cấp 3)");
+                            reOpenShenronWishes(playerSummonShenron);
+                            return;
+                        }
+                        break;
                 }
                 break;
             case ConstNpc.ICE_SHENRON:
@@ -860,7 +897,12 @@ public class SummonDragon {
                 wish = SHENRON_3_STARS_WHISHES[select];
                 break;
             case ConstNpc.BLACK_SHENRON:
-                wish = BLACK_SHENRON_WISHES[select];
+                String[] blackWishes = getBlackShenronWishes(pl);
+                if (select < 0 || select >= blackWishes.length) {
+                    reOpenShenronWishes(pl);
+                    return;
+                }
+                wish = blackWishes[select];
                 break;
             case ConstNpc.ICE_SHENRON:
                 wish = ICE_SHENRON_WISHES[select];
@@ -884,8 +926,8 @@ public class SummonDragon {
                 NpcService.gI().createMenuRongThieng(pl, ConstNpc.SHENRON_3, SHENRON_SAY, SHENRON_3_STARS_WHISHES);
                 break;
             case ConstNpc.BLACK_SHENRON:
-                NpcService.gI().createMenuRongThieng(pl, ConstNpc.BLACK_SHENRON, BLACK_SHENRON_SAY,
-                        BLACK_SHENRON_WISHES);
+                NpcService.gI().createMenuRongThieng(pl, ConstNpc.BLACK_SHENRON, getBlackShenronSay(pl),
+                        getBlackShenronWishes(pl));
                 break;
             case ConstNpc.ICE_SHENRON:
                 NpcService.gI().createMenuRongThieng(pl, ConstNpc.ICE_SHENRON, ICE_SHENRON_SAY, ICE_SHENRON_WISHES);

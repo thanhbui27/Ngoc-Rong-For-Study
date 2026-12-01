@@ -518,6 +518,11 @@ public class GodGK {
                         timeBiNgo = Integer.parseInt(dataArray.get(15).toString());
                     }
                     // BiNgo
+                    int timeKilisBoost = 0;
+                    if (dataArray.size() >= 17) {
+                        timeKilisBoost = Math.min(ItemTime.TIME_KILIS_BOOST_MAX,
+                                Math.max(0, Integer.parseInt(dataArray.get(16).toString())));
+                    }
                     
                     player.itemTime.lastTimeBoHuyet = System.currentTimeMillis() - (ItemTime.TIME_ITEM - timeBoHuyet);
                     player.itemTime.lastTimeBoKhi = System.currentTimeMillis() - (ItemTime.TIME_ITEM - timeBoKhi);
@@ -556,6 +561,9 @@ public class GodGK {
                     player.effectSkill.isBiNgo = timeBiNgo != 0;
                     player.effectSkill.lastBiNgo = System.currentTimeMillis() - (30_000 - timeBiNgo);
                     // BiNgo
+                    player.itemTime.isUseKilisBoost = timeKilisBoost > 0;
+                    player.itemTime.timeKilisBoost = timeKilisBoost;
+                    player.itemTime.lastTimeKilisBoost = System.currentTimeMillis();
                     
                     dataArray.clear();
 
@@ -775,6 +783,8 @@ public class GodGK {
                         pet.isBillNhi = Byte.parseByte(String.valueOf(dataObject.get("is_BillNhi"))) == 1;
                         pet.isFideTrau = Byte.parseByte(String.valueOf(dataObject.get("is_FideTrau"))) == 1;
                         pet.isSuperPicolo = Byte.parseByte(String.valueOf(dataObject.get("is_SuperPicolo"))) == 1;
+                        pet.isGen2 = dataObject.get("is_gen2") != null
+                                && Byte.parseByte(String.valueOf(dataObject.get("is_gen2"))) == 1;
                         pet.name = String.valueOf(dataObject.get("name"));
                         player.fusion.typeFusion = Byte.parseByte(String.valueOf(dataObject.get("type_fusion")));
                         player.fusion.lastTimeFusion = System.currentTimeMillis()
@@ -821,6 +831,18 @@ public class GodGK {
                             }
                             pet.inventory.itemsBody.add(item);
                         }
+                        if (pet.isGen2) {
+                            while (pet.inventory.itemsBody.size() < Pet.GEN2_BODY_SLOTS) {
+                                pet.inventory.itemsBody.add(ItemService.gI().createItemNull());
+                            }
+                            Item petSlot = pet.inventory.itemsBody.get(Pet.GEN2_SLOT_PET);
+                            if (petSlot.isNotNullItem() && petSlot.template.type == 72) {
+                                PetFollow petFollow = PetFollowManager.gI().findByID(petSlot.getId());
+                                if (petFollow != null) {
+                                    pet.setPetFollow(petFollow);
+                                }
+                            }
+                        }
 
                         // data skills
                         dataArray = (JSONArray) jv.parse(rs.getString("pet_skill"));
@@ -842,6 +864,11 @@ public class GodGK {
                                     break;
                             }
                             pet.playerSkill.skills.add(skill);
+                        }
+                        if (pet.isGen2) {
+                            while (pet.playerSkill.skills.size() < 5) {
+                                pet.playerSkill.skills.add(SkillUtil.createEmptySkill());
+                            }
                         }
                         pet.nPoint.hp = hp;
                         pet.nPoint.mp = mp;

@@ -28,6 +28,9 @@ public class ItemTime {
     public static final int TIME_EAT_MEAL = 600000;
 
     public static final int TIME_DANH_NHAN_BAN = 300000;
+    public static final int TIME_KILIS_BOOST_STEP = 600000; // 10 minutes
+    public static final int TIME_KILIS_BOOST_MAX = 3600000; // 60 minutes cap
+    public static final int KILIS_BOOST_GEM_COST = 5;
 
     private Player player;
     public boolean isUseBoHuyet2;
@@ -71,6 +74,25 @@ public class ItemTime {
     public boolean isDanhNhanBan;
     public boolean doneDanhNhanBan = false;
     public long lasttimeDanhNhanBan;
+
+    public boolean isUseKilisBoost;
+    public long lastTimeKilisBoost;
+    public int timeKilisBoost;
+
+    public long getKilisBoostRemainingMs(long now) {
+        if (!isUseKilisBoost || timeKilisBoost <= 0) {
+            return 0L;
+        }
+        return Math.max(0L, timeKilisBoost - (now - lastTimeKilisBoost));
+    }
+
+    public boolean hasActiveKilisBoost(long now) {
+        return getKilisBoostRemainingMs(now) > 0L;
+    }
+
+    public boolean hasActiveTDLT(long now) {
+        return isUseTDLT && timeTDLT > 0 && (timeTDLT - (now - lastTimeUseTDLT)) > 0L;
+    }
 
     public ItemTime(Player player) {
         this.player = player;
@@ -163,6 +185,12 @@ public class ItemTime {
                 if (Util.canDoWithTime(lastTimeUseTDLT, timeTDLT)) {
                     this.isUseTDLT = false;
                     ItemTimeService.gI().sendCanAutoPlay(this.player);
+                }
+            }
+            if (isUseKilisBoost) {
+                if (Util.canDoWithTime(lastTimeKilisBoost, timeKilisBoost)) {
+                    this.isUseKilisBoost = false;
+                    this.timeKilisBoost = 0;
                 }
             }
             if (isUseBanhChung) {

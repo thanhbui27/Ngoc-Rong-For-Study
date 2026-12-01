@@ -314,7 +314,9 @@ public class PlayerService {
             ds.writeInt((int) player.id);
             ds.writeByte(type);
             if (type == 1) {
-                if (player.inventory.itemsBody.get(10).isNotNullItem()) {
+                int petSlot = player.isPet ? nro.models.player.Pet.GEN2_SLOT_PET : 10;
+                if (player.inventory != null && player.inventory.itemsBody.size() > petSlot
+                        && player.inventory.itemsBody.get(petSlot).isNotNullItem()) {
                     ds.writeShort(pet.getIconID());
                 } else {
                     ds.writeShort(0);

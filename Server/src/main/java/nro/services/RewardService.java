@@ -250,6 +250,12 @@ public class RewardService {
                             list.add(itemMap);
                         }
                     }
+                    if (mob instanceof nro.models.mob.Hirudegarn hirudegarn) {
+                        nro.server.GameConfig cfg = nro.server.Manager.gI().getGameConfig();
+                        int num = cfg != null ? cfg.getHirudegarnBottleDropNumerator() : 1;
+                        int den = cfg != null ? cfg.getHirudegarnBottleDropDenominator() : 10;
+                        list.addAll(rollHirudegarnBottleRewards(hirudegarn, player, x, yEnd, num, den));
+                    }
                 }
 
                 if (mapid >= 169 && mapid <= 171) {
@@ -387,6 +393,45 @@ public class RewardService {
     static int applyGoldBonus(Player player, int quantity) {
         long bonus = Math.max(0, player.nPoint.tlGold) + (player.setClothes.gohan >= 5 ? 50L : 0L);
         return (int) Math.max(0, Math.min(Integer.MAX_VALUE, quantity + (long) quantity * bonus / 100L));
+    }
+
+    /**
+     * Rolls Kilis energy bottles on Hirudegarn's final phase defeat (phase 2 -> 3)
+     * across eligible participating human players in the zone. Drop probability
+     * comes from local server config (TeaMobi exact rate is unverified).
+     */
+    public List<ItemMap> rollHirudegarnBottleRewards(nro.models.mob.Hirudegarn hirudegarn, Player killer,
+            int x, int yEnd, int numerator, int denominator) {
+        List<ItemMap> bottles = new ArrayList<>();
+        if (hirudegarn == null || hirudegarn.zone == null || hirudegarn.getSys() != 2
+                || numerator <= 0 || denominator <= 0) {
+            return bottles;
+        }
+        java.util.LinkedHashSet<Long> candidateIds = new java.util.LinkedHashSet<>(hirudegarn.getParticipantIds());
+        if (killer != null) {
+            Player killerOwner = killer.isPet ? ((nro.models.player.Pet) killer).master : killer;
+            if (killerOwner != null && !killerOwner.isBoss && !killerOwner.isMiniPet) {
+                candidateIds.add(killerOwner.id);
+            }
+        }
+        List<Player> zonePlayers = hirudegarn.zone.getHumanoids();
+        for (Player participant : zonePlayers) {
+            if (participant == null || participant.isPet || participant.isBoss || participant.isMiniPet
+                    || !candidateIds.contains(participant.id)) {
+                continue;
+            }
+            if (!PetService.gI().isEligibleForDisciple2(participant)) {
+                continue;
+            }
+            if (Util.isTrue(numerator, denominator)) {
+                ItemMap bottleMap = new ItemMap(hirudegarn.zone, ConstItem.BINH_HUT_NANG_LUONG, 1,
+                        x + Util.nextInt(-30, 30), yEnd, participant.id);
+                bottleMap.options.add(new ItemOption(ConstItem.OPTION_KILIS, 0));
+                bottleMap.options.add(new ItemOption(30, 0));
+                bottles.add(bottleMap);
+            }
+        }
+        return bottles;
     }
 
     // chỉ số cơ bản: hp, ki, hồi phục, sđ, crit

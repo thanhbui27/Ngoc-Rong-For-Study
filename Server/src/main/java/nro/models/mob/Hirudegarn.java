@@ -6,6 +6,7 @@
 package nro.models.mob;
 
 import nro.consts.Cmd;
+import nro.models.player.Pet;
 import nro.models.player.Player;
 import nro.server.io.Message;
 import nro.services.MobService;
@@ -15,7 +16,10 @@ import nro.utils.Util;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -27,10 +31,24 @@ public class Hirudegarn extends BigBoss {
 
     private byte type;
     private long lastTimeMove;
+    private final Set<Long> participantIds = ConcurrentHashMap.newKeySet();
 
     public Hirudegarn(Mob mob) {
         super(mob);
         this.point.dame = 900000;
+    }
+
+    public Set<Long> getParticipantIds() {
+        return Collections.unmodifiableSet(participantIds);
+    }
+
+    public void resetFight() {
+        this.type = 0;
+        this.participantIds.clear();
+    }
+
+    public void setSysForTest(byte phase) {
+        this.type = phase;
     }
 
     @Override
@@ -205,6 +223,12 @@ public class Hirudegarn extends BigBoss {
 
     @Override
     public synchronized void injured(Player plAtt, int damage, boolean dieWhenHpFull) {
+        if (plAtt != null && damage > 0 && !isDie()) {
+            Player owner = plAtt.isPet ? ((Pet) plAtt).master : plAtt;
+            if (owner != null && !owner.isBoss && !owner.isMiniPet) {
+                participantIds.add(owner.id);
+            }
+        }
         damage /= 2;
         int max = this.point.hp / ((this.type + 1) * 20);
         if (max <= 0) {

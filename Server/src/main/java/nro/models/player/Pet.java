@@ -2,8 +2,12 @@ package nro.models.player;
 
 import nro.consts.ConstPlayer;
 import nro.models.item.CaiTrang;
+import nro.models.item.FlagBag;
+import nro.models.item.Item;
+import nro.models.item.VisualEquipment;
 import nro.models.mob.Mob;
 import nro.models.skill.Skill;
+import nro.models.skill.SkillNotFocus;
 import nro.server.Manager;
 import nro.server.io.Message;
 import nro.services.*;
@@ -22,6 +26,19 @@ public class Pet extends Player {
 
     private static final short[][] PET_ID = { { 285, 286, 287 }, { 288, 289, 290 }, { 282, 283, 284 },
             { 304, 305, 303 } };
+
+    public static final int GEN2_BODY_SLOTS = 9;
+    public static final int GEN2_SLOT_BACK = 6;
+    public static final int GEN2_SLOT_PET = 7;
+    public static final int GEN2_SLOT_MOUNT = 8;
+    public static final long GEN2_EXCHANGE_POWER = 40_000_000_000L;
+    public static final long GEN2_SKILL5_POWER = 60_000_000_000L;
+    public static final int GEN2_SKILL5_MAX_LEVEL = 3;
+    private static final short[][] GEN2_PARTS = {
+            { 946, 947, 948 }, // Earth: Uub
+            { 876, 877, 878 }, // Namek: Kid Jiren
+            { 1378, 1379, 1380 } // Saiyan: Kid Beer
+    };
 
     public static final byte FOLLOW = 0;
     public static final byte PROTECT = 1;
@@ -45,7 +62,13 @@ public class Pet extends Player {
 
     public boolean isSuperPicolo;
 
+    public boolean isGen2;
+
     public boolean isTransform;
+
+    public boolean isNormalPet() {
+        return !isMabu && !isBulo && !isCellBao && !isBillNhi && !isFideTrau && !isSuperPicolo && !isGen2;
+    }
 
     public long lastTimeDie;
 
@@ -302,7 +325,7 @@ public class Pet extends Player {
                 case FOLLOW -> {
                 }
                 case PROTECT, ATTACK -> {
-                    if (useSkill3() || useSkill4()) {
+                    if (useSkill3() || useSkill4() || useSkill5()) {
                         break;
                     }
                     mobAttack = findMobAttack();
@@ -523,6 +546,55 @@ public class Pet extends Player {
         }
     }
 
+    boolean useSkill5() {
+        try {
+            if (!this.isGen2 || this.playerSkill == null || this.playerSkill.skills.size() < 5) {
+                return false;
+            }
+            Skill skill5 = getSkill(5);
+            if (!(skill5 instanceof SkillNotFocus snf) || skill5.skillId == -1 || skill5.template == null) {
+                return false;
+            }
+            this.playerSkill.skillSelect = skill5;
+            if (!SkillService.gI().canUseSkillWithCooldown(this)) {
+                return false;
+            }
+            mobAttack = findMobAttack();
+            int targetX;
+            int targetY;
+            if (mobAttack != null && !mobAttack.isDie()) {
+                targetX = mobAttack.location.x;
+                targetY = mobAttack.location.y;
+            } else if (angry && playerAttack != null && !playerAttack.isDie()
+                    && SkillService.gI().canAttackPlayer(this, playerAttack)
+                    && Util.getDistance(this, playerAttack) <= ARANGE_CAN_ATTACK) {
+                targetX = playerAttack.location.x;
+                targetY = playerAttack.location.y;
+            } else {
+                return false;
+            }
+            if (!SkillService.gI().canUseSkillWithMana(this)) {
+                askPea();
+                return false;
+            }
+            int skillRange = Math.max(80, snf.getRange());
+            int dx = Math.abs(targetX - this.location.x);
+            int dy = Math.abs(targetY - this.location.y);
+            int allowedDy = Math.max(40, snf.dy);
+            if (dx > skillRange || dy > allowedDy) {
+                int standX = targetX + (this.location.x <= targetX ? -Math.min(60, skillRange / 2) : Math.min(60, skillRange / 2));
+                PlayerService.gI().playerMove(this, Math.max(0, standX), targetY);
+            }
+            byte dir = (byte) (targetX >= this.location.x ? 1 : -1);
+            SkillService.gI().useSKillNotFocus(this, skill5.template.id,
+                    (short) this.location.x, (short) this.location.y, dir,
+                    (short) targetX, (short) targetY);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private long lastTimeIncreasePoint;
 
     private void increasePoint() {
@@ -593,7 +665,9 @@ public class Pet extends Player {
         }
         if (this.isFideTrau) {
             return 1381;
-
+        }
+        if (this.isGen2) {
+            return GEN2_PARTS[Math.max(0, Math.min(2, this.gender))][0];
         } else {
             return PET_ID[3][this.gender];
         }
@@ -622,6 +696,9 @@ public class Pet extends Player {
             if (ct != null) {
                 return (short) ((short) ct.getID()[0] != -1 ? ct.getID()[0] : inventory.itemsBody.get(5).template.part);
             }
+        }
+        if (this.isGen2) {
+            return GEN2_PARTS[Math.max(0, Math.min(2, this.gender))][0];
         }
         if (this.nPoint.power < 1500000) {
             return PET_ID[this.gender][0];
@@ -653,6 +730,9 @@ public class Pet extends Player {
             if (ct != null && ct.getID()[1] != -1) {
                 return (short) ct.getID()[1];
             }
+        }
+        if (this.isGen2) {
+            return GEN2_PARTS[Math.max(0, Math.min(2, this.gender))][1];
         }
         if (inventory.itemsBody.get(0).isNotNullItem()) {
             return inventory.itemsBody.get(0).template.part;
@@ -688,6 +768,9 @@ public class Pet extends Player {
                 return (short) ct.getID()[2];
             }
         }
+        if (this.isGen2) {
+            return GEN2_PARTS[Math.max(0, Math.min(2, this.gender))][2];
+        }
         if (inventory.itemsBody.get(1).isNotNullItem()) {
             return inventory.itemsBody.get(1).template.part;
         }
@@ -697,6 +780,34 @@ public class Pet extends Player {
         } else {
             return (short) (gender == ConstPlayer.NAMEC ? 60 : 58);
         }
+    }
+
+    @Override
+    public short getFlagBag() {
+        if (this.isGen2 && inventory != null && inventory.itemsBody.size() > GEN2_SLOT_BACK) {
+            Item item = inventory.itemsBody.get(GEN2_SLOT_BACK);
+            if (item != null && item.isNotNullItem()) {
+                FlagBag flag = FlagBagService.gI().forItem(item.template);
+                if (flag != null) {
+                    return (short) flag.id;
+                }
+            }
+        }
+        return -1;
+    }
+
+    @Override
+    public short getMount() {
+        if (this.isGen2 && inventory != null && inventory.itemsBody.size() > GEN2_SLOT_MOUNT) {
+            Item item = inventory.itemsBody.get(GEN2_SLOT_MOUNT);
+            if (item != null && item.isNotNullItem()) {
+                short mount = VisualEquipment.mount(item.template, gender, VisualEquipment::mountImages);
+                if (mount >= 0) {
+                    return mount;
+                }
+            }
+        }
+        return -1;
     }
 
     private Mob findMobAttack() {
@@ -715,7 +826,7 @@ public class Pet extends Player {
         return mobAtt;
     }
 
-    private void updatePower() {
+    public void updatePower() {
         if (this.playerSkill != null) {
             switch (this.playerSkill.getSizeSkill()) {
                 case 1:
@@ -731,6 +842,12 @@ public class Pet extends Player {
                 case 3:
                     if (this.nPoint.power >= 20000000000L) {
                         openSkill4();
+                    }
+                    break;
+                case 4:
+                    if (this.isGen2 && this.playerSkill.skills.size() >= 5
+                            && this.nPoint.power >= GEN2_SKILL5_POWER) {
+                        openSkill5();
                     }
                     break;
             }
@@ -787,6 +904,23 @@ public class Pet extends Player {
             skill = SkillUtil.createSkill(Skill.KHIEN_NANG_LUONG, 1);
         }
         this.playerSkill.skills.set(3, skill);
+    }
+
+    public void openSkill5() {
+        if (!this.isGen2 || this.playerSkill == null || this.playerSkill.skills.size() < 5) {
+            return;
+        }
+        // Observed TeaMobi skill-5 pool; exact per-skill probabilities are unverified
+        // so uniform selection is used as a temporary default.
+        byte[] pool = { Skill.SUPER_KAME, Skill.SUPER_ANTOMIC, Skill.MAFUBA };
+        byte chosen = pool[Util.nextInt(0, pool.length - 1)];
+        Skill skill = SkillUtil.createSkill(chosen, 1);
+        this.playerSkill.skills.set(4, skill);
+        if (this.master != null) {
+            Service.getInstance().showInfoPet(this.master);
+            Service.getInstance().chatJustForMe(this.master, this,
+                    "Con đã học được kỹ năng " + skill.template.name + "!");
+        }
     }
 
     private Skill getSkill(int indexSkill) {

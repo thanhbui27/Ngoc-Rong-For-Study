@@ -123,4 +123,23 @@ TeaMobi defaults (e.g. 20% drop chance or a 20% stat conversion).
   skills, and any changes since the recordings. Random does not prove uniform.
 - Skill-5 AI/targeting and equipment slot restrictions for the complete feature.
 
-No unverified random rates or stat formula have been enabled by this research.
+### Local implementation notes (V62)
+
+- Registered `Bình hút năng lượng` (`3118`, type 27, icon `15359`), `Đổi đệ tử 2`
+  (`3119`, type 27, icon `15767`, sold at Santa tab `Đặc biệt` for 1,000 gems),
+  and option `271` (`# Kilis`) without overwriting occupied/placeholder IDs (`1852`,
+  `1890`, option `253`).
+- Implemented the full flow: Hirudegarn final-phase participant drop, Ôsin
+  map 52 qualification & map 181 progress/guide/Kilis boost (5 gems/10m, max 60m,
+  x2 absorption probability only), Cađíc M Kilis absorption with TĐLT in map 181,
+  atomic full-bottle exchange (power -> 40B, base stats x1.3, potential preserved,
+  1.3x progression caps, no unverified fusion bonus), Gen2 `isGen2` flag & JSON
+  persistence, skill 5 unlock at 60B (`SUPER_KAME` / `SUPER_ANTOMIC` / `MAFUBA`)
+  with AI + Super Dragon upgrade to level 3, Gen2 back/pet/mount equipment slots,
+  and Santa reroll item.
+- Unverified TeaMobi parameters kept as explicit local configuration in
+  `Server/resources/config/game.properties` (not claimed as TeaMobi values):
+  `disciple2.hirudegarn.bottle.drop.{numerator,denominator}` (`1/10`),
+  `disciple2.kilis.absorb.{numerator,denominator}` (`1/100` per Cađíc M kill),
+  uniform 1/3 planet and skill-5 weights, and resetting power to 40B on Santa
+  reroll. Existing Hirudegarn schedule is preserved unchanged.

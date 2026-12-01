@@ -1166,12 +1166,14 @@ public class SkillService {
             ds.writeByte(20);
             ds.writeInt((int) player.id);// player id
             ds.writeShort(skillID);// skillId
-            ds.writeByte(player.gender == 0 ? 1 : player.gender == 1 ? 3 : 2);// typeFrame
+            byte typeFrame = (byte) (skillID == Skill.SUPER_KAME ? 1 : skillID == Skill.MAFUBA ? 3 : 2);
+            ds.writeByte(typeFrame);// typeFrame
             ds.writeByte(dir);// huong nhin
             ds.writeShort(timePre);// time su dung
             ds.writeByte(isFly);// isfly
             // ds.writeByte(3);//typepaint
-            if (player.inventory.itemsBody.get(7).isNotNullItem()) {
+            if (!player.isPet && player.inventory.itemsBody.size() > 7
+                    && player.inventory.itemsBody.get(7).isNotNullItem()) {
                 for (int b = 1; b < player.inventory.itemsBody.get(7).itemOptions.size(); b++) {
                     if (player.inventory.itemsBody.get(7).itemOptions.get(b).optionTemplate.id == 231) {
                         player.inventory.itemsBody.get(7).itemOptions.get(b).param -= 1;
@@ -1209,7 +1211,8 @@ public class SkillService {
             ds.writeShort(player.location.y);
             ds.writeShort(time);
             ds.writeShort(range);
-            if (player.inventory.itemsBody.get(7).isNotNullItem()) {
+            if (!player.isPet && player.inventory.itemsBody.size() > 7
+                    && player.inventory.itemsBody.get(7).isNotNullItem()) {
                 for (int a = 1; a < player.inventory.itemsBody.get(7).itemOptions.size(); a++) {
                     if (player.inventory.itemsBody.get(7).itemOptions.get(a).optionTemplate.id == 231) {
                         player.inventory.itemsBody.get(7).itemOptions.get(a).param -= 1;

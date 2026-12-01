@@ -1965,7 +1965,7 @@ public class Service {
                 msg.writer().writeByte(pl.pet.nPoint.crit); // crit
                 msg.writer().writeShort(pl.pet.nPoint.def); // def
                 int sizeSkill = pl.pet.playerSkill.skills.size();
-                msg.writer().writeByte(4); // counnt pet skill
+                msg.writer().writeByte(sizeSkill); // count pet skill
                 for (int i = 0; i < pl.pet.playerSkill.skills.size(); i++) {
                     if (pl.pet.playerSkill.skills.get(i).skillId != -1) {
                         msg.writer().writeShort(pl.pet.playerSkill.skills.get(i).skillId);

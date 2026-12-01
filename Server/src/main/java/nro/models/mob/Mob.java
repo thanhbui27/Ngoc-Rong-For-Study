@@ -113,6 +113,9 @@ public class Mob {
                         MobService.gI().dropItemTask(plAtt, this);
                         TaskService.gI().checkDoneTaskKillMob(plAtt, this);
                         TaskService.gI().checkDoneSideTaskKillMob(plAtt, this);
+                        if (this.tempId == ConstMob.CADIC_M) {
+                            nro.services.PetService.gI().tryAbsorbKilisOnKill(plAtt, this);
+                        }
                     }
                 } finally {
                     setDie();

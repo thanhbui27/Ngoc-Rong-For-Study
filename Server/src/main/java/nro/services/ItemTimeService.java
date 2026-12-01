@@ -7,6 +7,7 @@ import nro.consts.ConstAchive;
 import nro.consts.ConstPlayer;
 import nro.models.item.Item;
 import nro.models.item.ItemOption;
+import nro.models.item.ItemTime;
 //import nro.models.map.phoban.BanDoKhoBau;
 import nro.models.map.phoban.DoanhTrai;
 import nro.models.player.Fusion;
@@ -140,6 +141,41 @@ public class ItemTimeService {
             sendItemTime(player, 7057, (int) ((30_000 - (System.currentTimeMillis() - player.effectSkill.lastBiNgo)) / 1000));
         }
         // BiNgo
+        long kilisLeftMs = player.itemTime.getKilisBoostRemainingMs(System.currentTimeMillis());
+        if (kilisLeftMs > 0) {
+            sendItemTime(player, nro.consts.ConstItem.ICON_KILIS, (int) ((kilisLeftMs + 999) / 1000));
+        }
+    }
+
+    public boolean buyKilisBoost(Player player) {
+        if (player == null || player.inventory == null || player.itemTime == null) {
+            return false;
+        }
+        synchronized (player) {
+            long now = System.currentTimeMillis();
+            long remaining = player.itemTime.getKilisBoostRemainingMs(now);
+            if (remaining >= ItemTime.TIME_KILIS_BOOST_MAX) {
+                Service.getInstance().sendThongBao(player,
+                        "Bùa hút năng lượng đã đạt mức cộng dồn tối đa 60 phút");
+                return false;
+            }
+            if (player.inventory.gem < ItemTime.KILIS_BOOST_GEM_COST) {
+                Service.getInstance().sendThongBao(player,
+                        "Bạn không đủ " + ItemTime.KILIS_BOOST_GEM_COST + " ngọc xanh");
+                return false;
+            }
+            player.inventory.gem -= ItemTime.KILIS_BOOST_GEM_COST;
+            long updated = Math.min((long) ItemTime.TIME_KILIS_BOOST_MAX,
+                    remaining + ItemTime.TIME_KILIS_BOOST_STEP);
+            player.itemTime.isUseKilisBoost = true;
+            player.itemTime.lastTimeKilisBoost = now;
+            player.itemTime.timeKilisBoost = (int) updated;
+            Service.getInstance().sendMoney(player);
+            sendItemTime(player, nro.consts.ConstItem.ICON_KILIS, (int) ((updated + 999) / 1000));
+            Service.getInstance().sendThongBao(player,
+                    "Đã mua Bùa hút năng lượng x2 khả năng hút (còn " + ((updated + 59999) / 60000) + " phút)");
+            return true;
+        }
     }
 
     // bật tđlt

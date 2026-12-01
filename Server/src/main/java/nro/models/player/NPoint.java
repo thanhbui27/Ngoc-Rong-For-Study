@@ -1468,6 +1468,13 @@ public class NPoint {
         this.tiemNang += tiemNang;
     }
 
+    private long getStatLimit(int rawLimit) {
+        if (this.player instanceof Pet pet && pet.isGen2) {
+            return PetService.scaleGen2Stat(rawLimit);
+        }
+        return rawLimit;
+    }
+
     public void increasePoint(byte type, short point) {
         if (powerLimit == null) {
             return;
@@ -1480,7 +1487,7 @@ public class NPoint {
         if (type == 0) {
             long pointHp = point * 20L;
             tiemNangUse = point * (2L * (this.hpg + 1000L) + pointHp - 20L) / 2L;
-            if (this.hpg + pointHp <= powerLimit.getHp()) {
+            if (this.hpg + pointHp <= getStatLimit(powerLimit.getHp())) {
                 if (doUseTiemNang(tiemNangUse)) {
                     hpg += (int) pointHp;
                     updatePoint = true;
@@ -1494,7 +1501,7 @@ public class NPoint {
         if (type == 1) {
             long pointMp = point * 20L;
             tiemNangUse = point * (2L * (this.mpg + 1000L) + pointMp - 20L) / 2L;
-            if (this.mpg + pointMp <= powerLimit.getMp()) {
+            if (this.mpg + pointMp <= getStatLimit(powerLimit.getMp())) {
                 if (doUseTiemNang(tiemNangUse)) {
                     mpg += (int) pointMp;
                     updatePoint = true;
@@ -1507,7 +1514,7 @@ public class NPoint {
         }
         if (type == 2) {
             tiemNangUse = point * (2L * this.dameg + point - 1L) / 2L * 100L;
-            if ((long) this.dameg + point <= powerLimit.getDamage()) {
+            if ((long) this.dameg + point <= getStatLimit(powerLimit.getDamage())) {
                 if (doUseTiemNang(tiemNangUse)) {
                     dameg += point;
                     updatePoint = true;
@@ -1520,7 +1527,7 @@ public class NPoint {
         }
         if (type == 3) {
             tiemNangUse = point * (2L * (this.defg + 5L) + point - 1L) / 2L * 100000L;
-            if ((long) this.defg + point <= powerLimit.getDefense()) {
+            if ((long) this.defg + point <= getStatLimit(powerLimit.getDefense())) {
                 if (doUseTiemNang(tiemNangUse)) {
                     defg += point;
                     updatePoint = true;
@@ -1532,7 +1539,7 @@ public class NPoint {
             }
         }
         if (type == 4) {
-            if ((long) this.critg + point <= powerLimit.getCritical()) {
+            if ((long) this.critg + point <= getStatLimit(powerLimit.getCritical())) {
                 try {
                     for (int i = 0; i < point; i++) {
                         int costIndex = Math.min(this.critg + i, CRITICAL_POTENTIAL_COSTS.length - 1);

@@ -3654,8 +3654,13 @@ public class NpcFactory {
                                                 "Đại chiến\nMabư", "Từ chối", "Sa mạc\nhoang vu");
                                     }
                                 } else if (this.mapId == ConstMap.SA_MAC_HOANG_VU) {
-                                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ngươi muốn quay về?",
-                                            "Về Đại hội\nvõ thuật", "Từ chối");
+                                    this.createOtherMenu(player, ConstNpc.BASE_MENU,
+                                            "Ngươi muốn làm gì tại Sa mạc hoang vu?",
+                                            "Hướng dẫn",
+                                            "Xem tiến độ",
+                                            "Bùa hút\nnăng lượng\n(5 ngọc/10p)",
+                                            "Về Đại hội\nvõ thuật",
+                                            "Từ chối");
                                 } else if (SERVER14_MAPS.contains(this.mapId)) {
                                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ngươi muốn đi đâu?",
                                             "Về Đại hội\nvõ thuật", "Từ chối");
@@ -3703,13 +3708,54 @@ public class NpcFactory {
                                                 ChangeMapService.gI().changeMap(player, 114, -1, 354, 240);
                                                 break;
                                             case 2:
+                                                if (!PetService.gI().isEligibleForDisciple2(player)) {
+                                                    Service.getInstance().sendThongBao(player,
+                                                            "Cần đệ tử Mabư đạt từ 40 tỷ sức mạnh, hoặc đệ thường đạt 40 tỷ kèm trứng Mabư đã hết thời gian ấp");
+                                                    break;
+                                                }
+                                                if (PetService.gI().findKilisBottle(player, false) == null) {
+                                                    Service.getInstance().sendThongBao(player,
+                                                            "Cần có Bình hút năng lượng trong hành trang để vào Sa mạc hoang vu");
+                                                    break;
+                                                }
                                                 ChangeMapService.gI().changeMap(player, ConstMap.SA_MAC_HOANG_VU, -1, 120, 336);
                                                 break;
                                         }
                                     }
                                 } else if (this.mapId == ConstMap.SA_MAC_HOANG_VU) {
-                                    if (player.iDMark.isBaseMenu() && select == 0) {
-                                        ChangeMapService.gI().changeMap(player, 52, -1, 214, 336);
+                                    if (player.iDMark.isBaseMenu()) {
+                                        switch (select) {
+                                            case 0:
+                                                NpcService.gI().createTutorial(player, this.avartar,
+                                                        "Hãy bật Tự động luyện tập và đánh Cađíc M để tích Kilis vào Bình hút năng lượng (tối đa 3.000 Kilis).\n"
+                                                                + "Có thể mua Bùa hút năng lượng (5 ngọc/10 phút, cộng dồn tối đa 60 phút) để tăng x2 khả năng hút.\n"
+                                                                + "Khi bình đủ 3.000 Kilis, tháo hết trang bị trên người đệ tử rồi dùng bình để đổi đệ tử mới (Uub, Kid Jiren hoặc Kid Beer).");
+                                                break;
+                                            case 1:
+                                                Item bottle = PetService.gI().findKilisBottle(player, false);
+                                                long now = System.currentTimeMillis();
+                                                String bottleStatus = bottle == null
+                                                        ? "Chưa có Bình hút năng lượng trong hành trang"
+                                                        : "Bình hút năng lượng: " + PetService.gI().getBottleKilis(bottle)
+                                                                + " / " + PetService.KILIS_TARGET + " Kilis";
+                                                String tdltStatus = (player.itemTime != null && player.itemTime.hasActiveTDLT(now))
+                                                        ? "Tự động luyện tập: Đang bật"
+                                                        : "Tự động luyện tập: Chưa bật";
+                                                long boostMs = player.itemTime != null
+                                                        ? player.itemTime.getKilisBoostRemainingMs(now) : 0L;
+                                                String boostStatus = boostMs > 0
+                                                        ? "Bùa hút năng lượng x2: Còn " + ((boostMs + 59999) / 60000) + " phút"
+                                                        : "Bùa hút năng lượng x2: Chưa có";
+                                                NpcService.gI().createTutorial(player, this.avartar,
+                                                        bottleStatus + "\n" + tdltStatus + "\n" + boostStatus);
+                                                break;
+                                            case 2:
+                                                ItemTimeService.gI().buyKilisBoost(player);
+                                                break;
+                                            case 3:
+                                                ChangeMapService.gI().changeMap(player, 52, -1, 214, 336);
+                                                break;
+                                        }
                                     }
                                 } else if (SERVER14_MAPS.contains(this.mapId)) {
                                     if (player.iDMark.isBaseMenu()) {
@@ -5906,10 +5952,15 @@ public class NpcFactory {
                             break;
                         }
                     case ConstNpc.BLACK_SHENRON:
+                        String[] blackWishes = SummonDragon.gI().getBlackShenronWishes(player);
                         if (player.iDMark.getIndexMenu() == ConstNpc.BLACK_SHENRON
-                                && select == BLACK_SHENRON_WISHES.length) {
-                            NpcService.gI().createMenuRongThieng(player, ConstNpc.BLACK_SHENRON, BLACK_SHENRON_SAY,
-                                    BLACK_SHENRON_WISHES);
+                                && select == blackWishes.length) {
+                            NpcService.gI().createMenuRongThieng(player, ConstNpc.BLACK_SHENRON,
+                                    SummonDragon.gI().getBlackShenronSay(player), blackWishes);
+                            break;
+                        }
+                        if (player.iDMark.getIndexMenu() == ConstNpc.BLACK_SHENRON) {
+                            SummonDragon.gI().showConfirmShenron(player, player.iDMark.getIndexMenu(), (byte) select);
                             break;
                         }
                     case ConstNpc.ICE_SHENRON:

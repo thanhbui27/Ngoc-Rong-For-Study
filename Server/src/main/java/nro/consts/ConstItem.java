@@ -1282,6 +1282,11 @@ public class ConstItem {
     public static final int DO_XANH = 2038;
     public static final int HOP_QUA_TET_2023 = 2039;
 
+    public static final int BINH_HUT_NANG_LUONG = 3118;
+    public static final int DOI_DE_TU_2 = 3119;
+    public static final int OPTION_KILIS = 271;
+    public static final int ICON_KILIS = 15359;
+
     public static final int[] LIST_ITEM_NLSK_TET_2023 = { 2027, 2028, 2029, 2030, 2030, 2037, 2038 };
     public static final int[][][] LIST_ITEM_CLOTHES = {
             // áo , quần , găng ,giày,rada

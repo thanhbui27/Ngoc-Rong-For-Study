@@ -179,6 +179,32 @@ public class UseItem {
                                             msg.writer().writeUTF(
                                                     "Sau khi đổi đệ sẽ mất toàn bộ trang bị trên người đệ tử nếu chưa tháo");
                                             player.sendMessage(msg);
+                                        } else if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, ConstItem.BINH_HUT_NANG_LUONG)) {
+                                            int kilis = PetService.gI().getBottleKilis(item);
+                                            if (kilis < PetService.KILIS_TARGET) {
+                                                Service.getInstance().sendThongBao(player,
+                                                        "Bình hút năng lượng chưa đầy (" + kilis + "/" + PetService.KILIS_TARGET + " Kilis)");
+                                            } else {
+                                                player.iDMark.setPendingItemUse(new IDMark.ItemConfirmation(where, index, item, ItemService.gI().copyItem(item)));
+                                                msg = new Message(-43);
+                                                msg.writer().writeByte(type);
+                                                msg.writer().writeByte(where);
+                                                msg.writer().writeByte(index);
+                                                msg.writer().writeUTF(
+                                                        "Dùng Bình hút năng lượng (3.000 Kilis) để đổi đệ tử mới (Uub/Kid Jiren/Kid Beer)? Hãy tháo hết trang bị của đệ tử trước khi đổi.");
+                                                player.sendMessage(msg);
+                                                msg.cleanup();
+                                            }
+                                        } else if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, ConstItem.DOI_DE_TU_2)) {
+                                            player.iDMark.setPendingItemUse(new IDMark.ItemConfirmation(where, index, item, ItemService.gI().copyItem(item)));
+                                            msg = new Message(-43);
+                                            msg.writer().writeByte(type);
+                                            msg.writer().writeByte(where);
+                                            msg.writer().writeByte(index);
+                                            msg.writer().writeUTF(
+                                                    "Đổi lại đệ tử thế hệ mới (kỹ năng sẽ về cấp 1)? Hãy tháo hết trang bị trên người đệ tử trước khi đổi.");
+                                            player.sendMessage(msg);
+                                            msg.cleanup();
                                         } else if (item.template.type == 18) {
                                             InventoryService.gI().itemBagToBody(player, index);
                                         } else if (item.template.type == 72) {
@@ -525,6 +551,12 @@ public class UseItem {
                         break;
                     case 401: // đổi đệ tử
                         changePet(pl, item);
+                        break;
+                    case ConstItem.BINH_HUT_NANG_LUONG:
+                        PetService.gI().exchangeToGen2Pet(pl, item);
+                        break;
+                    case ConstItem.DOI_DE_TU_2:
+                        PetService.gI().rerollGen2Pet(pl, item);
                         break;
                     case 402: // sách nâng chiêu 1 đệ tử
                     case 403: // sách nâng chiêu 2 đệ tử

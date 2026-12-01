@@ -130,6 +130,9 @@ public class SantaCity extends Map {
             for (Zone z : zones) {
                 synchronized (z.mobs) {
                     for (Mob mob : z.mobs) {
+                        if (mob instanceof nro.models.mob.Hirudegarn hirudegarn) {
+                            hirudegarn.resetFight();
+                        }
                         MobService.gI().hoiSinhMob(mob);
                     }
                 }

@@ -330,7 +330,9 @@ public class InventoryService {
     }
 
     private boolean isItemIncremental(Item item) { // item cộng dồn số lượng
-        if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 454) || nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 921)) {
+        if (nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 454)
+                || nro.models.item.ItemIdAliases.sameLegacy(item.template.id, 921)
+                || nro.models.item.ItemIdAliases.sameLegacy(item.template.id, ConstItem.BINH_HUT_NANG_LUONG)) {
             return false;
         }
         switch (item.template.type) {
@@ -469,11 +471,20 @@ public class InventoryService {
         return false;
     }
 
+    private boolean isAllowedPetEquipmentType(Pet pet, byte type) {
+        if (type >= 0 && type <= 5) {
+            return true;
+        }
+        return pet.isGen2 && (type == 11 || type == 17 || type == 18 || type == 21
+                || type == 23 || type == 24 || type == 72);
+    }
+
     private Item putItemBody(Player player, Item item) {
         Item sItem = item;
         try {
             byte type = item.getType();
             if (item.isNotNullItem()) {
+                boolean gen2Pet = player.isPet && ((Pet) player).isGen2;
                 if (type == 5 && !costumeReady(player, item)) return sItem;
                 boolean missing = (type == 0 && !nro.models.item.VisualEquipment.clothingPart(item.template.part, 1))
                         || (type == 1 && !nro.models.item.VisualEquipment.clothingPart(item.template.part, 2))
@@ -486,16 +497,17 @@ public class InventoryService {
                             "Vật phẩm " + item.getId() + " chưa có đủ dữ liệu ngoại hình, chưa thể trang bị.");
                     return sItem;
                 }
-                if (type == 72 && !player.isPet) {
+                if (type == 72 && (!player.isPet || gen2Pet)) {
+                    int slot = gen2Pet ? Pet.GEN2_SLOT_PET : 10;
                     List<Item> itemsBody = player.inventory.itemsBody;
-                    if (itemsBody.size() > 10) {
-                        sItem = itemsBody.get(10);
-                        itemsBody.set(10, item);
+                    if (itemsBody.size() > slot) {
+                        sItem = itemsBody.get(slot);
+                        itemsBody.set(slot, item);
                     }
                 } else if (type >= 0 && type <= 5 || type == 32 || type == 11 || type == 17
                         || type == 23 || type == 24 || type == 35
-                        || type == 21 && !player.isPet
-                        || type == 18 && !player.isPet && usesMiniPet(item.template) || type == 39) {
+                        || type == 21 && (!player.isPet || gen2Pet)
+                        || type == 18 && (!player.isPet || gen2Pet) && usesMiniPet(item.template) || type == 39) {
                     if (item.template.gender == player.gender || item.template.gender == 3) {
                         if (nro.models.item.ItemIdAliases.sameLegacy(item.getId(), ConstItem.QUAN_DI_BIEN)) {
                             List<Item> itemsBody = player.inventory.itemsBody;
@@ -517,41 +529,55 @@ public class InventoryService {
                         if (forPet) {
                             Service.getInstance().sendThongBaoOK(player.isPet ? ((Pet) player).master : player,
                                     "Trang bị chỉ dành cho đệ tử!");
-                        } else if (player.isPet && type > 6 && type == 32) {
-                            Service.getInstance().sendThongBaoOK(player.isPet ? ((Pet) player).master : player,
+                        } else if (player.isPet && !isAllowedPetEquipmentType((Pet) player, type)) {
+                            Service.getInstance().sendThongBaoOK(((Pet) player).master,
                                     "Trang bị không phù hợp!");
                         } else if (powerRequire <= player.nPoint.power) {
                             byte index = 0;
-                            switch (type) {
-                                case 0:
-                                case 1:
-                                case 2:
-                                case 3:
-                                case 4:
-                                case 5:
-                                    index = type;
-                                    break;
-                                case 32:
-                                    index = 6;
-                                    break;
-                                case 35:
-                                    index = 7;
-                                    break;
-                                case 11:
-                                case 17:
-                                    index = 8;
-                                    break;
-                                case 24:
-                                case 23:
-                                    index = 9;
-                                    break;
-                                case 21:
-                                case 18:
-                                    index = 11;
-                                    break;
-                                case 39:
-                                    index = 12;
-                                    break;
+                            if (gen2Pet) {
+                                switch (type) {
+                                    case 0, 1, 2, 3, 4, 5 -> index = type;
+                                    case 11, 17 -> index = Pet.GEN2_SLOT_BACK;
+                                    case 18, 21 -> index = Pet.GEN2_SLOT_PET;
+                                    case 23, 24 -> index = Pet.GEN2_SLOT_MOUNT;
+                                }
+                            } else {
+                                switch (type) {
+                                    case 0:
+                                    case 1:
+                                    case 2:
+                                    case 3:
+                                    case 4:
+                                    case 5:
+                                        index = type;
+                                        break;
+                                    case 32:
+                                        index = 6;
+                                        break;
+                                    case 35:
+                                        index = 7;
+                                        break;
+                                    case 11:
+                                    case 17:
+                                        index = 8;
+                                        break;
+                                    case 24:
+                                    case 23:
+                                        index = 9;
+                                        break;
+                                    case 21:
+                                    case 18:
+                                        index = 11;
+                                        break;
+                                    case 39:
+                                        index = 12;
+                                        break;
+                                }
+                            }
+                            if (index >= player.inventory.itemsBody.size()) {
+                                Service.getInstance().sendThongBaoOK(player.isPet ? ((Pet) player).master : player,
+                                        "Trang bị không phù hợp!");
+                                return sItem;
                             }
                             sItem = player.inventory.itemsBody.get(index);
                             player.inventory.itemsBody.set(index, item);
@@ -664,15 +690,46 @@ public class InventoryService {
                 }
                 Item item = player.inventory.itemsBag.get(index);
                 if (item.isNotNullItem()) {
+                    PetFollow petFollow = null;
+                    if (player.pet.isGen2) {
+                        if ((item.template.type == 18 || item.template.type == 21) && !usesMiniPet(item.template)) {
+                            Service.getInstance().sendThongBaoOK(player,
+                                    "Pet " + item.getId() + " chưa có đủ dữ liệu hình ảnh hoặc part.");
+                            return;
+                        }
+                        if (item.template.type == 72) {
+                            petFollow = PetFollowManager.gI().findByID(item.getId());
+                            if (petFollow == null) {
+                                Service.getInstance().sendThongBaoOK(player,
+                                        "Pet " + item.getId() + " chưa được cấu hình trong pet_follow.");
+                                return;
+                            }
+                        }
+                    }
                     Item itemSwap = putItemBody(player.pet, item);
                     if (itemSwap == item) {
                         return;
                     }
                     player.inventory.itemsBag.set(index, itemSwap);
+                    if (player.pet.isGen2) {
+                        if (petFollow != null) {
+                            player.pet.setPetFollow(petFollow);
+                            PlayerService.gI().sendPetFollow(player.pet);
+                        } else if (itemSwap.isNotNullItem() && itemSwap.template.type == 72) {
+                            player.pet.setPetFollow(null);
+                            PlayerService.gI().sendPetFollow(player.pet);
+                        }
+                    }
                     sendItemBags(player);
                     sendItemBody(player);
 
                     Service.getInstance().Send_Caitrang(player.pet);
+                    Service.getInstance().sendFlagBag(player.pet);
+                    if (player.pet.isGen2 && player.pet.zone != null
+                            && (item.template.type == 11 || item.template.type == 17
+                                    || item.template.type == 23 || item.template.type == 24)) {
+                        player.pet.zone.load_Me_To_Another(player.pet);
+                    }
                     Service.getInstance().Send_Caitrang(player);
                     Service.getInstance().point(player);
                     Service.getInstance().showInfoPet(player);
@@ -696,9 +753,17 @@ public class InventoryService {
                     return;
                 }
                 player.pet.inventory.itemsBody.set(index, emptySlot);
+                if (player.pet.isGen2 && index == Pet.GEN2_SLOT_PET && item.template.type == 72) {
+                    player.pet.setPetFollow(null);
+                    PlayerService.gI().sendPetFollow(player.pet);
+                }
                 sendItemBags(player);
                 sendItemBody(player);
                 Service.getInstance().Send_Caitrang(player.pet);
+                Service.getInstance().sendFlagBag(player.pet);
+                if (player.pet.isGen2 && player.pet.zone != null && index >= Pet.GEN2_SLOT_BACK) {
+                    player.pet.zone.load_Me_To_Another(player.pet);
+                }
                 Service.getInstance().Send_Caitrang(player);
                 Service.getInstance().point(player);
                 Service.getInstance().showInfoPet(player);

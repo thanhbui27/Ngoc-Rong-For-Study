@@ -231,8 +231,25 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         Map wasteland=map(ConstMap.SA_MAC_HOANG_VU);
         var entrance=nro.models.npc.NpcFactory.createNPC(52,1,214,336,nro.consts.ConstNpc.OSIN,4390);
         var exit=nro.models.npc.NpcFactory.createNPC(ConstMap.SA_MAC_HOANG_VU,1,96,336,nro.consts.ConstNpc.OSIN,4390);
+        var savedTemplates=new ArrayList<>(Manager.ITEM_TEMPLATES);
+        var savedOptions=new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
         try {
+            while (Manager.ITEM_TEMPLATES.size()<=nro.consts.ConstItem.BINH_HUT_NANG_LUONG) {
+                var t=new nro.models.item.ItemTemplate(); t.id=(short)Manager.ITEM_TEMPLATES.size();
+                t.type=27; t.gender=3; t.name="item"+t.id; t.description=""; Manager.ITEM_TEMPLATES.add(t);
+            }
+            while (Manager.ITEM_OPTION_TEMPLATES.size()<=nro.consts.ConstItem.OPTION_KILIS) {
+                Manager.ITEM_OPTION_TEMPLATES.add(new nro.models.item.ItemOptionTemplate(
+                        Manager.ITEM_OPTION_TEMPLATES.size(),"#",0));
+            }
             Player p=player(1,zone(52),null); p.isBoss=false;
+            p.location.x=214; p.location.y=336;
+            // Unqualified player without disciple/bottle is blocked from entering map 181.
+            entrance.openBaseMenu(p); entrance.confirmMenu(p,2); assertEquals(52,p.zone.map.mapId);
+            // Qualified player (Mabu >= 40B + Kilis bottle) can enter inside and outside Mabu hours and return.
+            nro.models.player.Pet mabu=new nro.models.player.Pet(p); mabu.isMabu=true;
+            mabu.nPoint.power=nro.models.player.Pet.GEN2_EXCHANGE_POWER; p.pet=mabu;
+            p.inventory.itemsBag.add(nro.services.PetService.gI().createKilisBottle());
             for (boolean active : new boolean[]{false,true}) {
                 long now=System.currentTimeMillis(); MabuWar.TIME_OPEN=now-60000;
                 MabuWar.TIME_CLOSE=active ? now+60000 : now-1;
@@ -240,12 +257,16 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
                 entrance.openBaseMenu(p); entrance.confirmMenu(p,1); assertEquals(52,p.zone.map.mapId);
                 entrance.confirmMenu(p,2); assertEquals(ConstMap.SA_MAC_HOANG_VU,p.zone.map.mapId);
                 assertEquals(120,p.location.x); assertEquals(336,p.location.y);
-                exit.openBaseMenu(p); exit.confirmMenu(p,1); assertEquals(ConstMap.SA_MAC_HOANG_VU,p.zone.map.mapId);
-                exit.confirmMenu(p,0); assertEquals(52,p.zone.map.mapId);
+                exit.openBaseMenu(p); exit.confirmMenu(p,4); assertEquals(ConstMap.SA_MAC_HOANG_VU,p.zone.map.mapId);
+                exit.confirmMenu(p,3); assertEquals(52,p.zone.map.mapId);
             }
             MabuWar.TIME_CLOSE=System.currentTimeMillis()-1;
             entrance.openBaseMenu(p); entrance.confirmMenu(p,0); assertEquals(52,p.zone.map.mapId);
-        } finally { Manager.NPCS.remove(entrance); Manager.NPCS.remove(exit); Manager.MAPS.remove(wasteland); }
+        } finally {
+            Manager.NPCS.remove(entrance); Manager.NPCS.remove(exit); Manager.MAPS.remove(wasteland);
+            Manager.ITEM_TEMPLATES.clear(); Manager.ITEM_TEMPLATES.addAll(savedTemplates);
+            Manager.ITEM_OPTION_TEMPLATES.clear(); Manager.ITEM_OPTION_TEMPLATES.addAll(savedOptions);
+        }
     }
 
     @Test public void importedMapsKeepReturnRoutesButCannotBeSelectedThroughOsin() throws Exception {

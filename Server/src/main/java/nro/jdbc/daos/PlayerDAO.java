@@ -691,6 +691,7 @@ public class PlayerDAO {
                             ? (30_000 - (System.currentTimeMillis() - player.effectSkill.lastBiNgo))
                             : 0);
                     // BiNgo
+                    dataItemTime.add(player.itemTime.getKilisBoostRemainingMs(System.currentTimeMillis()));
 
                     String itemTime = dataItemTime.toJSONString();
 
@@ -872,6 +873,7 @@ public class PlayerDAO {
                         jPetInfo.put("is_BillNhi", player.pet.isBillNhi ? 1 : 0);
                         jPetInfo.put("is_FideTrau", player.pet.isFideTrau ? 1 : 0);
                         jPetInfo.put("is_SuperPicolo", player.pet.isSuperPicolo ? 1 : 0);
+                        jPetInfo.put("is_gen2", player.pet.isGen2 ? 1 : 0);
 
                         jPetInfo.put("status", player.pet.status);
                         jPetInfo.put("type_fusion", player.fusion.typeFusion);

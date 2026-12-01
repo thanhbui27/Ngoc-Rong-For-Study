@@ -212,6 +212,23 @@ public class SkillUtil {
         return true;
     }
 
+    public static boolean upSkillPet5(List<Skill> skills) {
+        if (skills == null || skills.size() < 5) {
+            return false;
+        }
+        Skill current = skills.get(4);
+        if (current == null || current.skillId == -1 || current.template == null) {
+            return false;
+        }
+        int nextLevel = current.point + 1;
+        if (nextLevel > nro.models.player.Pet.GEN2_SKILL5_MAX_LEVEL) {
+            return false;
+        }
+        Skill upgraded = createSkill(current.template.id, nextLevel);
+        skills.set(4, upgraded);
+        return true;
+    }
+
     public static byte getTempSkillSkillByItemID(int id) {
         if (id >= 66 && id <= 72) {
             return Skill.DRAGON;
