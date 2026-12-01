@@ -34,3 +34,93 @@ for ordinary client mob actions. They are adapted assets, not original packets.
 
 This sync enables the map and ordinary combat/respawn only. It does not implement
 Kilis bottles, bottle progress/drops, exchanging pets, or pet skill unlocking.
+
+## New disciple research (2026-12-01)
+
+The requested target is TeaMobi behavior, not private-server balancing. The
+following observations are implementation evidence, not a claim that the
+complete feature exists in this BE. Videos describe historical live behavior;
+the November server-14 capture supplies assets, not the live server algorithms.
+
+### Exchange mechanism
+
+[MT's live demonstration](https://www.youtube.com/watch?v=lI7luKxb9eo&t=302s)
+shows a full bottle marked non-tradable, its consumption, a random new disciple
+and power reset to 40 billion. A Saiyan disciple becomes Kid Jiren: the result
+does not preserve the old planet. Santa's separate reroll item costs 1,000 gems;
+rerolls can repeat a planet and reset skills to level 1 (06:35–08:10).
+At 60 billion, slot 5 opens. The same video demonstrates Mafuba and Super
+Kamehameha across different attempts, and upgrading slot 5 via the Super Dragon
+to level 3; the next upgrade wish disappears (09:30–14:15).
+
+Observed forms and already available BE parts:
+
+| Planet | Form | Head/body/leg |
+|---|---|---|
+| Earth | Uub | 946/947/948 |
+| Namek | Kid Jiren | 876/877/878 |
+| Saiyan | Kid Beer | 1378/1379/1380 |
+
+### Bottle acquisition and training
+
+[KimTrong's gameplay guide](https://www.youtube.com/watch?v=HztY7E0J4x0&t=121s)
+reports a Mabuu disciple above 40 billion, or a normal disciple above that power
+with a ready-to-hatch Mabuu egg. Bottle holders meeting the requirements enter
+Sa mạc hoang vu via Ôsin at map 52. Training requires Tự động luyện tập; the
+target is 3,000 Kilis. Ôsin's boost costs 5 gems/10 minutes, stacks to 60 minutes
+in that version and doubles absorption chance (03:30–04:57).
+Its historical hunt times are 15:00/22:30, differing from the BE's existing 22h
+event: do not silently change that schedule from this old recording alone.
+
+The local server-14 anonymous item template identifies bottle ID 1852,
+type 27, icon 15359; option template 253 is `# Kilis`. These are reference IDs;
+check runtime item identity aliases before registering or wiring behavior.
+The local template does not contain per-bottle progress or drop probabilities.
+
+### Stats and limits
+
+At 05:17–05:22, MT's unequipped result shows 40 billion power, 33,800 attack,
+747,500 maximum HP/KI, critical 4 and defense 3,255. Attack and HP/KI match
+1.30 times the old 26,000/575,000 profile. This verifies that example, not a
+universal fixed starting stat line for every converted disciple. The actual
+conversion formula for undertrained stats, defense, potential and power-limit
+tiers still needs direct verification.
+
+The broader [NubaGame overview](https://nubagame.com/bai-viet/de-tu-moi-nro/)
+also describes the 40-billion reset, 30% stronger base stats, five skills and
+back equipment. Treat it as supporting community documentation, not an exact
+server formula. Private-server pages disagree on bonuses and must not supply
+TeaMobi defaults (e.g. 20% drop chance or a 20% stat conversion).
+
+### Existing BE integration points
+
+- `NpcFactory`: map 52 → map 181 and the return already work. Entry currently
+  remains ordinary map access, without the bottle/40-billion qualification.
+- `RewardService` / `Hirudegarn`: existing boss rewards and transformation
+  phases must be reused; bottle ownership, participant eligibility and final
+  phase timing need to be established before adding a new reward.
+- `UseItem` / `PetService`: reuse item dispatch and disciple replacement;
+  existing `changeSuperPet` creates unrelated custom forms at 1.5 million power
+  and is not the correct conversion for this feature.
+- `Pet`: only four skill slots currently exist. Existing `isBillNhi` is a
+  custom pet flag, not the new three-planet disciple generation. Do not reuse
+  that flag merely because its art matches Kid Beer.
+- `GodGK` / `PlayerDAO`: extend existing pet JSON to persist the new generation
+  and restore it compatibly; verify a save/reload before enabling exchanges.
+- `NPoint`: preserve separate base stats, progression limits and fusion
+  bonuses. The observed base-stat increase is not proof of a fusion bonus.
+- `InventoryService` / `ItemTime`: reuse per-item options, equipment movement
+  and the existing TDLT timer rather than a second progress storage/timer.
+
+### Unresolved before TeaMobi-compatible activation
+
+- Exact bottle award chance, participating-player selection, allowed number
+  of bottles and whether the current game still uses the recorded hunt times.
+- Whether Kilis rolls occur on a hit, kill or time interval; exact chance,
+  cooldown, pet-hit attribution and current boost duration/stack cap. One
+  player's hourly yield is not an authoritative probability table.
+- Exact conversion of each stat/potential/limit; probabilities of planets and
+  skills, and any changes since the recordings. Random does not prove uniform.
+- Skill-5 AI/targeting and equipment slot restrictions for the complete feature.
+
+No unverified random rates or stat formula have been enabled by this research.

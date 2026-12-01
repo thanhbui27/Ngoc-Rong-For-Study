@@ -92,31 +92,6 @@ public class NpcFactory {
             95,101,121,125,130,134,156,157,158,159,176,177,178,179,180,
             182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199);
 
-    private static void showServer14Maps(Npc npc, Player player, int requestedPage) {
-        var maps = Manager.MAPS.stream().filter(map -> SERVER14_MAPS.contains(map.mapId))
-                .sorted(java.util.Comparator.comparingInt(map -> map.mapId)).toList();
-        int pages = Math.max(1, (maps.size() + 5) / 6);
-        int page = Math.max(0, Math.min(requestedPage, pages - 1));
-        var choices = maps.subList(Math.min(page * 6, maps.size()), Math.min(page * 6 + 6, maps.size()));
-        String[] labels = new String[choices.size() + 3];
-        for (int i = 0; i < choices.size(); i++) labels[i] = choices.get(i).mapName + "\n#" + choices.get(i).mapId;
-        labels[choices.size()] = "Trang trước";
-        labels[choices.size() + 1] = "Trang sau";
-        labels[choices.size() + 2] = "Đóng";
-        new MenuDialog("Chọn map mới - trang " + (page + 1) + "/" + pages, labels, new MenuRunable() {
-            @Override public void run() {
-                if (!npc.canOpenNpc(player)) return;
-                int selected = getIndexSelected();
-                if (selected >= 0 && selected < choices.size()) {
-                    Map target = choices.get(selected);
-                    var exit = target.npcs.stream().filter(n -> n != null && n.tempId == ConstNpc.OSIN).findFirst();
-                    if (exit.isPresent()) ChangeMapService.gI().changeMap(player, target.mapId, -1, exit.get().cx, exit.get().cy);
-                } else if (selected == choices.size()) showServer14Maps(npc, player, page - 1);
-                else if (selected == choices.size() + 1) showServer14Maps(npc, player, page + 1);
-            }
-        }).show(player);
-    }
-
     private NpcFactory() {
 
     }
@@ -3672,18 +3647,18 @@ public class NpcFactory {
                                         this.createOtherMenu(player, ConstNpc.BASE_MENU,
                                                 "Bây giờ tôi sẽ bí mật...\n đuổi theo 2 tên đồ tể... \n"
                                                         + "Quý vị nào muốn đi theo thì xin mời !",
-                                                "Ok", "Chê", "Sa mạc\nhoang vu", "Các map\nmới");
+                                                "Ok", "Chê", "Sa mạc\nhoang vu");
                                     } else {
                                         this.createOtherMenu(player, ConstNpc.BASE_MENU,
                                                 MabuWar.gI().getClosedMessage(),
-                                                "Đại chiến\nMabư", "Từ chối", "Sa mạc\nhoang vu", "Các map\nmới");
+                                                "Đại chiến\nMabư", "Từ chối", "Sa mạc\nhoang vu");
                                     }
                                 } else if (this.mapId == ConstMap.SA_MAC_HOANG_VU) {
                                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ngươi muốn quay về?",
                                             "Về Đại hội\nvõ thuật", "Từ chối");
                                 } else if (SERVER14_MAPS.contains(this.mapId)) {
                                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ngươi muốn đi đâu?",
-                                            "Về Đại hội\nvõ thuật", "Map khác", "Từ chối");
+                                            "Về Đại hội\nvõ thuật", "Từ chối");
                                 } else if (this.mapId == 154) {
                                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ta có thể giúp gì cho ngươi ?",
                                             "Về thánh địa", "Đến\nhành tinh\nngục tù", "Từ chối");
@@ -3730,9 +3705,6 @@ public class NpcFactory {
                                             case 2:
                                                 ChangeMapService.gI().changeMap(player, ConstMap.SA_MAC_HOANG_VU, -1, 120, 336);
                                                 break;
-                                            case 3:
-                                                showServer14Maps(this, player, 0);
-                                                break;
                                         }
                                     }
                                 } else if (this.mapId == ConstMap.SA_MAC_HOANG_VU) {
@@ -3742,7 +3714,6 @@ public class NpcFactory {
                                 } else if (SERVER14_MAPS.contains(this.mapId)) {
                                     if (player.iDMark.isBaseMenu()) {
                                         if (select == 0) ChangeMapService.gI().changeMap(player, 52, -1, 214, 336);
-                                        else if (select == 1) showServer14Maps(this, player, 0);
                                     }
                                 } else if (this.mapId == 154) {
                                     if (player.iDMark.isBaseMenu()) {

@@ -1,8 +1,9 @@
 # Remaining server 14 maps
 
-Migration V60 adds 33 normal maps with one zone each (30 players). Entry:
-Ôsin at Đại hội võ thuật (52) → Các map mới. The menu has six maps/page;
-every imported map has Ôsin for returning or choosing another map.
+Migration V60 adds 33 normal maps with one zone each (30 players).
+The temporary Ôsin map-selection menus are hidden while work focuses on the
+new disciple system. Ôsin still returns players from imported maps to Đại hội
+võ thuật (52); administrators can still use the existing map teleport command.
 Sa mạc hoang vu (181) remains on its separate menu option.
 
 ## Provenance and limits

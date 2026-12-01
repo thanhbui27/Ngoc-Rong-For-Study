@@ -248,7 +248,7 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         } finally { Manager.NPCS.remove(entrance); Manager.NPCS.remove(exit); Manager.MAPS.remove(wasteland); }
     }
 
-    @Test public void everyImportedMapCanBeSelectedAndLeftThroughOsin() throws Exception {
+    @Test public void importedMapsKeepReturnRoutesButCannotBeSelectedThroughOsin() throws Exception {
         var manifest=(org.json.simple.JSONObject)org.json.simple.JSONValue.parse(java.nio.file.Files.readString(
                 java.nio.file.Path.of("resources/reference/server14/maps-import.json")));
         var imported=new ArrayList<Map>();
@@ -311,21 +311,15 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
             Player p=player(1,zone(52),null); p.isBoss=false; MabuWar.TIME_CLOSE=System.currentTimeMillis()-1;
             for (Map target:imported) {
                 p.location.x=184; p.location.y=330; entrance.openBaseMenu(p); entrance.confirmMenu(p,3);
-                nro.dialog.MenuDialog menu=(nro.dialog.MenuDialog)p.getConfirmDialog();
-                int selected=-1;
-                for (int page=0;page<6 && selected<0;page++) {
-                    for (int i=0;i<menu.menu.length;i++) if (menu.menu[i].endsWith("\n#"+target.mapId)) selected=i;
-                    if (selected<0) {
-                        menu.getRunable().setIndexSelected(menu.menu.length-2); menu.run();
-                        menu=(nro.dialog.MenuDialog)p.getConfirmDialog();
-                    }
-                }
-                assertTrue("Missing map in paginated menu: "+target.mapId,selected>=0);
-                menu.getRunable().setIndexSelected(selected); menu.run(); assertSame(target,p.zone.map);
-                var exit=target.npcs.get(0); exit.openBaseMenu(p); exit.confirmMenu(p,0);
                 assertEquals(52,p.zone.map.mapId);
-                // A stale teleport dialog from another map cannot move the player.
-                menu.getRunable().setIndexSelected(selected); p.location.x=1000; menu.run();
+                assertNull(p.getConfirmDialog());
+                var exit=target.npcs.get(0);
+                ChangeMapService.gI().changeMap(p,target.mapId,-1,exit.cx,exit.cy);
+                assertSame(target,p.zone.map);
+                exit.openBaseMenu(p); exit.confirmMenu(p,1);
+                assertSame(target,p.zone.map);
+                assertNull(p.getConfirmDialog());
+                exit.confirmMenu(p,0);
                 assertEquals(52,p.zone.map.mapId);
             }
         } finally {
