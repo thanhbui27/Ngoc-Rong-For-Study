@@ -72,3 +72,5 @@ fallback only for type-72 pets whose `pet_follow` row is missing or invalid.
 Existing valid animated sprites take precedence for type 72. The 15 older
 type-72 pets with no follow sprite or item icon in the bundled assets still
 need their original images to display correctly.
+
+See [MAP_SYNC.md](MAP_SYNC.md) for map 181 / Cađíc M runtime assets and local configuration.

@@ -3642,11 +3642,15 @@ public class NpcFactory {
                                         this.createOtherMenu(player, ConstNpc.BASE_MENU,
                                                 "Bây giờ tôi sẽ bí mật...\n đuổi theo 2 tên đồ tể... \n"
                                                         + "Quý vị nào muốn đi theo thì xin mời !",
-                                                "Ok", "Chê");
+                                                "Ok", "Chê", "Sa mạc\nhoang vu");
                                     } else {
-                                        Service.getInstance().sendThongBao(player,
-                                                MabuWar.gI().getClosedMessage());
+                                        this.createOtherMenu(player, ConstNpc.BASE_MENU,
+                                                MabuWar.gI().getClosedMessage(),
+                                                "Đại chiến\nMabư", "Từ chối", "Sa mạc\nhoang vu");
                                     }
+                                } else if (this.mapId == ConstMap.SA_MAC_HOANG_VU) {
+                                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ngươi muốn quay về?",
+                                            "Về Đại hội\nvõ thuật", "Từ chối");
                                 } else if (this.mapId == 154) {
                                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ta có thể giúp gì cho ngươi ?",
                                             "Về thánh địa", "Đến\nhành tinh\nngục tù", "Từ chối");
@@ -3690,7 +3694,14 @@ public class NpcFactory {
                                                 }
                                                 ChangeMapService.gI().changeMap(player, 114, -1, 354, 240);
                                                 break;
+                                            case 2:
+                                                ChangeMapService.gI().changeMap(player, ConstMap.SA_MAC_HOANG_VU, -1, 120, 336);
+                                                break;
                                         }
+                                    }
+                                } else if (this.mapId == ConstMap.SA_MAC_HOANG_VU) {
+                                    if (player.iDMark.isBaseMenu() && select == 0) {
+                                        ChangeMapService.gI().changeMap(player, 52, -1, 214, 336);
                                     }
                                 } else if (this.mapId == 154) {
                                     if (player.iDMark.isBaseMenu()) {

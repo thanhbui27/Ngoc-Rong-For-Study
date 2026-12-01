@@ -199,6 +199,55 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         assertTrue(tournament.register(p, registration)); return p;
     }
 
+    @Test public void wastelandMobsSpawnOnCapturedGroundAndRespawnInEachZone() throws Exception {
+        byte[] terrain = java.nio.file.Files.readAllBytes(java.nio.file.Path.of("resources/map/181"));
+        int width = terrain[0] & 255, height = terrain[1] & 255;
+        int[][] tiles = new int[height][width];
+        for (int y=0;y<height;y++) for (int x=0;x<width;x++) tiles[y][x]=terrain[2+y*width+x]&255;
+        Map wasteland = new Map(ConstMap.SA_MAC_HOANG_VU,"Sa mạc hoang vu",(byte)0,(byte)30,(byte)17,
+                (byte)0,ConstMap.MAP_NORMAL,tiles,new int[]{1,2,3,4,5,6,7,8},5,false,30,new ArrayList<>(),new ArrayList<>());
+        var mobTemplate = new nro.models.mob.MobTemplate(); mobTemplate.id=95; mobTemplate.name="Cađíc M";
+        mobTemplate.percentDame=5; mobTemplate.percentTiemNang=50;
+        Manager.MOB_TEMPLATES.add(mobTemplate);
+        try {
+            wasteland.initMob(new byte[]{95,95},new byte[]{20,20},new int[]{6000000,6000000},
+                    new short[]{300,540},new short[]{336,336});
+            assertEquals(720,wasteland.mapWidth); assertEquals(480,wasteland.mapHeight);
+            assertEquals(5,wasteland.zones.size());
+            for (Zone zone : wasteland.zones) {
+                assertEquals(2,zone.mobs.size());
+                for (Mob mob : zone.mobs) {
+                    assertSame(zone,mob.zone); assertEquals(95,mob.tempId); assertEquals(20,mob.level);
+                    assertEquals(6000000,mob.point.getHP());
+                    assertEquals(mob.location.y,wasteland.yPhysicInTop(mob.location.x,100));
+                    mob.point.setHP(0); mob.lastTimeDie=System.currentTimeMillis()-3000; mob.update();
+                    assertFalse(mob.isDie()); assertEquals(6000000,mob.point.getHP());
+                }
+            }
+        } finally { Manager.MOB_TEMPLATES.remove(mobTemplate); }
+    }
+
+    @Test public void osinWastelandRouteWorksInsideAndOutsideMabuHours() {
+        Map wasteland=map(ConstMap.SA_MAC_HOANG_VU);
+        var entrance=nro.models.npc.NpcFactory.createNPC(52,1,214,336,nro.consts.ConstNpc.OSIN,4390);
+        var exit=nro.models.npc.NpcFactory.createNPC(ConstMap.SA_MAC_HOANG_VU,1,96,336,nro.consts.ConstNpc.OSIN,4390);
+        try {
+            Player p=player(1,zone(52),null); p.isBoss=false;
+            for (boolean active : new boolean[]{false,true}) {
+                long now=System.currentTimeMillis(); MabuWar.TIME_OPEN=now-60000;
+                MabuWar.TIME_CLOSE=active ? now+60000 : now-1;
+                p.location.x=214; p.location.y=336;
+                entrance.openBaseMenu(p); entrance.confirmMenu(p,1); assertEquals(52,p.zone.map.mapId);
+                entrance.confirmMenu(p,2); assertEquals(ConstMap.SA_MAC_HOANG_VU,p.zone.map.mapId);
+                assertEquals(120,p.location.x); assertEquals(336,p.location.y);
+                exit.openBaseMenu(p); exit.confirmMenu(p,1); assertEquals(ConstMap.SA_MAC_HOANG_VU,p.zone.map.mapId);
+                exit.confirmMenu(p,0); assertEquals(52,p.zone.map.mapId);
+            }
+            MabuWar.TIME_CLOSE=System.currentTimeMillis()-1;
+            entrance.openBaseMenu(p); entrance.confirmMenu(p,0); assertEquals(52,p.zone.map.mapId);
+        } finally { Manager.NPCS.remove(entrance); Manager.NPCS.remove(exit); Manager.MAPS.remove(wasteland); }
+    }
+
     @Test public void duplicateAndStaleRegistrationNeverChargeTwice() throws Exception {
         Player p = entrant(1); int balance = p.inventory.gem;
         assertFalse(tournament.register(p, registration)); assertEquals(balance, p.inventory.gem);

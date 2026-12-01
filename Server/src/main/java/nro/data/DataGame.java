@@ -22,6 +22,10 @@ import nro.utils.Log;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.util.TreeMap;
+import java.util.function.ToIntFunction;
 
 /**
  *
@@ -31,7 +35,7 @@ import java.util.Map;
  */
 public class DataGame {
     public static byte vsData = 7;
-    public static byte vsMap = 6;
+    public static byte vsMap = 7;
     public static byte vsSkill = 5;
     public static byte vsItem = 8;
 
@@ -121,31 +125,62 @@ public class DataGame {
         try {
             msg = Service.getInstance().messageNotMap((byte) 6);
             msg.writer().writeByte(vsMap);
-            msg.writer().writeByte(Manager.MAP_TEMPLATES.length);
-            for (MapTemplate temp : Manager.MAP_TEMPLATES) {
-                msg.writer().writeUTF(temp.name);
-            }
-            msg.writer().writeByte(Manager.NPC_TEMPLATES.size());
-            for (NpcTemplate temp : Manager.NPC_TEMPLATES) {
-                msg.writer().writeUTF(temp.name);
-                msg.writer().writeShort(temp.head);
-                msg.writer().writeShort(temp.body);
-                msg.writer().writeShort(temp.leg);
-                msg.writer().writeByte(0);
-            }
-            msg.writer().writeByte(Manager.MOB_TEMPLATES.size());
-            for (MobTemplate temp : Manager.MOB_TEMPLATES) {
-                msg.writer().writeByte(temp.type);
-                msg.writer().writeUTF(temp.name);
-                msg.writer().writeInt(temp.hp);
-                msg.writer().writeByte(temp.rangeMove);
-                msg.writer().writeByte(temp.speed);
-                msg.writer().writeByte(temp.dartType);
-            }
+            TemplatePacket.write(msg.writer(), Manager.MAP_TEMPLATES, Manager.NPC_TEMPLATES, Manager.MOB_TEMPLATES);
             session.sendMessage(msg);
             msg.cleanup();
         } catch (Exception e) {
             Log.error(DataGame.class, e);
+        }
+    }
+
+    /** Client catalogs use array positions as IDs, including gaps in the DB. */
+    public static final class TemplatePacket {
+        private TemplatePacket() { }
+
+        private static <T> TreeMap<Integer, T> index(Iterable<T> rows, ToIntFunction<T> id, int maxCount) {
+            TreeMap<Integer, T> result = new TreeMap<>();
+            for (T row : rows) {
+                if (row == null) continue;
+                int key = id.applyAsInt(row);
+                if (key < 0 || key >= maxCount || result.putIfAbsent(key, row) != null) {
+                    throw new IllegalArgumentException("Invalid or duplicate client template ID: " + key);
+                }
+            }
+            return result;
+        }
+
+        public static void write(DataOutputStream out, MapTemplate[] maps,
+                List<NpcTemplate> npcs, List<MobTemplate> mobs) throws IOException {
+            var mapIndex = index(java.util.Arrays.asList(maps), row -> row.id, 255);
+            var npcIndex = index(npcs, row -> row.id, 127);
+            var mobIndex = index(mobs, row -> row.id, 127);
+            int count = mapIndex.isEmpty() ? 0 : mapIndex.lastKey() + 1;
+            out.writeByte(count);
+            for (int id = 0; id < count; id++) {
+                MapTemplate row = mapIndex.get(id);
+                out.writeUTF(row == null ? "" : row.name);
+            }
+            count = npcIndex.isEmpty() ? 0 : npcIndex.lastKey() + 1;
+            out.writeByte(count);
+            for (int id = 0; id < count; id++) {
+                NpcTemplate row = npcIndex.get(id);
+                out.writeUTF(row == null ? "" : row.name);
+                out.writeShort(row == null ? -1 : row.head);
+                out.writeShort(row == null ? -1 : row.body);
+                out.writeShort(row == null ? -1 : row.leg);
+                out.writeByte(0);
+            }
+            count = mobIndex.isEmpty() ? 0 : mobIndex.lastKey() + 1;
+            out.writeByte(count);
+            for (int id = 0; id < count; id++) {
+                MobTemplate row = mobIndex.get(id);
+                out.writeByte(row == null ? 0 : row.type);
+                out.writeUTF(row == null ? "" : row.name);
+                out.writeInt(row == null ? 0 : row.hp);
+                out.writeByte(row == null ? 0 : row.rangeMove);
+                out.writeByte(row == null ? 0 : row.speed);
+                out.writeByte(row == null ? 0 : row.dartType);
+            }
         }
     }
 
