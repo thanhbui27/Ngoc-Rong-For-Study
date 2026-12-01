@@ -32,7 +32,7 @@ private static final ScheduledExecutorService scheduler = Executors.newScheduled
             return;
         }
         MiniPet miniPet = pl.minipet;
-        if (miniPet == null) {
+        if (miniPet == null || miniPet.isDisposed()) {
             miniPet = new MiniPet(pl, itemID);
         } else {
             miniPet.changeStatus(FOLLOW);
@@ -46,15 +46,37 @@ private static final ScheduledExecutorService scheduler = Executors.newScheduled
     }
 
     public static void dismissMiniPet(Player pl) {
-        if (pl == null || pl.minipet == null) {
+        if (pl == null) {
             return;
         }
         MiniPet miniPet = pl.minipet;
-        pl.minipet = null;
-        if (miniPet.zone != null) {
-            MapService.gI().exitMap(miniPet);
+        if (miniPet == null) {
+            return;
         }
-        miniPet.dispose();
+        synchronized (miniPet) {
+            if (pl.minipet == miniPet) {
+                pl.minipet = null;
+            }
+            miniPet.detachAndDispose();
+        }
+    }
+
+    private void detachAndDispose() {
+        if (this.zone != null) {
+            MapService.gI().exitMap(this);
+        }
+        if (!this.isDisposed()) {
+            this.dispose();
+        }
+    }
+
+    @Override
+    public synchronized void dispose() {
+        if (this.zone != null) {
+            MapService.gI().exitMap(this);
+        }
+        this.master = null;
+        super.dispose();
     }
 
     public void setPart(int id) {
@@ -99,32 +121,38 @@ private static final ScheduledExecutorService scheduler = Executors.newScheduled
         master.minipet = this;
     }
 
-    public void changeStatus(byte status) {
-        if (master.minipet != null) {
-            reCall();
+    public synchronized void changeStatus(byte status) {
+        if (this.isDisposed() || master == null || master.minipet != this) {
+            return;
         }
+        reCall();
         this.status = status;
     }
 
-    public void reCall() {
-        if (master == null) {
+    public synchronized void reCall() {
+        Player owner = this.master;
+        if (this.isDisposed() || owner == null || owner.isDisposed() || owner.minipet != this) {
+            detachAndDispose();
             return;
         }
-        nro.models.map.Zone home = MapService.gI().getMapCanJoin(this, master.gender + 21);
+        nro.models.map.Zone home = MapService.gI().getMapCanJoin(this, owner.gender + 21);
         if (home != null) {
             MapService.gI().goToMap(this, home);
             this.zone.load_Me_To_Another(this);
         }
     }
 
-    public void joinMapMaster() {
-        if (master != null && master.zone != null) {
-            if (!MapService.gI().isMapVS(master.zone.map.mapId)) {
-                this.location.x = master.location.x + Util.nextInt(-10, 10);
-                this.location.y = master.location.y;
-                MapService.gI().goToMap(this, master.zone);
-                this.zone.load_Me_To_Another(this);
-            }
+    public synchronized void joinMapMaster() {
+        Player owner = this.master;
+        if (this.isDisposed() || owner == null || owner.isDisposed() || owner.minipet != this) {
+            detachAndDispose();
+            return;
+        }
+        if (owner.zone != null && !MapService.gI().isMapVS(owner.zone.map.mapId)) {
+            this.location.x = owner.location.x + Util.nextInt(-10, 10);
+            this.location.y = owner.location.y;
+            MapService.gI().goToMap(this, owner.zone);
+            this.zone.load_Me_To_Another(this);
         }
     }
 
@@ -133,7 +161,7 @@ private static final ScheduledExecutorService scheduler = Executors.newScheduled
     public boolean idle;
 
     private void moveIdle() {
-        if (status == GOHOME) {
+        if (status == GOHOME || master == null || this.isDisposed()) {
             return;
         }
         if (idle && Util.canDoWithTime(lastTimeMoveIdle, timeMoveIdle)) {
@@ -145,47 +173,56 @@ private static final ScheduledExecutorService scheduler = Executors.newScheduled
         }
     }
 
+    private static boolean hasEquippedMiniPetItem(Player owner) {
+        int petSlot = owner.isPet ? Pet.GEN2_SLOT_PET : 11;
+        return owner.inventory != null && owner.inventory.itemsBody != null
+                && owner.inventory.itemsBody.size() > petSlot
+                && owner.inventory.itemsBody.get(petSlot).isNotNullItem()
+                && (owner.inventory.itemsBody.get(petSlot).template.type == 18
+                    || owner.inventory.itemsBody.get(petSlot).template.type == 21);
+    }
+
     @Override
     public void update() {
         try {
-            if (master == null || master.isDisposed()) {
-                if (this.zone != null) {
-                    MapService.gI().exitMap(this);
+            synchronized (this) {
+                Player owner = this.master;
+                if (this.isDisposed() || owner == null || owner.isDisposed() || owner.minipet != this) {
+                    detachAndDispose();
+                    return;
                 }
-                this.dispose();
-                return;
-            }
-            int petSlot = master.isPet ? Pet.GEN2_SLOT_PET : 11;
-            if (master.inventory == null || master.inventory.itemsBody == null
-                    || master.inventory.itemsBody.size() <= petSlot
-                    || !master.inventory.itemsBody.get(petSlot).isNotNullItem()
-                    || (master.inventory.itemsBody.get(petSlot).template.type != 18
-                        && master.inventory.itemsBody.get(petSlot).template.type != 21)) {
-                dismissMiniPet(master);
-                return;
-            }
-            super.update();
-            if (master.zone == null) {
-                if (this.zone != null) {
-                    MapService.gI().exitMap(this);
+                if (!hasEquippedMiniPetItem(owner)) {
+                    if (owner.minipet == this) {
+                        owner.minipet = null;
+                    }
+                    detachAndDispose();
+                    return;
                 }
-                return;
-            }
-            if (this.zone == null || this.zone != master.zone) {
-                joinMapMaster();
-            }
-            moveIdle();
-            switch (status) {
-                case FOLLOW:
-                    break;
+                super.update();
+                if (owner.zone == null) {
+                    if (this.zone != null) {
+                        MapService.gI().exitMap(this);
+                    }
+                    return;
+                }
+                if (this.zone == null || this.zone != owner.zone) {
+                    joinMapMaster();
+                }
+                moveIdle();
+                switch (status) {
+                    case FOLLOW:
+                        break;
+                }
             }
         } catch (Exception e) {
             Log.error(MiniPet.class, e);
         }
     }
 
-    public void followMaster() {
-        if (master == null || this.zone == null || this.zone != master.zone) {
+    public synchronized void followMaster() {
+        Player owner = this.master;
+        if (this.isDisposed() || owner == null || owner.minipet != this
+                || this.zone == null || this.zone != owner.zone) {
             return;
         }
         switch (this.status) {

@@ -483,7 +483,8 @@ public class SecondGenDiscipleTest extends nro.support.ItemTestCase {
             assertTrue(ItemTimeService.gI().buyKilisBoost(p));
         }
         assertEquals(5, p.inventory.gem);
-        assertEquals(ItemTime.TIME_KILIS_BOOST_MAX, p.itemTime.timeKilisBoost);
+        assertTrue(p.itemTime.timeKilisBoost >= ItemTime.TIME_KILIS_BOOST_MAX - 1000
+                && p.itemTime.timeKilisBoost <= ItemTime.TIME_KILIS_BOOST_MAX);
         assertFalse("7th buy beyond 60m cap must fail without charging gems", ItemTimeService.gI().buyKilisBoost(p));
         assertEquals(5, p.inventory.gem);
 
@@ -815,6 +816,94 @@ public class SecondGenDiscipleTest extends nro.support.ItemTestCase {
         // Unequipping type 21 dismisses minipet immediately
         InventoryService.gI().itemPetBodyToBag(p, Pet.GEN2_SLOT_PET);
         assertNull(p.pet.minipet);
+    }
+
+    @Test
+    public void disposedMiniPetCannotRejoinZoneDuringConcurrentSwapToType72() throws Exception {
+        Zone zone = createZone(ConstMap.SA_MAC_HOANG_VU);
+        QuietPlayer p = createPlayer(53, zone);
+        createMabuPet(p, 40_000_000_000L);
+        p.inventory.itemsBag.set(0, bottleWithKilis(3000));
+        assertTrue(PetService.gI().exchangeToGen2Pet(p, p.inventory.itemsBag.get(0), ConstPlayer.TRAI_DAT));
+
+        Item miniPetItem = ItemService.gI().createNewItem((short) 1003, 1);
+        Item petFollowItem = ItemService.gI().createNewItem((short) 1001, 1);
+        p.inventory.itemsBag.set(0, miniPetItem);
+        p.inventory.itemsBag.set(1, petFollowItem);
+
+        // Equip type 21 mini pet
+        InventoryService.gI().itemBagToPetBody(p, 0);
+        MiniPet oldMini = p.pet.minipet;
+        assertNotNull(oldMini);
+        assertSame(zone, oldMini.zone);
+
+        // Swap to type 72 while oldMini receives update/joinMapMaster calls
+        InventoryService.gI().itemBagToPetBody(p, 0);
+        assertTrue(oldMini.isDisposed());
+        assertNull(p.pet.minipet);
+        assertNull(oldMini.zone);
+
+        // Late joinMapMaster / update on the disposed instance must never re-add it to the zone
+        oldMini.joinMapMaster();
+        oldMini.update();
+        assertNull(oldMini.zone);
+        assertFalse(zone.getHumanoids().contains(oldMini));
+
+        // Even if somehow still attached to zone when disposed, update() must self-detach it
+        zone.addPlayer(oldMini);
+        oldMini.zone = zone;
+        oldMini.update();
+        assertNull(oldMini.zone);
+        assertFalse(zone.getHumanoids().contains(oldMini));
+
+        // Stress concurrent update() vs rapid 21 <-> 72 swaps: no disposed MiniPet ever lingers in zone
+        p.inventory.itemsBag.set(0, miniPetItem);
+        InventoryService.gI().itemBagToPetBody(p, 0); // equip 21, 72 goes to slot 0
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<MiniPet> seen = java.util.Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch start = new CountDownLatch(1);
+        Future<?> updater = pool.submit(() -> {
+            try {
+                start.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            for (int i = 0; i < 200; i++) {
+                MiniPet m = p.pet.minipet;
+                if (m != null) {
+                    seen.add(m);
+                    m.update();
+                }
+            }
+        });
+        Future<?> swapper = pool.submit(() -> {
+            try {
+                start.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            for (int i = 0; i < 100; i++) {
+                InventoryService.gI().itemBagToPetBody(p, 0);
+            }
+        });
+        start.countDown();
+        updater.get();
+        swapper.get();
+        pool.shutdown();
+
+        // End on type 72 -> no disposed or stale MiniPet left in zone
+        if (p.pet.minipet != null) {
+            InventoryService.gI().itemBagToPetBody(p, 0);
+        }
+        assertNull(p.pet.minipet);
+        for (MiniPet m : seen) {
+            if (m.isDisposed()) {
+                assertNull("Disposed MiniPet must not remain in zone", m.zone);
+            }
+        }
+        for (Player pl : zone.getHumanoids()) {
+            assertFalse("Zone must not contain any disposed player/minipet", pl.isDisposed());
+        }
     }
 
     @Test

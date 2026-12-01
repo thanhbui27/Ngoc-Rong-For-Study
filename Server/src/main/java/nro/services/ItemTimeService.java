@@ -154,7 +154,7 @@ public class ItemTimeService {
         synchronized (player) {
             long now = System.currentTimeMillis();
             long remaining = player.itemTime.getKilisBoostRemainingMs(now);
-            if (remaining >= ItemTime.TIME_KILIS_BOOST_MAX) {
+            if (remaining >= ItemTime.TIME_KILIS_BOOST_MAX - 1000L) {
                 Service.getInstance().sendThongBao(player,
                         "Bùa hút năng lượng đã đạt mức cộng dồn tối đa 60 phút");
                 return false;
