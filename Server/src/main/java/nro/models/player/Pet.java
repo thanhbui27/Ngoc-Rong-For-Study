@@ -128,10 +128,16 @@ public class Pet extends Player {
                 this.location.y = master.location.y;
                 MapService.gI().goToMap(this, master.zone);
                 this.zone.load_Me_To_Another(this);
+                if (this.minipet != null) {
+                    this.minipet.joinMapMaster();
+                }
             }
         } else {
             MapService.gI().goToMap(this, MapService.gI().getMapCanJoin(this, master.gender + 39));
             this.zone.load_Me_To_Another(this);
+            if (this.minipet != null) {
+                this.minipet.joinMapMaster();
+            }
         }
     }
 
@@ -260,6 +266,9 @@ public class Pet extends Player {
     }
 
     private void exitMapFusion() {
+        if (this.minipet != null && this.minipet.zone != null) {
+            MapService.gI().exitMap(this.minipet);
+        }
         if (this.zone != null) {
             MapService.gI().exitMap(this);
         }
@@ -421,6 +430,7 @@ public class Pet extends Player {
 
     @Override
     public void dispose() {
+        MiniPet.dismissMiniPet(this);
         if (zone != null) {
             MapService.gI().exitMap(this);
         }
@@ -546,7 +556,7 @@ public class Pet extends Player {
         }
     }
 
-    boolean useSkill5() {
+    public boolean useSkill5() {
         try {
             if (!this.isGen2 || this.playerSkill == null || this.playerSkill.skills.size() < 5) {
                 return false;
@@ -577,15 +587,28 @@ public class Pet extends Player {
                 askPea();
                 return false;
             }
-            int skillRange = Math.max(80, snf.getRange());
-            int dx = Math.abs(targetX - this.location.x);
-            int dy = Math.abs(targetY - this.location.y);
-            int allowedDy = Math.max(40, snf.dy);
-            if (dx > skillRange || dy > allowedDy) {
-                int standX = targetX + (this.location.x <= targetX ? -Math.min(60, skillRange / 2) : Math.min(60, skillRange / 2));
-                PlayerService.gI().playerMove(this, Math.max(0, standX), targetY);
-            }
             byte dir = (byte) (targetX >= this.location.x ? 1 : -1);
+            if (skill5.template.id == Skill.MAFUBA) {
+                // SkillService captures targets within radius (100 + 15 * point) of (x + 50 * dir, y).
+                int captureRadius = 100 + 15 * skill5.point;
+                int captureCenterX = this.location.x + 50 * dir;
+                if (Util.getDistance(captureCenterX, this.location.y, targetX, targetY) > captureRadius) {
+                    int standX = targetX + (this.location.x <= targetX ? -50 : 50);
+                    PlayerService.gI().playerMove(this, Math.max(0, standX), targetY);
+                    dir = (byte) (targetX >= this.location.x ? 1 : -1);
+                }
+            } else {
+                int skillRange = snf.getRange() > 0 ? snf.getRange() : 80;
+                int allowedDy = snf.dy > 0 ? snf.dy : 25;
+                int dx = Math.abs(targetX - this.location.x);
+                int dy = Math.abs(targetY - this.location.y);
+                if (dx > skillRange || dy > allowedDy) {
+                    int offset = Math.min(60, Math.max(20, skillRange / 2));
+                    int standX = targetX + (this.location.x <= targetX ? -offset : offset);
+                    PlayerService.gI().playerMove(this, Math.max(0, standX), targetY);
+                    dir = (byte) (targetX >= this.location.x ? 1 : -1);
+                }
+            }
             SkillService.gI().useSKillNotFocus(this, skill5.template.id,
                     (short) this.location.x, (short) this.location.y, dir,
                     (short) targetX, (short) targetY);

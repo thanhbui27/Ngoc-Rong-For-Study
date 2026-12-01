@@ -841,6 +841,9 @@ public class GodGK {
                                 if (petFollow != null) {
                                     pet.setPetFollow(petFollow);
                                 }
+                            } else if (petSlot.isNotNullItem()
+                                    && (petSlot.template.type == 18 || petSlot.template.type == 21)) {
+                                MiniPet.callMiniPet(pet, petSlot.template.id);
                             }
                         }
 

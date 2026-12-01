@@ -15,6 +15,7 @@ import nro.consts.ConstMap;
 import nro.consts.ConstMob;
 import nro.consts.ConstPlayer;
 import nro.jdbc.daos.PlayerDAO;
+import nro.manager.MiniPetManager;
 import nro.manager.PetFollowManager;
 import nro.models.intrinsic.Intrinsic;
 import nro.models.item.FlagBag;
@@ -23,6 +24,7 @@ import nro.models.item.ItemOption;
 import nro.models.item.ItemOptionTemplate;
 import nro.models.item.ItemTemplate;
 import nro.models.item.ItemTime;
+import nro.models.item.MinipetTemplate;
 import nro.models.map.ItemMap;
 import nro.models.map.Map;
 import nro.models.map.Zone;
@@ -30,6 +32,7 @@ import nro.models.mob.Hirudegarn;
 import nro.models.mob.Mob;
 import nro.models.npc.specialnpc.MabuEgg;
 import nro.models.npc.specialnpc.MagicTree;
+import nro.models.player.MiniPet;
 import nro.models.player.NPoint;
 import nro.models.player.Pet;
 import nro.models.player.PetFollow;
@@ -63,6 +66,7 @@ public class SecondGenDiscipleTest extends nro.support.ItemTestCase {
     private List<PowerLimit> savedLimits;
     private List<FlagBag> savedFlags;
     private List<PetFollow> savedPetFollows;
+    private MinipetTemplate addedMiniPet;
     private nro.server.ServerManager savedServer;
 
     private static class QuietPlayer extends Player {
@@ -140,6 +144,12 @@ public class SecondGenDiscipleTest extends nro.support.ItemTestCase {
         mountItem.part = -1;
         mountItem.iconID = 15360;
 
+        ItemTemplate miniPetItem = Manager.ITEM_TEMPLATES.get(1003);
+        miniPetItem.type = 21;
+        miniPetItem.gender = 3;
+        miniPetItem.part = -1;
+        miniPetItem.iconID = 15359;
+
         for (int id = 0; id <= 300; id++) {
             Manager.ITEM_OPTION_TEMPLATES.add(new ItemOptionTemplate(id, "#", 0));
         }
@@ -155,6 +165,9 @@ public class SecondGenDiscipleTest extends nro.support.ItemTestCase {
         PetFollowManager.gI().getList().clear();
         PetFollow pf = new PetFollow(1001, 15359, 32, 32, (byte) 2);
         PetFollowManager.gI().getList().add(pf);
+
+        addedMiniPet = new MinipetTemplate(1003, (short) 946, (short) 947, (short) 948);
+        MiniPetManager.gI().add(addedMiniPet);
 
         PowerLimitManager.getInstance().getPowers().clear();
         for (int i = 0; i <= 10; i++) {
@@ -242,6 +255,9 @@ public class SecondGenDiscipleTest extends nro.support.ItemTestCase {
         Manager.FLAGS_BAGS.addAll(savedFlags);
         PetFollowManager.gI().getList().clear();
         PetFollowManager.gI().getList().addAll(savedPetFollows);
+        if (addedMiniPet != null) {
+            MiniPetManager.gI().remove(addedMiniPet);
+        }
         try {
             var serverField = nro.server.ServerManager.class.getDeclaredField("instance");
             serverField.setAccessible(true);
@@ -719,6 +735,86 @@ public class SecondGenDiscipleTest extends nro.support.ItemTestCase {
         assertEquals(-1, p.pet.getFlagBag());
         assertNull(p.pet.getPetFollow());
         assertEquals(-1, p.pet.getMount());
+    }
+
+    @Test
+    public void mafubaAiMovesIntoCaptureRadiusWhenMobIsAt200Px() {
+        Zone zone = createZone(ConstMap.SA_MAC_HOANG_VU);
+        QuietPlayer p = createPlayer(51, zone);
+        createMabuPet(p, 40_000_000_000L);
+        p.inventory.itemsBag.set(0, bottleWithKilis(3000));
+        assertTrue(PetService.gI().exchangeToGen2Pet(p, p.inventory.itemsBag.get(0), ConstPlayer.NAMEC));
+
+        Skill mafuba = SkillUtil.createSkill(Skill.MAFUBA, 1);
+        mafuba.lastTimeUseThisSkill = 0;
+        p.pet.playerSkill.skills.set(4, mafuba);
+        p.pet.zone = zone;
+        p.pet.location.x = 100;
+        p.pet.location.y = 336;
+        p.pet.nPoint.mp = p.pet.nPoint.mpMax;
+
+        Mob mob = new Mob();
+        mob.zone = zone;
+        mob.tempId = ConstMob.CADIC_M;
+        mob.point.setHpFull(6_000_000);
+        mob.point.setHP(6_000_000);
+        mob.location.x = 300; // 200px away (> 50 + 115 = 165px Mafuba lv1 capture reach)
+        mob.location.y = 336;
+        zone.mobs.add(mob);
+
+        assertTrue(p.pet.useSkill5());
+        byte dir = (byte) (mob.location.x >= p.pet.location.x ? 1 : -1);
+        int captureCenterX = p.pet.location.x + 50 * dir;
+        int captureRadius = 100 + 15 * mafuba.point;
+        assertTrue("Pet must move into Mafuba capture radius before casting (x=" + p.pet.location.x + ")",
+                nro.utils.Util.getDistance(captureCenterX, p.pet.location.y, mob.location.x, mob.location.y) <= captureRadius);
+    }
+
+    @Test
+    public void gen2PetMiniPetSpawnsSurvivesUpdateSwapsAndDismissesCleanly() {
+        Zone zone = createZone(ConstMap.SA_MAC_HOANG_VU);
+        QuietPlayer p = createPlayer(52, zone);
+        createMabuPet(p, 40_000_000_000L);
+
+        Item miniPetItem = ItemService.gI().createNewItem((short) 1003, 1);
+        Item petFollowItem = ItemService.gI().createNewItem((short) 1001, 1);
+
+        // Normal/Mabu pet must reject type 21 mini pet
+        p.inventory.itemsBag.set(0, miniPetItem);
+        InventoryService.gI().itemBagToPetBody(p, 0);
+        assertSame(miniPetItem, p.inventory.itemsBag.get(0));
+        assertNull(p.pet.minipet);
+
+        // Convert to Gen2 and equip type 21 mini pet -> spawns immediately and survives MiniPet.update()
+        p.inventory.itemsBag.set(1, petFollowItem);
+        p.inventory.itemsBag.set(2, bottleWithKilis(3000));
+        assertTrue(PetService.gI().exchangeToGen2Pet(p, p.inventory.itemsBag.get(2), ConstPlayer.TRAI_DAT));
+        assertEquals(zone, p.pet.zone);
+
+        InventoryService.gI().itemBagToPetBody(p, 0); // miniPetItem at compacted index 0
+        assertSame(miniPetItem, p.pet.inventory.itemsBody.get(Pet.GEN2_SLOT_PET));
+        assertNotNull("Gen2 pet minipet must spawn when type 18/21 is equipped", p.pet.minipet);
+        assertSame(zone, p.pet.minipet.zone);
+        assertEquals(946, p.pet.minipet.getHead());
+
+        // update() must check GEN2_SLOT_PET (7), not slot 11
+        p.pet.minipet.update();
+        assertNotNull("Gen2 pet minipet must stay active after update()", p.pet.minipet);
+        assertSame(zone, p.pet.minipet.zone);
+
+        // Swapping to type 72 petFollow dismisses minipet and sets petFollow
+        InventoryService.gI().itemBagToPetBody(p, 0); // petFollowItem now at index 0
+        assertNull(p.pet.minipet);
+        assertNotNull(p.pet.getPetFollow());
+
+        // Swapping back to type 21 clears petFollow and re-spawns minipet
+        InventoryService.gI().itemBagToPetBody(p, 0); // miniPetItem swapped back into index 0
+        assertNull(p.pet.getPetFollow());
+        assertNotNull(p.pet.minipet);
+
+        // Unequipping type 21 dismisses minipet immediately
+        InventoryService.gI().itemPetBodyToBag(p, Pet.GEN2_SLOT_PET);
+        assertNull(p.pet.minipet);
     }
 
     @Test

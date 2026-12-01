@@ -691,8 +691,10 @@ public class InventoryService {
                 Item item = player.inventory.itemsBag.get(index);
                 if (item.isNotNullItem()) {
                     PetFollow petFollow = null;
+                    boolean miniPet = false;
                     if (player.pet.isGen2) {
-                        if ((item.template.type == 18 || item.template.type == 21) && !usesMiniPet(item.template)) {
+                        miniPet = usesMiniPet(item.template);
+                        if ((item.template.type == 18 || item.template.type == 21) && !miniPet) {
                             Service.getInstance().sendThongBaoOK(player,
                                     "Pet " + item.getId() + " chưa có đủ dữ liệu hình ảnh hoặc part.");
                             return;
@@ -712,7 +714,14 @@ public class InventoryService {
                     }
                     player.inventory.itemsBag.set(index, itemSwap);
                     if (player.pet.isGen2) {
-                        if (petFollow != null) {
+                        if (miniPet) {
+                            if (itemSwap.isNotNullItem() && itemSwap.template.type == 72) {
+                                player.pet.setPetFollow(null);
+                                PlayerService.gI().sendPetFollow(player.pet);
+                            }
+                            MiniPet.callMiniPet(player.pet, item.getId());
+                        } else if (petFollow != null) {
+                            MiniPet.dismissMiniPet(player.pet);
                             player.pet.setPetFollow(petFollow);
                             PlayerService.gI().sendPetFollow(player.pet);
                         } else if (itemSwap.isNotNullItem() && itemSwap.template.type == 72) {
@@ -753,9 +762,13 @@ public class InventoryService {
                     return;
                 }
                 player.pet.inventory.itemsBody.set(index, emptySlot);
-                if (player.pet.isGen2 && index == Pet.GEN2_SLOT_PET && item.template.type == 72) {
-                    player.pet.setPetFollow(null);
-                    PlayerService.gI().sendPetFollow(player.pet);
+                if (player.pet.isGen2 && index == Pet.GEN2_SLOT_PET) {
+                    if (item.template.type == 72) {
+                        player.pet.setPetFollow(null);
+                        PlayerService.gI().sendPetFollow(player.pet);
+                    } else if (item.template.type == 18 || item.template.type == 21) {
+                        MiniPet.dismissMiniPet(player.pet);
+                    }
                 }
                 sendItemBags(player);
                 sendItemBody(player);
