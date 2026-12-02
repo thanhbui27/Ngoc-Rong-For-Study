@@ -48,6 +48,58 @@ public final class CrystalStarService {
         return value;
     }
 
+    /** Values 1-8 retain the encoding already persisted on tenth sockets. */
+    public static int socketKind(Item item) {
+        int kind = endgameKind(item);
+        if (kind != 0) return kind;
+        if (item == null || !item.isNotNullItem()) return 0;
+        int id = item.template.behaviorId();
+        if (id >= 14 && id <= 20) return 100 + id;
+        return item.template.type == 30 && crystalOptionId(id) >= 0 ? 100 + id : 0;
+    }
+
+    public static int crystalOptionId(int id) {
+        if (id >= 14 && id <= 20) return new int[]{108, 94, 50, 81, 80, 103, 77}[id - 14];
+        if (id >= 441 && id <= 447) return 95 + id - 441;
+        if (id >= ConstItem.SPL_CAP_2_FIRST && id < ConstItem.SPL_CAP_2_FIRST + 7)
+            return 95 + id - ConstItem.SPL_CAP_2_FIRST;
+        if (id == 964) return 14;
+        if (id == 965) return ConstItem.OPTION_NE_CHI_MANG;
+        int color = id - ConstItem.SPL_LAP_LANH_FIRST;
+        if (color < 0 || color >= 9) return -1;
+        return color < 7 ? 95 + color : color == 7 ? 14 : ConstItem.OPTION_NE_CHI_MANG;
+    }
+
+    public static List<ItemOption> socketStats(int kind, int value) {
+        if (kind >= 1 && kind <= 8) return endgameStats(kind, value);
+        int id = kind - 100, stat = crystalOptionId(id);
+        if (stat < 0 || value <= 0) return List.of();
+        if (id >= 14 && id <= 20 && value != (id <= 15 ? 2 : id == 16 ? 3 : 5)) return List.of();
+        return List.of(new ItemOption(stat, value));
+    }
+
+    public static int socketValue(Item item) {
+        int kind = socketKind(item);
+        if (kind >= 1 && kind <= 8) return endgameValue(item);
+        if (kind == 0) return 0;
+        int id = item.template.behaviorId();
+        if (id >= 14 && id <= 20) return id <= 15 ? 2 : id == 16 ? 3 : 5;
+        List<ItemOption> stats = item.itemOptions.stream()
+                .filter(o -> o.optionTemplate.id == crystalOptionId(id)).toList();
+        return stats.size() == 1 && stats.get(0).optionTemplate.id == crystalOptionId(id)
+                && stats.get(0).param > 0 ? stats.get(0).param : 0;
+    }
+
+    /** Prevent removal from laundering expiry or unrecorded options into a permanent crystal. */
+    public static int recoveryValue(Item item) {
+        int value = socketValue(item), kind = socketKind(item);
+        if (value == 0 || kind <= 8) return value;
+        int id = item.template.behaviorId();
+        long stats = item.itemOptions.stream()
+                .filter(o -> o.optionTemplate.id != 30 && o.optionTemplate.id != 73).count();
+        return stats == (id >= 14 && id <= 20 ? 0 : 1) ? value : 0;
+    }
+
     public static void initialize(Item item) {
         int id = item.template.behaviorId();
         if (id == 964 || id == 965) {
@@ -60,11 +112,12 @@ public final class CrystalStarService {
     }
 
     public static Item recover(int kind, int value) {
-        List<ItemOption> stats = endgameStats(kind, value);
+        List<ItemOption> stats = socketStats(kind, value);
         if (stats.isEmpty()) return null;
-        Item item = ItemService.gI().createLegacyItem((short)(ConstItem.NGOC_RONG_XANH_FIRST + kind - 1));
+        int id = kind <= 8 ? ConstItem.NGOC_RONG_XANH_FIRST + kind - 1 : kind - 100;
+        Item item = ItemService.gI().createLegacyItem((short)id);
         item.itemOptions.clear();
-        item.itemOptions.addAll(stats);
+        if (id < 14 || id > 20) item.itemOptions.addAll(stats);
         item.itemOptions.add(new ItemOption(30, 0));
         return item;
     }

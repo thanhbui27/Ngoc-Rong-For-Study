@@ -117,16 +117,16 @@ public class SummonDragon {
     private long lastTimeShenronWait;
     private final int timeResummonShenron = 0;
     // private final int timeResummonShenron = 0;
-    private boolean isShenronAppear;
-    public boolean isBlackShenronAppear;
-    public boolean isIcecShenronAppear;
+    private volatile boolean isShenronAppear;
+    public volatile boolean isBlackShenronAppear;
+    public volatile boolean isIcecShenronAppear;
     private final int timeShenronWait = 300000;
 
     private final Thread update;
     private boolean active;
 
     public boolean isPlayerDisconnect;
-    public Player playerSummonShenron;
+    public volatile Player playerSummonShenron;
     private int playerSummonShenronId;
     private Zone mapShenronAppear;
     private byte shenronStar;
@@ -217,14 +217,15 @@ public class SummonDragon {
         }
     }
 
-    public static SummonDragon gI() {
+    public static synchronized SummonDragon gI() {
         if (instance == null) {
             instance = new SummonDragon();
         }
         return instance;
     }
 
-    public void openMenuSummonShenron(Player pl, byte dragonBallStar, byte Dragon) {
+    public synchronized void openMenuSummonShenron(Player pl, byte dragonBallStar, byte Dragon) {
+        if (pl == playerSummonShenron && dragonActive()) return;
         switch (Dragon) {
             case DRAGON_SHENRON:
                 this.pl_dragonStar.put(pl, dragonBallStar);
@@ -246,108 +247,130 @@ public class SummonDragon {
     }
 
     public void summonShenron(Player pl) {
-        if (pl.zone.map.mapId == 0 || pl.zone.map.mapId == 7 || pl.zone.map.mapId == 14) {
-            if (checkShenronBall(pl, DRAGON_SHENRON)) {
-                if (isShenronAppear) {
-                    Service.getInstance().sendThongBao(pl, "Không thể thực hiện");
-                    return;
-                }
+        synchronized (pl) {
+            synchronized (this) {
+                if (pl.zone.map.mapId == 0 || pl.zone.map.mapId == 7 || pl.zone.map.mapId == 14) {
+                    if (checkShenronBall(pl, DRAGON_SHENRON)) {
+                        if (dragonActive()) {
+                            Service.getInstance().sendThongBao(pl, "Không thể thực hiện");
+                            return;
+                        }
 
-                if (Util.canDoWithTime(lastTimeShenronAppeared, timeResummonShenron)) {
-                    // gọi rồng
-                    playerSummonShenron = pl;
-                    playerSummonShenronId = (int) pl.id;
-                    mapShenronAppear = pl.zone;
-                    byte dragonStar = (byte) pl_dragonStar.get(playerSummonShenron);
-                    int begin = NGOC_RONG_1_SAO;
-                    switch (dragonStar) {
-                        case 2:
-                            begin = NGOC_RONG_2_SAO;
-                            break;
-                        case 3:
-                            begin = NGOC_RONG_3_SAO;
-                            break;
+                        if (Util.canDoWithTime(lastTimeShenronAppeared, timeResummonShenron)) {
+                            // gọi rồng
+                            playerSummonShenron = pl;
+                            playerSummonShenronId = (int) pl.id;
+                            mapShenronAppear = pl.zone;
+                            menuShenron = select = -1;
+                            shenronStar = (Byte) pl_dragonStar.get(pl);
+                            byte dragonStar = (byte) pl_dragonStar.get(playerSummonShenron);
+                            int begin = NGOC_RONG_1_SAO;
+                            switch (dragonStar) {
+                                case 2:
+                                    begin = NGOC_RONG_2_SAO;
+                                    break;
+                                case 3:
+                                    begin = NGOC_RONG_3_SAO;
+                                    break;
+                            }
+                            for (int i = begin; i <= NGOC_RONG_7_SAO; i++) {
+                                InventoryService.gI().subQuantityItemsBag(pl, InventoryService.gI().findItemBagByTemp(pl, i),
+                                        1);
+                            }
+                            isShenronAppear = true;
+                            lastTimeShenronWait = System.currentTimeMillis();
+                            InventoryService.gI().sendItemBags(pl);
+                            sendNotifyShenronAppear(DRAGON_SHENRON);
+                            activeShenron(pl, true);
+                            sendWhishesShenron(pl);
+                        } else {
+                            int timeLeft = (int) ((timeResummonShenron - (System.currentTimeMillis() - lastTimeShenronAppeared))
+                                    / 1000);
+                            Service.getInstance().sendThongBao(pl,
+                                    "Vui lòng đợi " + (timeLeft < 60 ? timeLeft + " giây" : timeLeft / 60 + " phút") + " nữa");
+                        }
                     }
-                    for (int i = begin; i <= NGOC_RONG_7_SAO; i++) {
-                        InventoryService.gI().subQuantityItemsBag(pl, InventoryService.gI().findItemBagByTemp(pl, i),
-                                1);
-                    }
-                    InventoryService.gI().sendItemBags(pl);
-                    sendNotifyShenronAppear(DRAGON_SHENRON);
-                    activeShenron(pl, true);
-                    sendWhishesShenron(pl);
                 } else {
-                    int timeLeft = (int) ((timeResummonShenron - (System.currentTimeMillis() - lastTimeShenronAppeared))
-                            / 1000);
-                    Service.getInstance().sendThongBao(pl,
-                            "Vui lòng đợi " + (timeLeft < 60 ? timeLeft + " giây" : timeLeft / 60 + " phút") + " nữa");
+                    Service.getInstance().sendThongBao(pl, "Chỉ được gọi rồng thần ở ngôi làng trước nhà");
                 }
             }
-        } else {
-            Service.getInstance().sendThongBao(pl, "Chỉ được gọi rồng thần ở ngôi làng trước nhà");
         }
     }
 
     public void summonBlackShenron(Player pl) {
-        if (pl.zone.map.mapId == 5) {
-            if (checkShenronBall(pl, DRAGON_BLACK_SHENRON)) {
-                if (isBlackShenronAppear) {
-                    Service.getInstance().sendThongBao(pl, "Không thể thực hiện");
-                    return;
-                }
-                if (Util.canDoWithTime(lastTimeShenronAppeared, timeResummonShenron)) {
-                    playerSummonShenron = pl;
-                    playerSummonShenronId = (int) pl.id;
-                    mapShenronAppear = pl.zone;
-                    InventoryService.gI().subQuantityItemsBag(pl,
-                            InventoryService.gI().findItemBagByTemp(pl, NGOC_RONG_SIEU_CAP), 1);
-                    InventoryService.gI().sendItemBags(pl);
-                    sendNotifyShenronAppear(DRAGON_BLACK_SHENRON);
-                    isBlackShenronAppear = true;
-                    activeDragonNew(pl, true, (byte) 60);
-                    sendWhishesShenron(pl);
+        synchronized (pl) {
+            synchronized (this) {
+                if (pl.zone.map.mapId == 5) {
+                    if (checkShenronBall(pl, DRAGON_BLACK_SHENRON)) {
+                        if (dragonActive()) {
+                            Service.getInstance().sendThongBao(pl, "Không thể thực hiện");
+                            return;
+                        }
+                        if (Util.canDoWithTime(lastTimeShenronAppeared, timeResummonShenron)) {
+                            playerSummonShenron = pl;
+                            playerSummonShenronId = (int) pl.id;
+                            mapShenronAppear = pl.zone;
+                            menuShenron = select = -1;
+                            shenronStar = (Byte) pl_dragonStar.get(pl);
+                            InventoryService.gI().subQuantityItemsBag(pl,
+                                    InventoryService.gI().findItemBagByTemp(pl, NGOC_RONG_SIEU_CAP), 1);
+                            isBlackShenronAppear = true;
+                            lastTimeShenronWait = System.currentTimeMillis();
+                            InventoryService.gI().sendItemBags(pl);
+                            sendNotifyShenronAppear(DRAGON_BLACK_SHENRON);
+                            activeDragonNew(pl, true, (byte) 60);
+                            sendWhishesShenron(pl);
+                        } else {
+                            int timeLeft = (int) ((timeResummonShenron - (System.currentTimeMillis() - lastTimeShenronAppeared))
+                                    / 1000);
+                            Service.getInstance().sendThongBao(pl,
+                                    "Vui lòng đợi " + (timeLeft < 60 ? timeLeft + " giây" : timeLeft / 60 + " phút") + " nữa");
+                        }
+                    }
                 } else {
-                    int timeLeft = (int) ((timeResummonShenron - (System.currentTimeMillis() - lastTimeShenronAppeared))
-                            / 1000);
-                    Service.getInstance().sendThongBao(pl,
-                            "Vui lòng đợi " + (timeLeft < 60 ? timeLeft + " giây" : timeLeft / 60 + " phút") + " nữa");
+                    Service.getInstance().sendThongBao(pl, "Chỉ được gọi rồng siêu cấp ở Đảo Kame");
                 }
             }
-        } else {
-            Service.getInstance().sendThongBao(pl, "Chỉ được gọi rồng siêu cấp ở Đảo Kame");
         }
     }
 
     public void summonIceShenron(Player pl) {
-        if (pl.zone.map.mapId == 5) {
-            if (checkShenronBall(pl, DRAGON_ICE_SHENRON)) {
-                if (isIcecShenronAppear) {
-                    Service.getInstance().sendThongBao(pl, "Không thể thực hiện");
-                    return;
-                }
-                if (Util.canDoWithTime(lastTimeShenronAppeared, timeResummonShenron)) {
-                    playerSummonShenron = pl;
-                    playerSummonShenronId = (int) pl.id;
-                    mapShenronAppear = pl.zone;
+        synchronized (pl) {
+            synchronized (this) {
+                if (pl.zone.map.mapId == 5) {
+                    if (checkShenronBall(pl, DRAGON_ICE_SHENRON)) {
+                        if (dragonActive()) {
+                            Service.getInstance().sendThongBao(pl, "Không thể thực hiện");
+                            return;
+                        }
+                        if (Util.canDoWithTime(lastTimeShenronAppeared, timeResummonShenron)) {
+                            playerSummonShenron = pl;
+                            playerSummonShenronId = (int) pl.id;
+                            mapShenronAppear = pl.zone;
+                            menuShenron = select = -1;
+                            shenronStar = (Byte) pl_dragonStar.get(pl);
 
-                    for (int i : NGOC_RONG_BANG) {
-                        InventoryService.gI().subQuantityItemsBag(pl, InventoryService.gI().findItemBagByTemp(pl, i),
-                                1);
+                            for (int i : NGOC_RONG_BANG) {
+                                InventoryService.gI().subQuantityItemsBag(pl, InventoryService.gI().findItemBagByTemp(pl, i),
+                                        1);
+                            }
+                            isIcecShenronAppear = true;
+                            lastTimeShenronWait = System.currentTimeMillis();
+                            InventoryService.gI().sendItemBags(pl);
+                            sendNotifyShenronAppear(DRAGON_ICE_SHENRON);
+                            activeDragonNew(pl, true, (byte) 59);
+                            sendWhishesShenron(pl);
+                        } else {
+                            int timeLeft = (int) ((timeResummonShenron - (System.currentTimeMillis() - lastTimeShenronAppeared))
+                                    / 1000);
+                            Service.getInstance().sendThongBao(pl,
+                                    "Vui lòng đợi " + (timeLeft < 60 ? timeLeft + " giây" : timeLeft / 60 + " phút") + " nữa");
+                        }
                     }
-                    InventoryService.gI().sendItemBags(pl);
-                    sendNotifyShenronAppear(DRAGON_ICE_SHENRON);
-                    isIcecShenronAppear = true;
-                    activeDragonNew(pl, true, (byte) 59);
-                    sendWhishesShenron(pl);
                 } else {
-                    int timeLeft = (int) ((timeResummonShenron - (System.currentTimeMillis() - lastTimeShenronAppeared))
-                            / 1000);
-                    Service.getInstance().sendThongBao(pl,
-                            "Vui lòng đợi " + (timeLeft < 60 ? timeLeft + " giây" : timeLeft / 60 + " phút") + " nữa");
+                    Service.getInstance().sendThongBao(pl, "Chỉ được gọi rồng siêu cấp ở Đảo Kame");
                 }
             }
-        } else {
-            Service.getInstance().sendThongBao(pl, "Chỉ được gọi rồng siêu cấp ở Đảo Kame");
         }
     }
 
@@ -372,13 +395,7 @@ public class SummonDragon {
     }
 
     private void sendWhishesShenron(Player pl) {
-        byte dragonStar;// id item ngọc rồng
-        try {
-            dragonStar = (byte) pl_dragonStar.get(pl);
-            this.shenronStar = dragonStar;
-        } catch (Exception e) {
-            dragonStar = this.shenronStar;
-        }
+        byte dragonStar = this.shenronStar;
         switch (dragonStar) {
             case 1:
                 NpcService.gI().createMenuRongThieng(pl, ConstNpc.SHENRON_1_1, SHENRON_SAY, SHENRON_1_STAR_WISHES_1);
@@ -443,59 +460,30 @@ public class SummonDragon {
         }
     }
 
-    private boolean checkShenronBall(Player pl, byte Dragon) {
-        byte dragonStar = (byte) this.pl_dragonStar.get(pl);
-        switch (Dragon) {
-            case DRAGON_SHENRON:
-                if (dragonStar == 1) {
-                    if (!InventoryService.gI().existItemBag(pl, NGOC_RONG_2_SAO)) {
-                        Service.getInstance().sendThongBao(pl, "Bạn còn thiếu 1 viên ngọc rồng 2 sao");
-                        return false;
-                    }
-                    if (!InventoryService.gI().existItemBag(pl, NGOC_RONG_3_SAO)) {
-                        Service.getInstance().sendThongBao(pl, "Bạn còn thiếu 1 viên ngọc rồng 3 sao");
-                        return false;
-                    }
-                } else if (dragonStar == 2) {
-                    if (!InventoryService.gI().existItemBag(pl, NGOC_RONG_3_SAO)) {
-                        Service.getInstance().sendThongBao(pl, "Bạn còn thiếu 1 viên ngọc rồng 3 sao");
-                        return false;
-                    }
-                }
-                if (!InventoryService.gI().existItemBag(pl, NGOC_RONG_4_SAO)) {
-                    Service.getInstance().sendThongBao(pl, "Bạn còn thiếu 1 viên ngọc rồng 4 sao");
-                    return false;
-                }
-                if (!InventoryService.gI().existItemBag(pl, NGOC_RONG_5_SAO)) {
-                    Service.getInstance().sendThongBao(pl, "Bạn còn thiếu 1 viên ngọc rồng 5 sao");
-                    return false;
-                }
-                if (!InventoryService.gI().existItemBag(pl, NGOC_RONG_6_SAO)) {
-                    Service.getInstance().sendThongBao(pl, "Bạn còn thiếu 1 viên ngọc rồng 6 sao");
-                    return false;
-                }
-                if (!InventoryService.gI().existItemBag(pl, NGOC_RONG_7_SAO)) {
-                    Service.getInstance().sendThongBao(pl, "Bạn còn thiếu 1 viên ngọc rồng 7 sao");
-                    return false;
-                }
-                return true;
-            case DRAGON_BLACK_SHENRON:
-                if (!InventoryService.gI().existItemBag(pl, NGOC_RONG_SIEU_CAP)) {
-                    Service.getInstance().sendThongBao(pl, "Bạn còn thiếu 1 viên ngọc rồng siêu cấp");
-                    return false;
-                }
-                return true;
-            case DRAGON_ICE_SHENRON:
-                for (int i : NGOC_RONG_BANG) {
-                    if (!InventoryService.gI().existItemBag(pl, i)) {
-                        Service.getInstance().sendThongBao(pl,
-                                "Bạn còn thiếu 1 viên ngọc rồng băng " + (i - 924) + " sao");
-                        return false;
-                    }
-                }
-                return true;
+    private boolean dragonActive() {
+        return isShenronAppear || isBlackShenronAppear || isIcecShenronAppear;
+    }
+
+    private boolean checkShenronBall(Player pl, byte dragon) {
+        Object selected = pl_dragonStar.get(pl);
+        if (!(selected instanceof Byte)) return false;
+        byte star = (Byte) selected;
+        int first, last;
+        if (dragon == DRAGON_SHENRON && star >= 1 && star <= 3) {
+            first = NGOC_RONG_1_SAO + star - 1; last = NGOC_RONG_7_SAO;
+        } else if (dragon == DRAGON_BLACK_SHENRON && star == (byte) NGOC_RONG_SIEU_CAP) {
+            first = last = NGOC_RONG_SIEU_CAP;
+        } else if (dragon == DRAGON_ICE_SHENRON && star == (byte) NGOC_RONG_BANG[0]) {
+            first = NGOC_RONG_BANG[0]; last = NGOC_RONG_BANG[6];
+        } else return false;
+        for (int id = first; id <= last; id++) {
+            Item ball = InventoryService.gI().findItemBagByTemp(pl, id);
+            if (ball == null || ball.quantity <= 0) {
+                Service.getInstance().sendThongBao(pl, "Bạn chưa có đủ bộ Ngọc Rồng để gọi");
+                return false;
+            }
         }
-        return false;
+        return true;
     }
 
     private void sendNotifyShenronAppear(int Dragon) {
@@ -525,8 +513,22 @@ public class SummonDragon {
         }
     }
 
-    public synchronized void confirmWish() {
+    public void confirmWish(Player player) {
+        if (player == null) return;
+        synchronized (player) {
+            synchronized (this) {
+                if (player != playerSummonShenron) return;
+                completeWish();
+            }
+        }
+    }
+
+    private void completeWish() {
         if (playerSummonShenron == null || (!isShenronAppear && !isBlackShenronAppear && !isIcecShenronAppear)) return;
+        String[] choices = wishes(playerSummonShenron, menuShenron);
+        if (choices == null || select < 0 || select >= choices.length
+                || (menuShenron == ConstNpc.SHENRON_1_1 || menuShenron == ConstNpc.SHENRON_1_2)
+                    && select == choices.length - 1) return;
         boolean crystalWish = false;
         switch (this.menuShenron) {
             case ConstNpc.SHENRON_1_1:
@@ -909,39 +911,31 @@ public class SummonDragon {
         finally { if (crystalWish) InventoryService.gI().sendItemBags(recipient); }
     }
 
-    public void showConfirmShenron(Player pl, int menu, byte select) {
-        this.menuShenron = menu;
-        this.select = select;
-        String wish = null;
-        switch (menu) {
-            case ConstNpc.SHENRON_1_1:
-                wish = SHENRON_1_STAR_WISHES_1[select];
-                break;
-            case ConstNpc.SHENRON_1_2:
-                wish = SHENRON_1_STAR_WISHES_2[select];
-                break;
-            case ConstNpc.SHENRON_2:
-                wish = SHENRON_2_STARS_WHISHES[select];
-                break;
-            case ConstNpc.SHENRON_3:
-                wish = SHENRON_3_STARS_WHISHES[select];
-                break;
-            case ConstNpc.BLACK_SHENRON:
-                String[] blackWishes = getBlackShenronWishes(pl);
-                if (select < 0 || select >= blackWishes.length) {
-                    reOpenShenronWishes(pl);
-                    return;
-                }
-                wish = blackWishes[select];
-                break;
-            case ConstNpc.ICE_SHENRON:
-                wish = ICE_SHENRON_WISHES[select];
-                break;
-        }
-        NpcService.gI().createMenuRongThieng(pl, ConstNpc.SHENRON_CONFIRM, "Ngươi có chắc muốn ước?", wish, "Từ chối");
+    private String[] wishes(Player pl, int menu) {
+        if (isBlackShenronAppear && menu == ConstNpc.BLACK_SHENRON) return getBlackShenronWishes(pl);
+        if (isIcecShenronAppear && menu == ConstNpc.ICE_SHENRON) return ICE_SHENRON_WISHES;
+        if (!isShenronAppear) return null;
+        return switch (menu) {
+            case ConstNpc.SHENRON_1_1 -> shenronStar == 1 ? SHENRON_1_STAR_WISHES_1 : null;
+            case ConstNpc.SHENRON_1_2 -> shenronStar == 1 ? SHENRON_1_STAR_WISHES_2 : null;
+            case ConstNpc.SHENRON_2 -> shenronStar == 2 ? SHENRON_2_STARS_WHISHES : null;
+            case ConstNpc.SHENRON_3 -> shenronStar == 3 ? SHENRON_3_STARS_WHISHES : null;
+            default -> null;
+        };
     }
 
-    public void reOpenShenronWishes(Player pl) {
+    public synchronized void showConfirmShenron(Player pl, int menu, byte select) {
+        if (pl != playerSummonShenron) return;
+        String[] choices = wishes(pl, menu);
+        if (choices == null || select < 0 || select >= choices.length
+                || (menu == ConstNpc.SHENRON_1_1 || menu == ConstNpc.SHENRON_1_2) && select == choices.length - 1) return;
+        this.menuShenron = menu;
+        this.select = select;
+        NpcService.gI().createMenuRongThieng(pl, ConstNpc.SHENRON_CONFIRM, "Ngươi có chắc muốn ước?", choices[select], "Từ chối");
+    }
+
+    public synchronized void reOpenShenronWishes(Player pl) {
+        if (pl != playerSummonShenron) return;
         switch (menuShenron) {
             case ConstNpc.SHENRON_1_1:
                 NpcService.gI().createMenuRongThieng(pl, ConstNpc.SHENRON_1_1, SHENRON_SAY, SHENRON_1_STAR_WISHES_1);
@@ -966,7 +960,9 @@ public class SummonDragon {
     }
 
     public synchronized void shenronLeave(Player pl, byte type) {
-        if (pl == null) return;
+        if (pl == null || pl != playerSummonShenron) return;
+        if (type == TIME_UP && !Util.canDoWithTime(lastTimeShenronWait, timeShenronWait)) return;
+        this.isPlayerDisconnect = false;
         this.isBlackShenronAppear = false;
         this.isShenronAppear = false;
         this.isIcecShenronAppear = false;

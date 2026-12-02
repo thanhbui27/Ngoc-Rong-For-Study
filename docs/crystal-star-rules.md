@@ -1,17 +1,18 @@
 # Sao pha lê và Ngọc Rồng: luật của server
 
 Cập nhật ngày 02/12/2026. Chủ server yêu cầu triển khai toàn bộ và chốt ô 9
-cùng luật ô 8. Những thông số chưa được nguồn xác nhận dưới đây là luật riêng
-của fork, không khẳng định trùng Teamobi.
+cùng luật ô 8; ô 8–10 đều nhận tất cả các loại viên bên dưới. Những thông số
+chưa được nguồn xác nhận dưới đây là luật riêng của fork, không khẳng định
+trùng Teamobi.
 
 ## Đục, cường hóa và khảm
 
 | Ô | Đục mỗi lần | Tỷ lệ đục | Cường hóa mỗi lần | Tỷ lệ cường hóa | Viên khảm | Phí khảm |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1–7 | Giữ công thức cũ | Giữ tỷ lệ cũ | Không cần | — | SPL thường, đen/trắng cũ, Ngọc Rồng thường | Giữ phí cũ |
-| 8 | 200 triệu vàng + 80 ngọc xanh | 0,125% | 1 Hematite + 1 Dùi đục + 50 ngọc | 50% | SPL lấp lánh hoặc Ngọc Rồng thường | 200 ngọc xanh |
+| 8 | 200 triệu vàng + 80 ngọc xanh | 0,125% | 1 Hematite + 1 Dùi đục + 50 ngọc | 50% | SPL thường/cấp 2/lấp lánh (kể cả đen/trắng), Ngọc Rồng thường/Xanh, SPL Ánh Kim | 200 ngọc xanh |
 | 9 | Như ô 8 | Như ô 8 | Như ô 8 | Như ô 8 | Như ô 8 | Như ô 8 |
-| 10 | 500 triệu vàng + 50 ngọc bất kỳ | 0,125% | 1 Hematite + 1 Dùi đục + 100 ngọc | 50% | Ngọc Rồng Xanh hoặc SPL Ánh Kim | 200 ngọc xanh |
+| 10 | 500 triệu vàng + 50 ngọc bất kỳ | 0,125% | 1 Hematite + 1 Dùi đục + 100 ngọc | 50% | Như ô 8 | 200 ngọc xanh |
 
 Đục tối đa 10 ô, có x1/x10/x100, dừng ngay khi thành công và chỉ trừ các lượt
 đã dùng. Cần đủ tiền cho số lượt tối đa đã chọn trước khi bắt đầu. Cường hóa
@@ -37,8 +38,8 @@ nhau. Viên có hạn dùng phải cùng thời điểm tạo. Nâng cấp giữ
 
 Mỗi lần thất bại mất đủ nguyên liệu và phí. Cường hóa thất bại giữ nguyên đồ.
 Đá bảo vệ chỉ tăng tỷ lệ, không giữ nguyên liệu. SPL chế tạo và Hematite chế tạo
-khóa giao dịch, giữ hạn dùng của phôi. SPL cấp 2 mới chưa đánh bóng không khảm
-trực tiếp; SPL đen/trắng cũ vẫn dùng ô 1–7 để tương thích. Đồ cũ giữ nguyên các
+khóa giao dịch, giữ hạn dùng của phôi. SPL cấp 2 và lấp lánh khảm ô 8–10;
+SPL đen/trắng cũ vẫn dùng cả ô 1–7 để tương thích. Đồ cũ giữ nguyên các
 chỉ số đã khảm, không sửa hàng loạt dữ liệu người chơi.
 
 ## SPL đen/trắng và Ngọc Rồng thường
@@ -81,14 +82,19 @@ giáp bị trừ theo chưởng/cận chiến, tối đa 100%, không giảm gi�
 | 3126 | Xanh 7 | Hút HP và KI cùng giá trị 5–10% |
 | 3127 | SPL Ánh Kim | Vàng rơi 10–25% |
 
-Chọn số nguyên ngẫu nhiên đều trong khoảng (luật server). Viên ô 10 khóa giao
-dịch, không có hạn dùng; khảm giữ nguyên chỉ số đã bốc. Sát thương cuối cộng
+Chọn số nguyên ngẫu nhiên đều trong khoảng (luật server). Ngọc Rồng Xanh và
+SPL Ánh Kim được tạo khóa giao dịch, không có hạn dùng; khảm giữ nguyên chỉ số
+đã bốc. Sát thương cuối cộng
 sau giảm giáp/giảm sát thương, có chặn tràn số, giữ giới hạn đòn của quái/boss
-và khiên. Giảm sát thương dùng cơ chế/cap 60% sẵn có.
+và khiên. Fu/Broly khởi nguyên nhận sát thương cuối trước khi chặn ở mức
+200.000/20.000.000 sát thương. Giảm sát thương dùng cơ chế/cap 60% sẵn có.
 
 Gỡ tại Bà Hạt Mít: chọn 1 trang bị đã khảm đủ 10 viên. **Luật server:** phí
 100 ngọc, thành công 100%. Trả lại đúng loại viên và chỉ số, khóa giao dịch;
 chỉ trừ phần chỉ số của viên thứ 10, giữ 9 viên trước, số lỗ và cường hóa.
+Ô 10 nhận toàn bộ 40 loại viên vĩnh viễn, chỉ số chuẩn, để lưu và trả nguyên
+loại/chỉ số; không nhận viên có hạn dùng hoặc option ngoài định nghĩa. Ô 8–9
+vẫn nhận SPL có hạn dùng như trước. Xanh 7 cộng cả hút HP và KI ở cả ba ô.
 Metadata riêng theo dõi phần ô 10 và chí mạng khảm, không hiển thị trên tooltip,
 được lưu như option thông thường nên không cần thay schema đồ người chơi.
 Chuyển hóa trang bị giữ metadata và chí mạng khảm, kể cả rada có chí mạng gốc.
@@ -113,9 +119,25 @@ dùng PNG sẵn có ở cả 4 mức zoom, không thay ID đang có trong fork.
 Mọi công thức xác nhận một lần, tính lại phí, kiểm tra vật phẩm còn thuộc túi,
 chống xác nhận đồng thời/lặp và kiểm tra đủ chỗ trước khi trừ tiền. Điều ước và
 mở rương trao toàn bộ phần thưởng theo một giao dịch túi; đầy túi không mất
-rương hoặc kết thúc điều ước. Gỡ đầy túi không mất phí hay chỉ số.
+rương hoặc kết thúc điều ước. Chỉ chủ gọi rồng được chọn/xác nhận điều ước,
+menu phải khớp loại rồng; kiểm tra lại đủ bộ kể cả viên mở menu. Không cho
+các loại rồng gọi chồng nhau và ghi đè chủ sở hữu. Gỡ đầy túi không mất phí
+hay chỉ số.
 
 V45 đã thêm nguyên liệu/SPL cấp 2/lấp lánh. V63 thêm 9 template, option 272–276,
-sửa tên/icon hai SPL cũ và tăng phiên bản catalog. Collision ID làm migration
-thất bại, không ghi đè. Migration chạy qua pipeline hiện có, không sửa DB live
+sửa tên/icon hai SPL cũ và tăng phiên bản catalog. V64 cập nhật mô tả ô 8–10
+cho toàn bộ loại viên liên quan và tăng phiên bản để client nhận mô tả mới.
+Collision ID làm migration thất bại, không ghi đè. Migration chạy qua pipeline hiện có, không sửa DB live
 trong lần kiểm thử local.
+
+## Phạm vi kiểm tra ngày 02/12/2026
+
+Đã rà luồng tạo/nhận/rơi, chế tạo, đục/cường hóa/khảm/gỡ, xác nhận NPC,
+lưu option/chuyển hóa đồ và tác dụng chiến đấu. Kiểm thử 40 loại viên ở cả
+ba ô 8–10, gỡ đúng loại/chỉ số và giữ phần có trước; tương thích metadata ô 10
+đã lưu. Kiểm tra gọi rồng thiếu viên, gọi đồng thời, người khác xác nhận,
+menu sai loại rồng, nhận thưởng đầy túi và xác nhận lặp.
+
+Bộ kiểm thử local: 677 ca, 673 đạt, 4 bỏ qua theo cấu hình; không lỗi.
+Kiểm thử deploy script: 14 ca đạt. Migration chạy trên H2 tạm trong bộ test;
+chưa kiểm thử thao tác trực tiếp bằng client hoặc đọc DB live.

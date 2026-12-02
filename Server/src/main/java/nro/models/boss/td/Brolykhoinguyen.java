@@ -23,7 +23,7 @@ public class Brolykhoinguyen extends FutureBoss {
             return 0;
         }
         if (!this.isDie()) {
-          
+            damage = plAtt.nPoint.applyFinalDamage(damage);
             if (damage > 20_000_000) {
                 damage = 20_000_000;
             }

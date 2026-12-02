@@ -52,6 +52,7 @@ public class Fu extends FutureBoss {
             return 0;
         }
         if (!this.isDie()) {
+            damage = plAtt.nPoint.applyFinalDamage(damage);
             // Giới hạn damage nếu lớn hơn 200k
             if (damage > 200_000) {
                 damage = 200_000;

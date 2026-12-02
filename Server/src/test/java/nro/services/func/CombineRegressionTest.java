@@ -452,14 +452,15 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
             assertEquals(-1,p.combineNew.preparedType); assertEquals(99950+50,p.inventory.gem); assertEquals(0,service.calls);
         }
     }
-    @Test public void eighthSocketRejectsUnstrengthenedEquipmentAndOrdinaryOrUnpolishedCrystals() {
+    @Test public void eighthSocketRequiresStrengtheningAndAcceptsOrdinaryAndUnpolishedCrystals() {
         Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,8,102,7));
         p.inventory.itemsBag.set(1,item(ConstItem.SPL_LAP_LANH_FIRST,1,95,6));
         preview(p,EP_SAO_TRANG_BI,0,1); assertEquals(-1,p.combineNew.preparedType);
         p.inventory.itemsBag.get(0).itemOptions.add(new ItemOption(CUONG_HOA_SPL_OPTION,8));
         for(int id:new int[]{441,ConstItem.SPL_CAP_2_FIRST}) {
             p.inventory.itemsBag.set(1,item(id,1,95,5)); preview(p,EP_SAO_TRANG_BI,0,1);
-            service.startCombine(p,0); assertEquals(-1,p.combineNew.preparedType); assertEquals(100000,p.inventory.gem);
+            service.startCombine(p,0); assertEquals(8,stat(find(p,100),102)); assertEquals(99800,p.inventory.gem);
+            p=player(); p.inventory.itemsBag.set(0,item(100,1,107,8,102,7,CUONG_HOA_SPL_OPTION,8));
         }
     }
     @Test public void shinyAndNewUnpolishedCrystalsCannotBypassTheAdvancedSocketInEarlierSlots() {
@@ -577,10 +578,48 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
         }
     }
 
-    @Test public void tenthSocketRejectsUnstrengthenedWrongTierMalformedAndExpiringCrystals() {
-        for (int mode=0;mode<5;mode++) {
-            Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,10,102,mode==4?8:9,CUONG_HOA_SPL_OPTION,mode==0?9:10));
-            Item crystal=mode==1?item(16,1):CrystalStarService.recover(7,7);
+    @Test public void everyCrystalFamilyWorksInAllThreeAdvancedSlotsAndTenthRemovalRestoresIt() {
+        List<Item> crystals=new ArrayList<>();
+        for(int id=14;id<=20;id++) crystals.add(item(id,1));
+        for(int id=441;id<=447;id++) crystals.add(item(id,1,95+id-441,5));
+        crystals.add(item(964,1,14,2)); crystals.add(item(965,1,ConstItem.OPTION_NE_CHI_MANG,2));
+        for(int id=3098;id<=3104;id++) crystals.add(item(id,1,95+id-3098,5));
+        for(int color=0;color<9;color++) crystals.add(item(3105+color,1,color<7?95+color:color==7?14:ConstItem.OPTION_NE_CHI_MANG,color==2?8:3));
+        for(int kind=1;kind<=8;kind++) crystals.add(CrystalStarService.recover(kind,kind==1||kind==5?3:10));
+        assertEquals(40,crystals.size());
+        for(int slot=8;slot<=10;slot++) for(Item source:crystals) {
+            Player p=player(); Item gear=item(100,1,107,slot,102,slot-1,CUONG_HOA_SPL_OPTION,slot);
+            int kind=CrystalStarService.socketKind(source), value=CrystalStarService.socketValue(source);
+            List<ItemOption> additions=CrystalStarService.socketStats(kind,value);
+            for(ItemOption stat:additions) gear.itemOptions.add(new ItemOption(stat.optionTemplate.id,40));
+            p.inventory.itemsBag.set(0,gear); p.inventory.itemsBag.set(1,nro.services.ItemService.gI().copyItem(source));
+            ready(p,EP_SAO_TRANG_BI,0,1); service.startCombine(p,0);
+            String context="slot "+slot+", item "+source.getId();
+            assertEquals(context,slot,stat(find(p,100),102)); assertEquals(context,99800,p.inventory.gem);
+            assertNull(context,find(p,source.getId()));
+            for(ItemOption stat:additions) assertEquals(context,40+stat.param,stat(find(p,100),stat.optionTemplate.id));
+            if(slot!=10) continue;
+            p.combineNew.lastTimeCombine=0; ready(p,GO_SAO_PHA_LE_10,0); service.startCombine(p,0);
+            assertEquals(context,9,stat(find(p,100),102)); assertEquals(context,99700,p.inventory.gem);
+            for(ItemOption stat:additions) assertEquals(context,40,stat(find(p,100),stat.optionTemplate.id));
+            Item restored=find(p,source.getId()); assertNotNull(context,restored);
+            assertEquals(context,value,CrystalStarService.socketValue(restored)); assertEquals(context,1,options(restored,30));
+            if(additions.get(0).optionTemplate.id==14) assertEquals(context,0,stat(find(p,100),ConstItem.OPTION_CHI_MANG_KHAM));
+        }
+    }
+
+    @Test public void earlierAdvancedSlotsKeepTimedCrystalsButTenthCannotMakeThemPermanent() {
+        for(int slot=8;slot<=10;slot++) {
+            Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,slot,102,slot-1,CUONG_HOA_SPL_OPTION,slot));
+            p.inventory.itemsBag.set(1,item(3105,1,95,6,93,7)); preview(p,EP_SAO_TRANG_BI,0,1); service.startCombine(p,0);
+            assertEquals(slot==10?9:slot,stat(find(p,100),102)); assertEquals(slot==10?100000:99800,p.inventory.gem);
+        }
+    }
+
+    @Test public void tenthSocketRejectsUnstrengthenedMalformedAndExpiringCrystals() {
+        for (int mode=0;mode<4;mode++) {
+            Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,10,102,9,CUONG_HOA_SPL_OPTION,mode==0?9:10));
+            Item crystal=mode==1?item(441,1,108,5):CrystalStarService.recover(7,7);
             if(mode==2) crystal.itemOptions.add(new ItemOption(96,7));
             if(mode==3) crystal.itemOptions.add(new ItemOption(93,7));
             p.inventory.itemsBag.set(1,crystal); preview(p,EP_SAO_TRANG_BI,0,1); service.startCombine(p,0);
@@ -629,36 +668,37 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
 
     private static SummonDragon wish(Player p,int menu,int selection) throws Exception {
         SummonDragon dragon=new SummonDragon(false); dragon.playerSummonShenron=p;
-        for (var value : java.util.Map.of("menuShenron",menu,"select",selection,"isShenronAppear",true).entrySet()) {
+        for (var value : java.util.Map.of("menuShenron",menu,"select",selection,menu==ConstNpc.BLACK_SHENRON?"isBlackShenronAppear":"isShenronAppear",true).entrySet()) {
             var field=SummonDragon.class.getDeclaredField(value.getKey()); field.setAccessible(true);
             if(value.getKey().equals("select")) field.setByte(dragon,((Integer)value.getValue()).byteValue());
             else field.set(dragon,value.getValue());
         }
+        var star=SummonDragon.class.getDeclaredField("shenronStar"); star.setAccessible(true); star.setByte(dragon,(byte)1);
         return dragon;
     }
 
     @Test public void ordinaryCrystalWishGivesOneSpecialAndOneNormalExactlyOnce() throws Exception {
         Player p=player(); p.inventory.gold=0;
-        SummonDragon dragon=wish(p,ConstNpc.SHENRON_1_2,4); dragon.confirmWish();
+        SummonDragon dragon=wish(p,ConstNpc.SHENRON_1_2,4); dragon.confirmWish(p);
         long count=p.inventory.itemsBag.stream().filter(Item::isNotNullItem).mapToLong(i->i.quantity).sum();
         assertEquals(2,count);
         Item special=p.inventory.itemsBag.stream().filter(i->i.isNotNullItem()&&(i.getId()==964||i.getId()==965)).findFirst().orElseThrow();
         assertEquals(2,stat(special,special.getId()==964?14:ConstItem.OPTION_NE_CHI_MANG));
-        dragon.confirmWish(); assertEquals(2,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).mapToLong(i->i.quantity).sum());
+        dragon.confirmWish(p); assertEquals(2,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).mapToLong(i->i.quantity).sum());
     }
 
     @Test public void fullBagWishKeepsTheDragonAndCannotGrantOnlyHalfItsRewards() throws Exception {
         Player p=player(); p.inventory.gold=0; p.inventory.itemsBag=new ArrayList<>(List.of(new Item()));
-        SummonDragon dragon=wish(p,ConstNpc.SHENRON_1_2,4); dragon.confirmWish();
+        SummonDragon dragon=wish(p,ConstNpc.SHENRON_1_2,4); dragon.confirmWish(p);
         assertTrue(p.inventory.itemsBag.stream().noneMatch(Item::isNotNullItem)); assertSame(p,dragon.playerSummonShenron);
-        p.inventory.itemsBag.add(new Item()); dragon.confirmWish(); assertNull(dragon.playerSummonShenron);
+        p.inventory.itemsBag.add(new Item()); dragon.confirmWish(p); assertNull(dragon.playerSummonShenron);
         assertEquals(2,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).count());
     }
 
     @Test public void superWishesProduceACrystalChestOrAValidTenthCrystal() throws Exception {
         for (int selection : new int[]{5,6}) {
             Player p=player(); p.inventory.gold=0; SummonDragon dragon=wish(p,ConstNpc.BLACK_SHENRON,selection);
-            dragon.confirmWish(); Item reward=p.inventory.itemsBag.stream().filter(Item::isNotNullItem).findFirst().orElseThrow();
+            dragon.confirmWish(p); Item reward=p.inventory.itemsBag.stream().filter(Item::isNotNullItem).findFirst().orElseThrow();
             if(selection==5) assertEquals(ConstItem.RUONG_SAO_PHA_LE,reward.getId());
             else assertTrue(CrystalStarService.endgameValue(reward)>0);
             assertNull(dragon.playerSummonShenron);
@@ -680,9 +720,89 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
         Player p=player(); p.inventory.gold=0;
         p.nPoint=new NPoint(p) {@Override public void refreshEquipmentBonuses(){throw new IllegalStateException("synthetic refresh failure");}};
         SummonDragon dragon=wish(p,ConstNpc.SHENRON_1_2,4);
-        assertThrows(IllegalStateException.class,dragon::confirmWish);
-        assertNull(dragon.playerSummonShenron); dragon.confirmWish();
+        assertThrows(IllegalStateException.class,()->dragon.confirmWish(p));
+        assertNull(dragon.playerSummonShenron); dragon.confirmWish(p);
         assertEquals(2,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).mapToLong(i->i.quantity).sum());
+    }
+
+    @Test public void strangersInvalidSelectionsAndWrongDragonMenusCannotChangeOrClaimAWish() throws Exception {
+        Player p=player(), stranger=player(); SummonDragon dragon=wish(p,ConstNpc.SHENRON_1_2,4);
+        dragon.showConfirmShenron(stranger,ConstNpc.SHENRON_1_1,(byte)0);
+        dragon.showConfirmShenron(p,ConstNpc.SHENRON_1_2,(byte)-1);
+        dragon.showConfirmShenron(p,ConstNpc.SHENRON_1_2,(byte)99);
+        dragon.showConfirmShenron(p,ConstNpc.BLACK_SHENRON,(byte)5);
+        dragon.showConfirmShenron(p,ConstNpc.SHENRON_3,(byte)0);
+        dragon.confirmWish(stranger); dragon.shenronLeave(stranger,SummonDragon.WISHED);
+        assertSame(p,dragon.playerSummonShenron); assertEquals(0,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).count());
+        dragon.confirmWish(p); assertNull(dragon.playerSummonShenron);
+        assertEquals(2,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).mapToLong(i->i.quantity).sum());
+    }
+
+    @Test public void concurrentWishConfirmationsCannotDuplicateRewards() throws Exception {
+        Player p=player(); SummonDragon dragon=wish(p,ConstNpc.SHENRON_1_2,4);
+        var executor=Executors.newFixedThreadPool(2); CountDownLatch start=new CountDownLatch(1);
+        try {
+            var a=executor.submit(()->{start.await();dragon.confirmWish(p);return null;});
+            var b=executor.submit(()->{start.await();dragon.confirmWish(p);return null;});
+            start.countDown(); a.get(5,TimeUnit.SECONDS); b.get(5,TimeUnit.SECONDS);
+        } finally {executor.shutdownNow();}
+        assertEquals(2,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).mapToLong(i->i.quantity).sum());
+    }
+
+    @Test public void missingSelectedBallCannotSummonOrConsumeTheRestOfTheSet() {
+        Player p=player(); for(int id=15;id<=20;id++) p.inventory.itemsBag.set(id-15,item(id,1));
+        SummonDragon dragon=new SummonDragon(false); dragon.openMenuSummonShenron(p,(byte)1,SummonDragon.DRAGON_SHENRON);
+        dragon.summonShenron(p); assertNull(dragon.playerSummonShenron);
+        for(int id=15;id<=20;id++) assertEquals(1,find(p,id).quantity);
+    }
+
+    @Test public void allNormalDragonSetsConsumeExactlyTheirOwnBallsAndKeepTheirWishTier() throws Exception {
+        for(int star=1;star<=3;star++) {
+            Player p=player(); int first=13+star;
+            for(int id=first;id<=20;id++) p.inventory.itemsBag.set(id-first,item(id,2));
+            SummonDragon dragon=new SummonDragon(false); dragon.openMenuSummonShenron(p,(byte)star,SummonDragon.DRAGON_SHENRON);
+            dragon.summonShenron(p); assertSame(p,dragon.playerSummonShenron);
+            for(int id=first;id<=20;id++) assertEquals(1,find(p,id).quantity);
+            dragon.openMenuSummonShenron(p,(byte)1,SummonDragon.DRAGON_SHENRON);
+            var tier=SummonDragon.class.getDeclaredField("shenronStar");tier.setAccessible(true);assertEquals(star,tier.getByte(dragon));
+            dragon.showConfirmShenron(p,star==1?ConstNpc.SHENRON_1_1:star==2?ConstNpc.SHENRON_2:ConstNpc.SHENRON_3,(byte)0);
+            dragon.confirmWish(p); assertNull(dragon.playerSummonShenron);
+        }
+    }
+
+    @Test public void superDragonStillConsumesOneBallAndOffersItsOwnCrystalWish() {
+        Player p=player(); zone.map.mapId=5; p.inventory.itemsBag.set(0,item(1015,2));
+        SummonDragon dragon=new SummonDragon(false); dragon.openMenuSummonShenron(p,(byte)1015,SummonDragon.DRAGON_BLACK_SHENRON);
+        dragon.summonBlackShenron(p); assertSame(p,dragon.playerSummonShenron); assertEquals(1,find(p,1015).quantity);
+        dragon.showConfirmShenron(p,ConstNpc.BLACK_SHENRON,(byte)5); dragon.confirmWish(p);
+        assertNull(dragon.playerSummonShenron); assertEquals(1,find(p,ConstItem.RUONG_SAO_PHA_LE).quantity);
+    }
+
+    @Test public void concurrentSummonsReserveOneOwnerAndConsumeOnlyTheWinningSet() throws Exception {
+        Player a=player(),b=player(); a.id=1;b.id=2;
+        for(Player p:List.of(a,b)) for(int id=14;id<=20;id++) p.inventory.itemsBag.set(id-14,item(id,1));
+        SummonDragon dragon=new SummonDragon(false);
+        dragon.openMenuSummonShenron(a,(byte)1,SummonDragon.DRAGON_SHENRON);dragon.openMenuSummonShenron(b,(byte)1,SummonDragon.DRAGON_SHENRON);
+        var executor=Executors.newFixedThreadPool(2); CountDownLatch start=new CountDownLatch(1);
+        try {
+            var first=executor.submit(()->{start.await();dragon.summonShenron(a);return null;});
+            var second=executor.submit(()->{start.await();dragon.summonShenron(b);return null;});
+            start.countDown();first.get(5,TimeUnit.SECONDS);second.get(5,TimeUnit.SECONDS);
+        } finally {executor.shutdownNow();}
+        Player winner=dragon.playerSummonShenron,loser=winner==a?b:a; assertNotNull(winner);
+        assertEquals(0,winner.inventory.itemsBag.stream().filter(Item::isNotNullItem).count());
+        assertEquals(7,loser.inventory.itemsBag.stream().filter(Item::isNotNullItem).count());
+    }
+
+    @Test public void activeDragonPreventsOtherDragonTypesFromReplacingItsOwnerOrConsumingBalls() throws Exception {
+        Player owner=player(); SummonDragon dragon=wish(owner,ConstNpc.SHENRON_1_2,4);
+        Player p=player(); zone.map.mapId=5; p.inventory.itemsBag.set(0,item(1015,1));
+        dragon.openMenuSummonShenron(p,(byte)1015,SummonDragon.DRAGON_BLACK_SHENRON); dragon.summonBlackShenron(p);
+        assertSame(owner,dragon.playerSummonShenron); assertEquals(1,find(p,1015).quantity);
+        for(int i=0;i<7;i++) p.inventory.itemsBag.set(i,item(925+i,1));
+        dragon.openMenuSummonShenron(p,(byte)925,SummonDragon.DRAGON_ICE_SHENRON); dragon.summonIceShenron(p);
+        assertSame(owner,dragon.playerSummonShenron); for(int id=925;id<=931;id++) assertEquals(1,find(p,id).quantity);
+        dragon.confirmWish(owner); assertNull(dragon.playerSummonShenron);
     }
 
     @Test public void radarTransferAddsSocketCriticalToTheUpgradedNativeCritical() {

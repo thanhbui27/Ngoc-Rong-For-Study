@@ -77,6 +77,32 @@ public class CrystalStarMigrationTest {
         }
     }
 
+    @Test public void sharedSocketDescriptionsPreserveIdentitiesStatsIconsAndRefreshCatalogVersions() throws Exception {
+        try(var connection=database("shared_crystal_slots");var sql=connection.createStatement()) {
+            originalCrystals(connection); apply(connection); applyCompletion(connection);
+            String migration=Files.readString(Path.of("../db/migrations/V64__describe_all_crystals_for_slots_8_to_10.sql"))
+                    .replaceAll("(?m)^--.*$", "");
+            for(String statement:migration.split(";")) if(!statement.isBlank()) sql.execute(statement);
+            try(var rows=sql.executeQuery("SELECT id,description,icon_id FROM item_template WHERE id IN(964,965) OR id BETWEEN 3098 AND 3113 OR id BETWEEN 3120 AND 3127")) {
+                int count=0;
+                while(rows.next()) {
+                    assertTrue(rows.getString(2),rows.getString(2).contains("8, 9 hoặc 10"));
+                    assertTrue(rows.getInt(3)>0); count++;
+                }
+                assertEquals(26,count);
+            }
+            try(var rows=sql.executeQuery("SELECT description FROM item_template WHERE id=3126")) {
+                assertTrue(rows.next()); assertTrue(rows.getString(1).contains("HP và KI 5%-10%"));
+            }
+            try(var rows=sql.executeQuery("SELECT data_version,item_version FROM admin_editor_state WHERE id=1")) {
+                assertTrue(rows.next()); assertEquals(3,rows.getInt(1)); assertEquals(2,rows.getInt(2));
+            }
+            try(var rows=sql.executeQuery("SELECT NAME,icon_id FROM item_template WHERE id=3093")) {
+                assertTrue(rows.next()); assertEquals("existing mount",rows.getString(1)); assertEquals(14203,rows.getInt(2));
+            }
+        }
+    }
+
     @Test public void completionCollisionRollsBackRenamesAndAllNewTemplates() throws Exception {
         try(var connection=database("complete_crystal_collision");var sql=connection.createStatement()) {
             originalCrystals(connection); apply(connection);

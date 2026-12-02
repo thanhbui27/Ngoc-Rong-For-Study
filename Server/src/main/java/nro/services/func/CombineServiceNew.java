@@ -249,7 +249,7 @@ public class CombineServiceNew {
                                 && canSocketCrystal(trangBi, daPhaLe, star)) {
                             player.combineNew.gemCombine = getGemEpSao(star);
                             String npcSay = trangBi.template.name + "\n|2|";
-                            for (ItemOption io : trangBi.itemOptions) {
+                            for (ItemOption io : trangBi.getDisplayOptions()) {
                                 if (io.optionTemplate.id != 102) {
                                     npcSay += io.getOptionString() + "\n";
                                 }
@@ -269,8 +269,8 @@ public class CombineServiceNew {
                         } else {
                             this.baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                                     "Kiểm tra ô trống và loại viên khảm.\n7 ô đầu khảm như bình thường.\n"
-                                    + "Ô 8–9: cường hóa rồi khảm SPL lấp lánh hoặc Ngọc Rồng thường. Ô 10: Ngọc Rồng Xanh hoặc SPL Ánh Kim.\n"
-                                    + "SPL cấp 2 mới cần đánh bóng trước; SPL lấp lánh dùng ở ô 8–9.", "Đóng");
+                                    + "Ô 8–10: cường hóa ô tương ứng rồi khảm SPL thường/cấp 2/lấp lánh, đen/trắng, Ngọc Rồng thường/Xanh hoặc SPL Ánh Kim.\n"
+                                    + "Ô 10 dùng viên vĩnh viễn, đúng chỉ số để gỡ trả nguyên viên.", "Đóng");
                         }
                     } else {
                         this.baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
@@ -1419,19 +1419,14 @@ public class CombineServiceNew {
     }
 
     private boolean canSocketCrystal(Item gear, Item crystal, int stars) {
-        if (stars == 9) return counter(gear, CUONG_HOA_SPL_OPTION, 10) == 10
-                && option(gear, ConstItem.OPTION_VIEN_O_10) == null
-                && option(gear, ConstItem.OPTION_CHI_SO_O_10) == null
-                && CrystalStarService.endgameValue(crystal) > 0;
+        if (stars >= 7 && stars <= 9) return counter(gear, CUONG_HOA_SPL_OPTION, 10) >= stars + 1
+                && (stars != 9 || (option(gear, ConstItem.OPTION_VIEN_O_10) == null
+                    && option(gear, ConstItem.OPTION_CHI_SO_O_10) == null))
+                && (stars == 9 ? CrystalStarService.recoveryValue(crystal) : CrystalStarService.socketValue(crystal)) > 0;
         if (CrystalStarService.endgameKind(crystal) != 0) return false;
-        if (stars < 7) {
-            int id = crystal.template.behaviorId();
-            // Existing black/white crystals retain their legacy use in slots 1-7.
-            return !shinyCrystal(crystal) && !(id >= ConstItem.SPL_CAP_2_FIRST && id < ConstItem.SPL_CAP_2_FIRST + 7);
-        }
         int id = crystal.template.behaviorId();
-        return (stars == 7 || stars == 8) && counter(gear, CUONG_HOA_SPL_OPTION, 10) >= stars + 1
-                && (shinyCrystal(crystal) || (id >= 14 && id <= 20));
+        return stars >= 0 && stars < 7 && !shinyCrystal(crystal)
+                && !(id >= ConstItem.SPL_CAP_2_FIRST && id < ConstItem.SPL_CAP_2_FIRST + 7);
     }
 
     private Item crystalMaterial(List<Item> items, int legacyId) {
@@ -1550,8 +1545,7 @@ public class CombineServiceNew {
         if (recipe.gear != null) {
             int next = option(recipe.reward, CUONG_HOA_SPL_OPTION).param;
             text.append("\nThành công mở quyền khảm ô ").append(next).append(", chưa cộng chỉ số.\n")
-                    .append(next == 10 ? "Khảm Ngọc Rồng Xanh hoặc SPL Ánh Kim vào ô 10."
-                            : "Khảm SPL lấp lánh hoặc Ngọc Rồng thường vào ô này.");
+                    .append("Nhận SPL thường/cấp 2/lấp lánh, đen/trắng, Ngọc Rồng thường/Xanh hoặc SPL Ánh Kim.");
         }
         if (recipe.chance < 100) text.append("\n|7|Thất bại mất đủ nguyên liệu và phí")
                 .append(recipe.gear == null ? "" : ", giữ nguyên trang bị");
@@ -2377,8 +2371,8 @@ public class CombineServiceNew {
         if (stars < 0 || slots < 0 || stars >= slots || !canSocketCrystal(gear, crystal, stars)) return;
         int cost = getGemEpSao(stars), optionId = getOptionDaPhaLe(crystal), bonus = getParamDaPhaLe(crystal);
         if (cost <= 0 || optionId < 0 || bonus <= 0 || player.inventory.gem < cost) return;
-        int kind = CrystalStarService.endgameKind(crystal);
-        List<ItemOption> additions = stars == 9 ? CrystalStarService.endgameStats(kind, CrystalStarService.endgameValue(crystal))
+        int kind = CrystalStarService.socketKind(crystal);
+        List<ItemOption> additions = stars >= 7 ? CrystalStarService.socketStats(kind, CrystalStarService.socketValue(crystal))
                 : List.of(new ItemOption(optionId, bonus));
         for (ItemOption addition : additions) {
             ItemOption stat = option(gear, addition.optionTemplate.id);
@@ -2399,7 +2393,7 @@ public class CombineServiceNew {
         }
         if (stars == 9) {
             gear.itemOptions.add(new ItemOption(ConstItem.OPTION_VIEN_O_10, kind));
-            gear.itemOptions.add(new ItemOption(ConstItem.OPTION_CHI_SO_O_10, CrystalStarService.endgameValue(crystal)));
+            gear.itemOptions.add(new ItemOption(ConstItem.OPTION_CHI_SO_O_10, CrystalStarService.socketValue(crystal)));
         }
         ItemOption star = option(gear, 102);
         if (star == null) gear.itemOptions.add(new ItemOption(102, 1)); else star.param++;
@@ -2411,13 +2405,14 @@ public class CombineServiceNew {
     private Item tenthRecovery(Item gear) {
         if (!isTrangBiPhaLeHoa(gear) || gear.quantity != 1 || counter(gear, 102, 10) != 10
                 || counter(gear, 107, 10) != 10 || counter(gear, CUONG_HOA_SPL_OPTION, 10) != 10) return null;
-        int kind = counter(gear, ConstItem.OPTION_VIEN_O_10, 8);
-        int value = counter(gear, ConstItem.OPTION_CHI_SO_O_10, 25);
+        int kind = counter(gear, ConstItem.OPTION_VIEN_O_10, Integer.MAX_VALUE);
+        int value = counter(gear, ConstItem.OPTION_CHI_SO_O_10, Integer.MAX_VALUE);
         Item recovered = CrystalStarService.recover(kind, value);
         if (recovered == null) return null;
-        for (ItemOption stat : CrystalStarService.endgameStats(kind, value))
+        for (ItemOption stat : CrystalStarService.socketStats(kind, value))
             if (counter(gear, stat.optionTemplate.id, Integer.MAX_VALUE) < value) return null;
-        if (kind == 5 && counter(gear, ConstItem.OPTION_CHI_MANG_KHAM, Integer.MAX_VALUE) < value) return null;
+        if (CrystalStarService.socketStats(kind, value).get(0).optionTemplate.id == 14
+                && counter(gear, ConstItem.OPTION_CHI_MANG_KHAM, Integer.MAX_VALUE) < value) return null;
         return recovered;
     }
 
@@ -2445,8 +2440,9 @@ public class CombineServiceNew {
         Item result = staged.get(player.inventory.itemsBag.indexOf(gear));
         int kind = option(gear, ConstItem.OPTION_VIEN_O_10).param;
         int value = option(gear, ConstItem.OPTION_CHI_SO_O_10).param;
-        for (ItemOption stat : CrystalStarService.endgameStats(kind, value)) option(result, stat.optionTemplate.id).param -= value;
-        if (kind == 5) option(result, ConstItem.OPTION_CHI_MANG_KHAM).param -= value;
+        for (ItemOption stat : CrystalStarService.socketStats(kind, value)) option(result, stat.optionTemplate.id).param -= value;
+        if (CrystalStarService.socketStats(kind, value).get(0).optionTemplate.id == 14)
+            option(result, ConstItem.OPTION_CHI_MANG_KHAM).param -= value;
         result.itemOptions.removeIf(o -> o.optionTemplate.id == ConstItem.OPTION_VIEN_O_10
                 || o.optionTemplate.id == ConstItem.OPTION_CHI_SO_O_10);
         option(result, 102).param = 9;
@@ -3135,16 +3131,7 @@ public class CombineServiceNew {
     }
 
     private ItemOption crystalOption(Item item) {
-        int id = item.template.behaviorId(), expected = -1;
-        if (id >= 441 && id <= 447) expected = 95 + id - 441;
-        else if (id >= ConstItem.SPL_CAP_2_FIRST && id < ConstItem.SPL_CAP_2_FIRST + 7)
-            expected = 95 + id - ConstItem.SPL_CAP_2_FIRST;
-        else if (id == 964) expected = 14;
-        else if (id == 965) expected = ConstItem.OPTION_NE_CHI_MANG;
-        else if (shinyCrystal(item)) {
-            int color = id - ConstItem.SPL_LAP_LANH_FIRST;
-            expected = color < 7 ? 95 + color : color == 7 ? 14 : ConstItem.OPTION_NE_CHI_MANG;
-        }
+        int expected = CrystalStarService.crystalOptionId(item.template.behaviorId());
         if (expected != -1) {
             int statId = expected;
             List<ItemOption> stats = item.itemOptions.stream().filter(o -> o != null && o.optionTemplate != null
@@ -3345,24 +3332,7 @@ public class CombineServiceNew {
             ItemOption option = crystalOption(daPhaLe);
             return option == null ? -1 : option.param;
         }
-        switch (daPhaLe.template.behaviorId()) {
-            case 20:
-                return 5; // +5%hp
-            case 19:
-                return 5; // +5%ki
-            case 18:
-                return 5; // +5%hp/30s
-            case 17:
-                return 5; // +5%ki/30s
-            case 16:
-                return 3; // +3%sđ
-            case 15:
-                return 2; // +2%giáp
-            case 14:
-                return 2; // +2%né đòn
-            default:
-                return -1;
-        }
+        return CrystalStarService.socketValue(daPhaLe);
     }
 
     private int getOptionDaPhaLe(Item daPhaLe) {
@@ -3370,24 +3340,7 @@ public class CombineServiceNew {
             ItemOption option = crystalOption(daPhaLe);
             return option == null ? -1 : option.optionTemplate.id;
         }
-        switch (daPhaLe.template.behaviorId()) {
-            case 20:
-                return 77;
-            case 19:
-                return 103;
-            case 18:
-                return 80;
-            case 17:
-                return 81;
-            case 16:
-                return 50;
-            case 15:
-                return 94;
-            case 14:
-                return 108;
-            default:
-                return -1;
-        }
+        return CrystalStarService.crystalOptionId(daPhaLe.template.behaviorId());
     }
 
     /**
@@ -3566,7 +3519,7 @@ public class CombineServiceNew {
             case EP_SAO_TRANG_BI:
                 return "Chọn trang bị có ô trống và viên khảm\nKhảm viên mới cộng chỉ số vào đồ\n"
                         + "7 ô đầu khảm như bình thường\nÔ 8–10 phải đục và cường hóa trước\n"
-                        + "Ô 8–9: SPL lấp lánh/Ngọc Rồng thường\nÔ 10: Ngọc Rồng Xanh/SPL Ánh Kim\nKhảm mỗi ô 8–10 tốn 200 ngọc xanh";
+                        + "Ô 8–10 nhận mọi SPL thường/cấp 2/lấp lánh, đen/trắng\nNgọc Rồng thường/Xanh và SPL Ánh Kim\nKhảm mỗi ô 8–10 tốn 200 ngọc xanh";
             case PHA_LE_HOA_TRANG_BI:
                 return "Bước 1: Chọn trang bị để đục thêm ô\nSau đó chọn 'Nâng cấp'\n"
                         + "Đục lỗ chỉ tạo ô trống, chưa cộng chỉ số\nĐục tối đa 10 ô, cường hóa lần lượt ô 8–10\n"
@@ -3626,11 +3579,11 @@ public class CombineServiceNew {
             // START _ NEW PHA LÊ HÓA //
             case NANG_CAP_SAO_PHA_LE:
                 return "Chọn 1 Hematite và 1 sao pha lê cấp 1\nNâng lên cấp 2 giữ nguyên chỉ số\n"
-                        + "Cấp 2 dùng để đánh bóng, chưa khảm\nCó thể thêm 1 Đá bảo vệ:\n"
+                        + "Cấp 2 dùng khảm ô 8–10 hoặc đánh bóng\nCó thể thêm 1 Đá bảo vệ:\n"
                         + "tăng tỉ lệ từ 30% lên 50%\nSau đó chọn 'Nâng cấp'";
             case DANH_BONG_SAO_PHA_LE:
                 return "Chọn 2 SPL cấp 2 cùng màu, cùng chỉ số\nChọn thêm 1 đá mài rồi 'Đánh bóng'\n"
-                        + "Thành công nhận 1 SPL lấp lánh\nChỉ số cao hơn, dùng khảm ô 8–9\n"
+                        + "Thành công nhận 1 SPL lấp lánh\nChỉ số cao hơn, dùng khảm ô 8–10\n"
                         + "Ô cần khảm phải đục và cường hóa trước\nKhảm vào đồ mới cộng chỉ số";
             case CUONG_HOA_LO_SAO_PHA_LE:
                 return "Chọn trang bị đã đục ô cần cường hóa\nChọn 1 Hematite và 1 dùi đục\n"

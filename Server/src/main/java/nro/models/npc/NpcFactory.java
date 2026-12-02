@@ -5940,7 +5940,7 @@ public class NpcFactory {
                         break;
                     case ConstNpc.SHENRON_CONFIRM:
                         if (select == 0) {
-                            SummonDragon.gI().confirmWish();
+                            SummonDragon.gI().confirmWish(player);
                         } else if (select == 1) {
                             SummonDragon.gI().reOpenShenronWishes(player);
                         }

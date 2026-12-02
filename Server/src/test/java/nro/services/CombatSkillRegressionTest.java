@@ -132,6 +132,17 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
         assertEquals(0,attacker.nPoint.applyFinalDamage(0));
     }
 
+    @Test public void specialDamageCappedBossesApplyTheCrystalBonusBeforeTheirCaps() {
+        Player attacker=player(); attacker.nPoint.satThuongCuoi=20;
+        for(nro.models.boss.Boss boss : new nro.models.boss.Boss[]{new nro.models.boss.td.Fu(){@Override protected void initSkill(){}},new nro.models.boss.td.Brolykhoinguyen(){@Override protected void initSkill(){}}}) {
+            try {
+                initialize(boss,arena); boss.nPoint.hp=boss.nPoint.hpMax=100000000;
+                assertEquals(120,boss.injured(attacker,100,true,false));
+                assertEquals(boss instanceof nro.models.boss.td.Fu?200000:20000000,boss.injured(attacker,Integer.MAX_VALUE,true,false));
+            } finally {arena.removePlayer(boss);nro.models.boss.BossManager.gI().removeBoss(boss);}
+        }
+    }
+
     @Test public void equippedCrystalStatsRefreshAndDisappearWhenTheGearIsRemoved() throws Exception {
         Player p=player(); p.isBoss=true; p.nPoint=new NPoint(p);
         Item gear=new Item(); gear.template=Manager.ITEM_TEMPLATES.get(0); gear.quantity=1;
