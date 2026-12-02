@@ -39,7 +39,7 @@ import java.util.logging.Logger;
  */
 public class RewardService {
 
-    // Temporary KH boost for 30/11/2026 in Vietnam (UTC+7), including after restarts.
+    // Temporary KH boost from 30/11/2026 through 30/12/2026 in Vietnam (UTC+7), including after restarts.
     private static final Instant ACTIVATION_BOOST_START = Instant.parse("2026-11-29T17:00:00Z");
     private static final Instant ACTIVATION_BOOST_END = Instant.parse("2026-12-30T17:00:00Z");
 
