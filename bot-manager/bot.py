@@ -290,6 +290,7 @@ class BotRunner:
             ai_status = CHATGPT_MODEL.status()
             bag_details = self._named_items(self.bag_details, self._item_catalog)
             box_details = self._named_items(self.box_details, self._item_catalog)
+            worn_details = self._named_items(self.worn_details, self._item_catalog)
             result = {
                 "id": self.id, "name": self.config.name, "username": self.config.username,
                 "host": self.config.host, "port": self.config.port, "mode": self.config.mode,
@@ -316,10 +317,10 @@ class BotRunner:
                 "task_step": self.task.get("index", -1), "last_packet": self.last_packet,
                 "task_title": self._task_title(), "task_count": self.task.get("count", 0),
                 "bag": dict(self.bag), "bag_details": bag_details,
-                "activation_sets": self._activation_sets(bag_details, box_details),
+                "activation_sets": self._activation_sets(bag_details, box_details, worn_details),
                 "filtering": self._filtering,
                 "discarding": self._discarding,
-                "box_details": box_details, "worn_details": self._named_items(self.worn_details, self._item_catalog),
+                "box_details": box_details, "worn_details": worn_details,
                 "item_feedback": self._item_feedback,
                 "shop_item": self.config.shop_item,
                 "shop_map": self.config.shop_map, "shop_npc": self.config.shop_npc,
@@ -358,7 +359,7 @@ class BotRunner:
                 "icon_id": template.get("icon_id", ROUTES.item_icon_ids.get(item_id, -1)), "options": options}
         return result
 
-    def _activation_sets(self, bag: dict, box: dict) -> list[dict]:
+    def _activation_sets(self, bag: dict, box: dict, worn: dict) -> list[dict]:
         """Best main stat per slot and race; never changes items or sends game commands."""
         aliases = {136: 133, 137: 134, 138: 135, 139: 127, 140: 128,
                    141: 129, 142: 130, 143: 131, 144: 132}
@@ -368,10 +369,13 @@ class BotRunner:
         stat_options = ({47: 1}, {6: 1, 22: 1000, 48: 1, 2: 1000}, {0: 1},
                         {7: 1, 23: 1000, 48: 1, 2: 1000}, {14: 1})
         groups, neutral, candidates = {}, [], []
-        for location, items in (("bag", bag), ("box", box)):
+        location_order = {"worn": 0, "bag": 1, "box": 2}
+        for location, items in (("worn", worn), ("bag", bag), ("box", box)):
             for slot, item in sorted(items.items()):
                 kind, gender = item["type"], item["gender"]
                 if item["count"] <= 0 or kind not in range(5) or gender not in range(4):
+                    continue
+                if location == "worn" and slot != kind:
                     continue
                 tag = next((option for option in item["options"]
                             if 127 <= option["id"] <= 144 or option["label"].strip().casefold().startswith("set ")), None)
@@ -384,7 +388,7 @@ class BotRunner:
                 stat = sum(option["param"] * stat_options[kind].get(option["id"], 0)
                            for option in item["options"])
                 piece = {"location": location, "slot": slot, "stat": stat}
-                if item["count"] == 1 and any(option["id"] in stat_options[kind] for option in item["options"]):
+                if location != "worn" and item["count"] == 1 and any(option["id"] in stat_options[kind] for option in item["options"]):
                     candidates.append((set_id, gender, kind, piece, item))
                 if gender == 3:
                     neutral.append((set_id, name, kind, piece))
@@ -402,7 +406,7 @@ class BotRunner:
                 current = group["pieces"][kind]
                 if (current is None or piece["stat"] > current["stat"]
                         or piece["stat"] == current["stat"]
-                        and (piece["location"] != "bag", piece["slot"]) < (current["location"] != "bag", current["slot"])):
+                        and (location_order[piece["location"]], piece["slot"]) < (location_order[current["location"]], current["slot"])):
                     group["pieces"][kind] = piece
         kept = {(piece["location"], piece["slot"]) for group in groups.values()
                 for piece in group["pieces"] if piece is not None}
@@ -418,7 +422,8 @@ class BotRunner:
 
     def _weaker_activation_items(self) -> dict:
         groups = self._activation_sets(self._named_items(self.bag_details, self._item_catalog),
-                                       self._named_items(self.box_details, self._item_catalog))
+                                       self._named_items(self.box_details, self._item_catalog),
+                                       self._named_items(self.worn_details, self._item_catalog))
         return {(item["location"], item["slot"]): item for group in groups for item in group["weaker"]}
 
     def preview(self) -> dict:
@@ -1562,7 +1567,7 @@ class BotRunner:
                     elif (pending.get("activation_cleanup")
                           and (self._weaker_activation_items().get(("bag", slot)) or {}).get("token") != self._item_token(current)):
                         self._pending_item_action = None
-                        self._stop_discard("Đã hủy bỏ đồ: không còn món tốt hơn trong hành trang hoặc rương")
+                        self._stop_discard("Đã hủy bỏ đồ: không còn món tốt hơn trong đồ đang mặc, hành trang hoặc rương")
                     elif ((kind, pending["action"]) in ((1, "throw"), (0, "use"))
                           and not pending.get("accepted")):
                         pending["accepted"] = True

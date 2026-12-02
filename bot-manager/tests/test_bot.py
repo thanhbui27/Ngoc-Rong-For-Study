@@ -1145,7 +1145,7 @@ class InventoryTests(unittest.TestCase):
 
     def test_weaker_cleanup_refreshes_box_then_discards_bag_and_box_and_returns(self):
         self.setup_weaker_cleanup()
-        self.runner._packet(-37, bytes(3) + self.inventory((2, 21, [(129, 1), (0, 996)])))
+        self.runner._packet(-37, bytes(3) + self.inventory((2, 21, [(129, 1), (0, 46)])))
         worn = dict(self.runner.worn_details)
         self.assertEqual(self.runner.discard_weaker_activation_items(self.weaker_entries()), 2)
         self.runner._send.assert_not_called()
@@ -1529,7 +1529,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(gloves[7]["options"][1]["label"], "Set Thần Hủy Diệt Champa")
         self.assertNotEqual(gloves[2]["token"], gloves[7]["token"])
 
-    def test_activation_sets_choose_best_five_across_bag_and_box_without_actions(self):
+    def test_activation_sets_choose_best_five_across_worn_bag_and_box_without_actions(self):
         self.runner._packet(-36, b"\x00" + self.inventory(
             (0, 0, [(129, 1), (47, 20)]), (1, 6, [(129, 1), (6, 900)]),
             (2, 21, [(129, 1), (0, 4)])))
@@ -1541,10 +1541,63 @@ class InventoryTests(unittest.TestCase):
         groups = self.runner.snapshot()["activation_sets"]
         self.assertEqual(len(groups), 1)
         self.assertEqual((groups[0]["id"], groups[0]["name"], groups[0]["gender"]), (129, "Set Songoku", 0))
-        self.assertEqual([piece["stat"] for piece in groups[0]["pieces"]], [20, 900, 100, 500, 5])
-        self.assertEqual(groups[0]["pieces"][2], {"location": "box", "slot": 0, "stat": 100})
+        self.assertEqual([piece["stat"] for piece in groups[0]["pieces"]], [20, 900, 1003, 500, 5])
+        self.assertEqual(groups[0]["pieces"][2], {"location": "worn", "slot": 2, "stat": 1003})
+        self.assertEqual({(item["location"], item["slot"]) for item in groups[0]["weaker"]}, {("bag", 2), ("box", 0)})
         self.assertEqual(before, json.dumps([self.runner.bag_details, self.runner.box_details, self.runner.worn_details], sort_keys=True))
         self.runner._send.assert_not_called()
+
+    def test_activation_set_can_be_complete_using_only_worn_items(self):
+        self.runner._packet(-36, b"\x00\x00")
+        self.runner._packet(-35, b"\x00\x00")
+        self.runner._packet(-37, bytes(3) + self.inventory(
+            (0, 0, [(129, 1), (47, 20)]), (1, 6, [(129, 1), (6, 900)]),
+            (2, 21, [(129, 1), (0, 96)]), (3, 27, [(129, 1), (7, 500)]),
+            (4, 12, [(129, 1), (14, 5)])))
+        groups = self.runner.snapshot()["activation_sets"]
+        self.assertEqual(len(groups), 1)
+        self.assertEqual([piece["location"] for piece in groups[0]["pieces"]], ["worn"] * 5)
+        self.assertFalse(self.weaker_entries())
+        self.runner._send.assert_not_called()
+
+    def test_worn_gear_is_compared_but_never_selected_for_discard(self):
+        self.setup_weaker_cleanup()
+        for attack, best_location, weaker_count in ((50, "box", 2), (200, "worn", 3), (100, "worn", 2)):
+            with self.subTest(attack=attack):
+                self.runner._packet(-37, bytes(3) + self.inventory((2, 21, [(129, 1), (0, attack - 4)])))
+                group = next(group for group in self.runner.snapshot()["activation_sets"] if group["id"] == 129)
+                self.assertEqual(group["pieces"][2]["location"], best_location)
+                self.assertEqual(len(group["weaker"]), weaker_count)
+                self.assertTrue(all(item["location"] in ("bag", "box") for item in group["weaker"]))
+        self.runner._send.assert_not_called()
+
+    def test_worn_neutral_gear_wins_ties_and_is_shared_with_compatible_set_groups(self):
+        self.runner._packet(-36, b"\x00" + self.inventory(
+            (0, 21, [(263, 1)]), (1, 22, [(263, 1)]), (2, 12, [(263, 1), (14, 5)])))
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 12, [(263, 1), (14, 5)])))
+        self.runner._packet(-37, bytes(3) + self.inventory((4, 12, [(263, 1), (14, 5)])))
+        groups = self.runner.snapshot()["activation_sets"]
+        self.assertEqual({group["gender"] for group in groups}, {0, 1})
+        for group in groups:
+            self.assertEqual(group["pieces"][4], {"location": "worn", "slot": 4, "stat": 5})
+            self.assertFalse(group["weaker"])
+
+    def test_weaker_cleanup_cancels_confirmation_when_better_worn_item_is_removed_or_changes_set(self):
+        for replacement in (None, 265):
+            with self.subTest(replacement=replacement):
+                self.setup_weaker_cleanup()
+                self.runner._packet(-35, b"\x00\x00")
+                self.runner._packet(-37, bytes(3) + self.inventory((2, 21, [(129, 1), (0, 96)])))
+                self.runner.discard_weaker_activation_items(self.weaker_entries())
+                self.runner._activation_cleanup.update(phase="next", box_ready=True)
+                self.cleanup_tick()
+                self.runner._send.assert_called_once_with(-43, bytes([1, 1, 0]))
+                body = self.inventory() if replacement is None else self.inventory((2, 21, [(replacement, 1), (0, 96)]))
+                self.runner._packet(-37, bytes(3) + body)
+                self.runner._packet(-43, bytes([1, 1, 0]) + java_utf("Vứt?"))
+                self.assertFalse(self.runner._discarding)
+                self.assertIsNone(self.runner._pending_item_action)
+                self.runner._send.assert_called_once()
 
     def test_activation_sets_normalize_thousands_and_combined_hp_ki(self):
         self.runner._packet(-36, b"\x00" + self.inventory(

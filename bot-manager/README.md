@@ -75,21 +75,23 @@ Log của từng bot được lưu trong `logs/bot-<id>.log`, quay vòng ở m�
 ## Lọc set kích hoạt mạnh nhất
 
 Chọn bot → **Nhân vật** → **Auto item** → **Lọc set kích hoạt**. Danh sách gom
-từng set theo hành tinh và chọn tối đa 5 món tốt nhất từ hành trang cùng dữ liệu
-rương đã tải. Chọn một bộ trong **Bộ kích hoạt** để xem riêng; mỗi món có tên,
+từng set theo hành tinh và chọn tối đa 5 món tốt nhất từ đồ đang mặc, hành trang
+cùng dữ liệu rương đã tải. Chọn một bộ trong **Bộ kích hoạt** để xem riêng; mỗi món có tên,
 chỉ số chính và vị trí ô, món còn thiếu hiện **Chưa có**. Ví dụ hai găng Songoku
 có sức đánh 8 và 100 thì danh sách chọn găng 100.
 
 So sánh áo theo giáp, quần theo HP, găng theo sức đánh, giày theo KI, rada theo
 chí mạng. HP/KI dạng nghìn được quy đổi trước khi so; không cộng chỉ số phụ hoặc
-phần trăm tăng thêm. Khi bằng nhau, ưu tiên hành trang rồi ô nhỏ hơn. Rada dùng
-chung được xét cho các bộ cùng set; đồ khác hành tinh được tách bộ. Trang bị
-đang mặc không nằm trong danh sách. Xem danh sách không thay đổi vật phẩm.
+phần trăm tăng thêm. Khi bằng nhau, ưu tiên đồ đang mặc, hành trang, rồi rương
+và ô nhỏ hơn. Rada dùng chung được xét cho các bộ cùng set; đồ khác hành tinh
+được tách bộ. Món tốt nhất đang mặc hiện vị trí **Đang mặc** trong danh sách.
+Xem danh sách không thay đổi vật phẩm.
 
 Nút **Bỏ N món kích hoạt yếu hơn** liệt kê các món sẽ bỏ và cần xác nhận. Nếu
 đang xem riêng một bộ thì chỉ chọn đồ yếu của bộ đó; **Tất cả set** xét tất cả
 các bộ. Chỉ số phải thấp hơn hẳn món tốt nhất, không bỏ đồ bằng chỉ số hay món
-được giữ cho bộ khác. Đồ có sao vẫn được xét theo chỉ số chính.
+được giữ cho bộ khác. Đồ có sao vẫn được xét theo chỉ số chính. Đồ trong túi/rương
+yếu hơn món đang mặc cũng được xét bỏ; đồ đang mặc không bao giờ được chọn bỏ.
 
 Bot tải lại rương trước khi xử lý, bỏ đồ yếu trong túi trước, rồi lần lượt về nhà
 lấy đồ yếu từ rương, ra làng bỏ và quay lại map ban đầu. Cần ít nhất một ô túi
@@ -98,7 +100,7 @@ trống để lấy đồ từ rương. Nếu server tự mặc món vừa lấy
 chờ server cập nhật và kiểm tra lại món tốt hơn; nếu đồ đổi, nhân vật chết, mất
 kết nối hoặc hết thời gian phản hồi thì dừng lượt bỏ đồ.
 
-Nếu chưa có dữ liệu rương, danh sách báo rõ mới xét hành trang. Cho bot đứng gần
+Nếu chưa có dữ liệu rương, danh sách báo rõ mới xét đồ đang mặc và hành trang. Cho bot đứng gần
 rương trong nhà rồi bấm **Tải lại rương** để lấy dữ liệu bằng chức năng có sẵn.
 
 ## Kiểm tra

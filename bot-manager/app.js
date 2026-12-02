@@ -730,21 +730,23 @@ function renderActivationSets(bot) {
   discard.disabled = bot.status !== 'running' || Boolean(bot.discarding || bot.filtering || discardingRequest) || !weaker.length;
   discard.textContent = `Bỏ ${weaker.length} món kích hoạt yếu hơn`;
   fill('activation-set-status', Number(bot.box_capacity) > 0
-    ? 'So sánh chỉ số chính từ hành trang và dữ liệu rương đã tải. Không tính chỉ số phụ hoặc phần trăm cộng thêm.'
-    : 'Chưa nhận dữ liệu rương: kết quả hiện chỉ có hành trang. Cho bot đứng gần rương trong nhà rồi bấm Tải lại rương.');
-  const version = JSON.stringify([bot.id, groups, bot.bag_details, bot.box_details, select.value]);
+    ? 'So sánh chỉ số chính từ đồ đang mặc, hành trang và dữ liệu rương đã tải. Không tính chỉ số phụ hoặc phần trăm cộng thêm.'
+    : 'Chưa nhận dữ liệu rương: kết quả hiện xét đồ đang mặc và hành trang. Cho bot đứng gần rương trong nhà rồi bấm Tải lại rương.');
+  const version = JSON.stringify([bot.id, groups, bot.bag_details, bot.box_details, bot.worn_details, select.value]);
   if (container.dataset.version === version) return;
   container.dataset.version = version;
   const types = ['Áo', 'Quần', 'Găng', 'Giày', 'Rada'];
   const stats = ['Giáp', 'HP', 'Sức đánh', 'KI', 'Chí mạng'];
+  const sources = {bag:bot.bag_details, box:bot.box_details, worn:bot.worn_details};
+  const locations = {bag:'Hành trang', box:'Rương', worn:'Đang mặc'};
   container.innerHTML = groups.filter(group => !select.value || key(group) === select.value).map(group => {
     const count = group.pieces.filter(Boolean).length;
     return `<section class="activation-set-group"><h4>${esc(group.name)} · ${esc(races[group.gender] || '')} <small>${count}/5 món</small></h4>${group.pieces.map((piece, type) => {
-      const item = piece && (piece.location === 'bag' ? bot.bag_details : bot.box_details)?.[piece.slot];
+      const item = piece && sources[piece.location]?.[piece.slot];
       if (!item) return `<div class="activation-set-piece missing"><strong>${types[type]}</strong><span>Chưa có</span></div>`;
-      return `<div class="activation-set-piece">${itemIcon(item)}<div><strong>${types[type]} · ${esc(item.name)}</strong><small>${piece.location === 'bag' ? 'Hành trang' : 'Rương'} · Ô ${Number(piece.slot) + 1}</small></div><b>${stats[type]} ${Number(piece.stat).toLocaleString('vi-VN')}${type === 4 ? '%' : ''}</b></div>`;
+      return `<div class="activation-set-piece">${itemIcon(item)}<div><strong>${types[type]} · ${esc(item.name)}</strong><small>${locations[piece.location]} · Ô ${Number(piece.slot) + 1}</small></div><b>${stats[type]} ${Number(piece.stat).toLocaleString('vi-VN')}${type === 4 ? '%' : ''}</b></div>`;
     }).join('')}</section>`;
-  }).join('') || '<div class="empty-small">Chưa có đồ kích hoạt trong dữ liệu hành trang và rương đã tải.</div>';
+  }).join('') || '<div class="empty-small">Chưa có đồ kích hoạt trong dữ liệu đồ đang mặc, hành trang và rương đã tải.</div>';
 }
 
 function renderItems(container, items, location, running, capacity = 0) {
