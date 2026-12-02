@@ -380,39 +380,46 @@ public class ShopService {
     }
 
     private void buyItemShopNormal(Player player, ItemShop listing) {
-        if (listing == null || listing.temp == null) return;
+        if (listing == null || listing.temp == null) {
+            Service.gI().sendThongBaoOK(player, "Vật phẩm không còn trong cửa hàng. Vui lòng mở lại cửa hàng.");
+            return;
+        }
         synchronized (player) {
             if (GiftShopService.buy(player, listing)) return;
             int id = listing.temp.behaviorId(), shopId = player.iDMark.getShopId();
+            if ((id == 517 && player.inventory.itemsBag.size() >= 60)
+                    || (id == 518 && player.inventory.itemsBox.size() >= 60)) {
+                Service.gI().sendThongBaoOK(player, (id == 517 ? "Hành trang" : "Rương đồ")
+                        + " của bạn đã đạt tối đa 60 ô.");
+                return;
+            }
             if (listing.gold < 0 || listing.gem < 0 || listing.costSpec < 0
                     || player.nPoint.power < listing.temp.strRequire
-                    || (id == 517 && player.inventory.itemsBag.size() >= 60)
-                    || (id == 518 && player.inventory.itemsBox.size() >= 60)
                     || (id == 988 && player.inventory.getGoldLimit() >= 10000000000L)
                     || id == 457 || id == 1309 || id == 1310 || shopId == ConstNpc.SHOP_SANTA_3) {
-                Service.gI().sendThongBao(player, "Không thể mua vật phẩm này hoặc chưa đủ điều kiện"); return;
+                Service.gI().sendThongBaoOK(player, "Không thể mua vật phẩm này hoặc chưa đủ điều kiện"); return;
             }
             if (player.inventory.gold < listing.gold || player.inventory.gem < listing.gem) {
-                Service.gI().sendThongBao(player, "Bạn không đủ vàng hoặc ngọc"); return;
+                Service.gI().sendThongBaoOK(player, "Bạn không đủ vàng hoặc ngọc"); return;
             }
             int limitIndex = id - 1074;
             if (isLimitItem(id) && (limitIndex < 0 || limitIndex >= player.buyLimit.length
                     || player.buyLimit[limitIndex] >= getBuyLimit(id))) {
-                Service.gI().sendThongBao(player, "Số lượt mua trong ngày đã đạt giới hạn"); return;
+                Service.gI().sendThongBaoOK(player, "Số lượt mua trong ngày đã đạt giới hạn"); return;
             }
             boolean ruby = listing.itemExchange >= 0 && nro.models.item.ItemIdAliases.sameLegacy(listing.itemExchange, 861);
             if (ruby && player.inventory.ruby < listing.costSpec) {
-                Service.gI().sendThongBao(player, "Bạn không đủ hồng ngọc"); return;
+                Service.gI().sendThongBaoOK(player, "Bạn không đủ hồng ngọc"); return;
             }
             int eventCost = 0;
             if (shopId == ConstNpc.SHOP_SU_KIEN_TET) {
                 for (ItemOption option : listing.options) if (option.optionTemplate.id == 200) eventCost = option.param;
                 if (eventCost <= 0 || player.event.getEventPoint() < eventCost) {
-                    Service.gI().sendThongBao(player, "Bạn không đủ điểm sự kiện"); return;
+                    Service.gI().sendThongBaoOK(player, "Bạn không đủ điểm sự kiện"); return;
                 }
             }
             if (shopId == ConstNpc.SHOP_BILL_HUY_DIET_0 && !player.setClothes.godClothes) {
-                Service.gI().sendThongBao(player, "Yêu cầu có đủ trang bị thần linh"); return;
+                Service.gI().sendThongBaoOK(player, "Yêu cầu có đủ trang bị thần linh"); return;
             }
             List<Item> original = player.inventory.itemsBag;
             synchronized (original) {
@@ -424,7 +431,7 @@ public class ShopService {
                                 && nro.models.item.ItemIdAliases.same(item.template.id, listing.itemExchange))
                                 .mapToLong(item -> Math.max(0, item.quantity)).sum();
                         if (available < listing.costSpec) {
-                            Service.gI().sendThongBao(player, "Bạn không đủ vật phẩm để trao đổi"); return;
+                            Service.gI().sendThongBaoOK(player, "Bạn không đủ vật phẩm để trao đổi"); return;
                         }
                         int remaining = listing.costSpec;
                         for (int slot = 0; slot < player.inventory.itemsBag.size() && remaining > 0; slot++) {
@@ -438,7 +445,7 @@ public class ShopService {
                     Item meal = null;
                     if (shopId == ConstNpc.SHOP_BILL_HUY_DIET_0) {
                         meal = InventoryService.gI().findMealChangeDestroyClothes(player);
-                        if (meal == null) { Service.gI().sendThongBao(player, "Yêu cầu có 200 thức ăn"); return; }
+                        if (meal == null) { Service.gI().sendThongBaoOK(player, "Yêu cầu có 200 thức ăn"); return; }
                         InventoryService.gI().subQuantityItemsBag(player, meal, 200);
                     }
                     int charmMinutes = switch (shopId) {
@@ -448,7 +455,9 @@ public class ShopService {
                         default -> 0;
                     };
                     if (charmMinutes > 0) {
-                        if (listing.temp.type != 13) return;
+                        if (listing.temp.type != 13) {
+                            Service.gI().sendThongBaoOK(player, "Không thể mua vật phẩm này từ cửa hàng bùa"); return;
+                        }
                         player.charms.addTimeCharms(id, charmMinutes); granted = true;
                     } else {
                         Item reward = ItemService.gI().createItemFromItemShop(listing);
@@ -462,7 +471,7 @@ public class ShopService {
                         }
                         granted = InventoryService.gI().addItemBag(player, reward, 99);
                     }
-                    if (!granted) { Service.gI().sendThongBao(player, "Hành trang không đủ chỗ hoặc đã đạt giới hạn"); return; }
+                    if (!granted) { Service.gI().sendThongBaoOK(player, "Hành trang không đủ chỗ hoặc đã đạt giới hạn"); return; }
                     player.inventory.gold -= listing.gold; player.inventory.subGem(listing.gem);
                     if (ruby) player.inventory.subRuby(listing.costSpec);
                     if (eventCost > 0) player.event.subEventPoint(eventCost);
@@ -473,7 +482,13 @@ public class ShopService {
                 }
             }
             InventoryService.gI().sendItemBags(player); Service.gI().sendMoney(player);
-            Service.gI().sendThongBao(player, "Mua thành công " + listing.temp.name);
+            if (id == 518) InventoryService.gI().sendItemBox(player);
+            String result = switch (id) {
+                case 517 -> "Đã mở rộng hành trang lên " + player.inventory.itemsBag.size() + " ô.";
+                case 518 -> "Đã mở rộng rương đồ lên " + player.inventory.itemsBox.size() + " ô.";
+                default -> "Mua thành công " + listing.temp.name;
+            };
+            Service.gI().sendThongBaoOK(player, result);
             if (shopId == ConstNpc.SHOP_BA_HAT_MIT_0) openShopBua(player, shopId, 0);
             else if (shopId == ConstNpc.SHOP_BA_HAT_MIT_1) openShopBua(player, shopId, 1);
             else if (shopId == ConstNpc.SHOP_BA_HAT_MIT_2) openShopBua(player, shopId, 2);

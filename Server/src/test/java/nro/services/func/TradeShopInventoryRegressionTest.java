@@ -40,6 +40,8 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
     private MapTemplate[] mapTemplates;
     private Zone zone;
     private long nextId;
+    private final List<String> dialogs = new ArrayList<>();
+    private final List<Byte> commands = new ArrayList<>();
     private final InventoryService inventory = InventoryService.gI();
 
     @Before public void setup() {
@@ -67,6 +69,14 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         Player p = new Player() {
             @Override public int version() { return 223; }
             @Override public boolean isAdmin() { return false; }
+            @Override public void sendMessage(nro.server.io.Message msg) {
+                commands.add(msg.command);
+                if (msg.command == -26) {
+                    try {
+                        dialogs.add(new java.io.DataInputStream(new java.io.ByteArrayInputStream(msg.getData())).readUTF());
+                    } catch (java.io.IOException e) { throw new AssertionError(e); }
+                }
+            }
         };
         p.id = ++nextId; p.name = "account" + p.id; p.zone = zone; p.loaded = true;
         p.nPoint = new NPoint(p) { @Override public void calPoint() { } };
@@ -450,6 +460,57 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         Player p = player(); p.inventory.itemsBag = slots(59); p.inventory.gem = 10000;
         ItemShop it = listing(p, 517, 0, 0, -1, 0); buy(p, it); assertEquals(60, p.inventory.itemsBag.size()); assertEquals(8000, p.inventory.gem);
         buy(p, it); assertEquals(60, p.inventory.itemsBag.size()); assertEquals(8000, p.inventory.gem);
+    }
+    private ItemShop santaExpansion(Player p, int id) {
+        ItemShop offer = listing(p, id, 0, 0, -1, 0);
+        offer.tabShop.shop.npcId = ConstNpc.SANTA;
+        offer.tabShop.shop.shopOrder = 2;
+        p.iDMark.setShopId(ConstNpc.SHOP_SANTA_2);
+        return offer;
+    }
+    @Test public void santaBagExpansionUsesDisplayedPriceEvenWithNoEmptySlot() {
+        Player p = player(); p.inventory.itemsBag = slots(59); p.inventory.gem = 10000;
+        for (int i = 0; i < 59; i++) p.inventory.itemsBag.set(i, item(100, 1));
+        ItemShop offer = santaExpansion(p, 517); ShopService.gI().buyItem(p, (byte)1, offer.temp.id);
+        assertEquals(60, p.inventory.itemsBag.size()); assertEquals(59, count(p.inventory.itemsBag, 100));
+        assertEquals(8000, p.inventory.gem); assertEquals(0, count(p.inventory.itemsBag, 517));
+        assertTrue(commands.contains((byte)-36));
+        assertTrue(dialogs.stream().anyMatch(text -> text.contains("60 ô")));
+    }
+    @Test public void santaBoxExpansionAddsOneSlotAndChargesDisplayedGoldPriceOnce() {
+        Player p = player(); p.inventory.itemsBox = slots(59); p.inventory.gold = 1200000000L;
+        ItemShop offer = santaExpansion(p, 518); buy(p, offer);
+        assertEquals(60, p.inventory.itemsBox.size()); assertEquals(200000000L, p.inventory.gold);
+        assertEquals(0, count(p.inventory.itemsBag, 518));
+        assertTrue(commands.contains((byte)-35));
+        buy(p, offer); assertEquals(60, p.inventory.itemsBox.size()); assertEquals(200000000L, p.inventory.gold);
+        assertTrue(dialogs.get(dialogs.size() - 1).contains("tối đa 60 ô"));
+    }
+    @Test public void santaMaxBagAndInsufficientGemReturnDialogsWithoutCharging() {
+        Player p = player(); p.inventory.itemsBag = slots(60); p.inventory.gem = 10000;
+        ItemShop offer = santaExpansion(p, 517); buy(p, offer);
+        assertEquals(60, p.inventory.itemsBag.size()); assertEquals(10000, p.inventory.gem);
+        assertTrue(dialogs.stream().anyMatch(text -> text.contains("tối đa 60 ô")));
+        p.inventory.itemsBag = slots(59); p.inventory.gem = 1999; dialogs.clear(); buy(p, offer);
+        assertEquals(59, p.inventory.itemsBag.size()); assertEquals(1999, p.inventory.gem);
+        assertFalse(dialogs.isEmpty());
+    }
+    @Test public void unknownPurchaseReturnsDialogInsteadOfLeavingClientWaiting() {
+        Player p = player(); p.iDMark.setShopId(ConstNpc.SHOP_SANTA_2);
+        ShopService.gI().buyItem(p, (byte)1, 517);
+        assertEquals(1000, p.inventory.gem); assertEquals(4, p.inventory.itemsBag.size());
+        assertFalse(dialogs.isEmpty());
+    }
+    @Test public void gemPurchaseSuccessAndFullBagFailureBothReplaceWaitDialog() {
+        Player p = player(); p.inventory.itemsBag = slots(1);
+        ItemShop offer = listing(p, 100, 0, 50, -1, 0);
+        ShopService.gI().buyItem(p, (byte)1, offer.temp.id);
+        assertEquals(1, count(p.inventory.itemsBag, 100)); assertEquals(950, p.inventory.gem);
+        assertTrue(dialogs.stream().anyMatch(text -> text.contains("Mua thành công")));
+        offer.options.add(new ItemOption(50, 10)); dialogs.clear();
+        ShopService.gI().buyItem(p, (byte)1, offer.temp.id);
+        assertEquals(1, count(p.inventory.itemsBag, 100)); assertEquals(950, p.inventory.gem);
+        assertTrue(dialogs.stream().anyMatch(text -> text.contains("không đủ chỗ")));
     }
     @Test public void lockedGoldSalePaysOnlyForOneConsumedUnit() {
         Player p = player(); p.inventory.itemsBag.set(0, item(2011, 100));
