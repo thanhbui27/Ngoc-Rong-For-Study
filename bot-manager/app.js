@@ -704,6 +704,39 @@ function activationSet(item) {
   return {name:option.label.trim(), style:`--set-color:hsl(${hue} 65% 29%);--set-background:hsl(${hue} 53% 88%)`};
 }
 
+function renderActivationSets(bot) {
+  const container = $('activation-set-results'), select = $('activation-set-filter');
+  const groups = bot.activation_sets || [];
+  if (select.dataset.bot !== bot.id) { select.value = ''; select.dataset.bot = bot.id; }
+  const key = group => `${group.id}:${group.gender}`;
+  const races = ['Trái Đất', 'Namếc', 'Xayda'];
+  const optionsVersion = JSON.stringify(groups.map(group => [key(group), group.name]));
+  if (select.dataset.version !== optionsVersion) {
+    const previous = select.value;
+    select.innerHTML = '<option value="">Tất cả set</option>' + groups.map(group =>
+      `<option value="${esc(key(group))}">${esc(group.name)} · ${esc(races[group.gender] || '')}</option>`).join('');
+    select.value = groups.some(group => key(group) === previous) ? previous : '';
+    select.dataset.version = optionsVersion;
+  }
+  select.disabled = !groups.length;
+  fill('activation-set-status', Number(bot.box_capacity) > 0
+    ? 'So sánh chỉ số chính từ hành trang và dữ liệu rương đã tải. Không tính chỉ số phụ hoặc phần trăm cộng thêm.'
+    : 'Chưa nhận dữ liệu rương: kết quả hiện chỉ có hành trang. Cho bot đứng gần rương trong nhà rồi bấm Tải lại rương.');
+  const version = JSON.stringify([bot.id, groups, bot.bag_details, bot.box_details, select.value]);
+  if (container.dataset.version === version) return;
+  container.dataset.version = version;
+  const types = ['Áo', 'Quần', 'Găng', 'Giày', 'Rada'];
+  const stats = ['Giáp', 'HP', 'Sức đánh', 'KI', 'Chí mạng'];
+  container.innerHTML = groups.filter(group => !select.value || key(group) === select.value).map(group => {
+    const count = group.pieces.filter(Boolean).length;
+    return `<section class="activation-set-group"><h4>${esc(group.name)} · ${esc(races[group.gender] || '')} <small>${count}/5 món</small></h4>${group.pieces.map((piece, type) => {
+      const item = piece && (piece.location === 'bag' ? bot.bag_details : bot.box_details)?.[piece.slot];
+      if (!item) return `<div class="activation-set-piece missing"><strong>${types[type]}</strong><span>Chưa có</span></div>`;
+      return `<div class="activation-set-piece">${itemIcon(item)}<div><strong>${types[type]} · ${esc(item.name)}</strong><small>${piece.location === 'bag' ? 'Hành trang' : 'Rương'} · Ô ${Number(piece.slot) + 1}</small></div><b>${stats[type]} ${Number(piece.stat).toLocaleString('vi-VN')}${type === 4 ? '%' : ''}</b></div>`;
+    }).join('')}</section>`;
+  }).join('') || '<div class="empty-small">Chưa có đồ kích hoạt trong dữ liệu hành trang và rương đã tải.</div>';
+}
+
 function renderItems(container, items, location, running, capacity = 0) {
   const entries = Object.values(items || {}).filter(item => Number(item.count) > 0);
   const size = Math.max(Number(capacity) || 0, ...entries.map(item => Number(item.slot) + 1), location === 'worn' ? 13 : 0);
@@ -924,6 +957,7 @@ function renderDetail(bot) {
   renderItems($('character-worn'), bot.worn_details, 'worn', bot.status === 'running');
   renderItems($('character-bag'), bot.bag_details, 'bag', bot.status === 'running', bot.bag_capacity);
   renderItems($('character-box'), bot.box_details, 'box', bot.status === 'running', bot.box_capacity);
+  renderActivationSets(bot);
   positionItemInspector();
   const bagUsed = Object.keys(bot.bag_details || {}).length;
   const boxUsed = Object.keys(bot.box_details || {}).length;
@@ -1137,7 +1171,7 @@ $('character-section').onclick = async event => {
     }
     return;
   }
-  if (event.target.closest('#load-box')) {
+  if (event.target.closest('#load-box, [data-load-box]')) {
     if (!selected) return;
     try {
       await request(`/api/bots/${selected}/box`, {method:'POST',body:'{}'});
@@ -1193,6 +1227,10 @@ $('trade-form').onsubmit = async event => {
     notice.textContent = 'Đã lưu đối tác'; notice.classList.remove('error');
     await refresh();
   } catch (error) { notice.textContent = error.message; notice.classList.add('error'); }
+};
+$('activation-set-filter').onchange = () => {
+  const bot = bots.find(item => item.id === selected);
+  if (bot) renderActivationSets(bot);
 };
 $('trade-invite').onclick = () => command('trade');
 $('skip-quest').onclick = () => command('skip-quest');

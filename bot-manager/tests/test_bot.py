@@ -1340,6 +1340,88 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(gloves[7]["options"][1]["label"], "Set Thần Hủy Diệt Champa")
         self.assertNotEqual(gloves[2]["token"], gloves[7]["token"])
 
+    def test_activation_sets_choose_best_five_across_bag_and_box_without_actions(self):
+        self.runner._packet(-36, b"\x00" + self.inventory(
+            (0, 0, [(129, 1), (47, 20)]), (1, 6, [(129, 1), (6, 900)]),
+            (2, 21, [(129, 1), (0, 4)])))
+        self.runner._packet(-35, b"\x00" + self.inventory(
+            (0, 21, [(129, 1), (0, 96)]), (1, 27, [(129, 1), (7, 500)]),
+            (2, 12, [(129, 1), (14, 5)])))
+        self.runner._packet(-37, bytes(3) + self.inventory((2, 21, [(129, 1), (0, 999)])))
+        before = json.dumps([self.runner.bag_details, self.runner.box_details, self.runner.worn_details], sort_keys=True)
+        groups = self.runner.snapshot()["activation_sets"]
+        self.assertEqual(len(groups), 1)
+        self.assertEqual((groups[0]["id"], groups[0]["name"], groups[0]["gender"]), (129, "Set Songoku", 0))
+        self.assertEqual([piece["stat"] for piece in groups[0]["pieces"]], [20, 900, 100, 500, 5])
+        self.assertEqual(groups[0]["pieces"][2], {"location": "box", "slot": 0, "stat": 100})
+        self.assertEqual(before, json.dumps([self.runner.bag_details, self.runner.box_details, self.runner.worn_details], sort_keys=True))
+        self.runner._send.assert_not_called()
+
+    def test_activation_sets_normalize_thousands_and_combined_hp_ki(self):
+        self.runner._packet(-36, b"\x00" + self.inventory(
+            (0, 6, [(129, 1), (6, 900)]), (1, 27, [(129, 1), (7, 1500)])))
+        self.runner._packet(-35, b"\x00" + self.inventory(
+            (3, 6, [(129, 1), (22, 1), (48, 100)]),
+            (4, 27, [(129, 1), (23, 1), (2, 1)])))
+        pieces = self.runner.snapshot()["activation_sets"][0]["pieces"]
+        self.assertEqual(pieces[1], {"location": "box", "slot": 3, "stat": 1100})
+        self.assertEqual(pieces[3], {"location": "box", "slot": 4, "stat": 2000})
+
+    def test_activation_sets_ties_prefer_bag_then_lowest_slot_and_refresh_after_changes(self):
+        self.runner._packet(-36, b"\x00" + self.inventory((7, 21, 129), (2, 21, 129)))
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, 129)))
+        self.assertEqual(self.runner.snapshot()["activation_sets"][0]["pieces"][2],
+                         {"location": "bag", "slot": 2, "stat": 4})
+        self.runner._packet(-36, b"\x00\x00")
+        self.assertEqual(self.runner.snapshot()["activation_sets"][0]["pieces"][2]["location"], "box")
+        self.runner._packet(-35, b"\x00\x00")
+        self.assertEqual(self.runner.snapshot()["activation_sets"], [])
+
+    def test_activation_sets_recognize_legacy_effects_new_sets_and_first_tag(self):
+        self.runner._packet(-36, b"\x00" + self.inventory(
+            (0, 21, [(141, 100)]), (1, 21, [(129, 1), (265, 1), (0, 96)]),
+            (2, 21, [(251, 1)]), (3, 22, [(259, 1)]), (4, 23, [(255, 1)])))
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, [(265, 1)])))
+        groups = {group["id"]: group for group in self.runner.snapshot()["activation_sets"]}
+        self.assertEqual(set(groups), {129, 251, 259, 255, 265})
+        self.assertEqual(groups[129]["pieces"][2]["slot"], 1)
+        self.assertEqual(groups[129]["pieces"][2]["stat"], 100)
+        self.assertEqual(groups[265]["pieces"][2]["location"], "box")
+        self.assertEqual(groups[129]["name"], "Set Songoku")
+        self.assertEqual(sum(piece is not None for piece in groups[129]["pieces"]), 1)
+
+    def test_activation_sets_keep_shared_sets_separate_by_race_and_include_neutral_radar(self):
+        self.runner._packet(-36, b"\x00" + self.inventory(
+            (0, 21, [(263, 1), (0, 4)]), (1, 22, [(263, 1), (0, 96)]),
+            (2, 23, [(263, 1), (0, 46)])))
+        self.runner._packet(-35, b"\x00" + self.inventory((3, 12, [(263, 1), (14, 5)])))
+        groups = {group["gender"]: group for group in self.runner.snapshot()["activation_sets"]}
+        self.assertEqual(set(groups), {0, 1, 2})
+        for gender, stat in enumerate((8, 100, 50)):
+            self.assertEqual(groups[gender]["pieces"][2]["stat"], stat)
+            self.assertEqual(groups[gender]["pieces"][4], {"location": "box", "slot": 3, "stat": 5})
+
+    def test_activation_sets_ignore_plain_items_other_types_empty_and_unknown_race(self):
+        self.runner._packet(-36, b"\x00" + self.inventory(
+            (0, 21, None), (1, 21, [(129, 1)]), (2, 13, [(129, 1)]),
+            (3, 22, [(129, 1)]), (4, 21, [(129, 1)])))
+        self.runner.bag_details[1]["count"] = 0
+        with patch.dict(self.runner._item_catalog["items"], {21: {"type": 2, "gender": -1}}):
+            self.assertEqual(self.runner.snapshot()["activation_sets"], [])
+        self.assertEqual(self.runner.snapshot()["activation_sets"][0]["pieces"][2]["slot"], 4)
+
+    def test_activation_sets_use_live_catalog_and_neutral_only_set_race(self):
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 3094, [(129, 1), (47, 50)])))
+        with patch.dict(self.runner._item_catalog["items"],
+                        {3094: {"type": 0, "gender": 0, "name": "Live shirt"}}):
+            snapshot = self.runner.snapshot()
+            self.assertEqual(snapshot["activation_sets"][0]["pieces"][0]["stat"], 50)
+            self.assertEqual(snapshot["bag_details"][0]["name"], "Live shirt")
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 12, [(141, 100), (14, 5)])))
+        self.runner.gender = 1
+        group = self.runner.snapshot()["activation_sets"][0]
+        self.assertEqual((group["id"], group["gender"]), (129, 0))
+
     def test_loot_filter_keeps_activation_sets_stars_and_unknown_options(self):
         for option_id, param in [(i, 1) for i in range(127, 145)] + [
                 (210, 1), (212, 1), (218, 1), (251, 1), (255, 1), (259, 1),
