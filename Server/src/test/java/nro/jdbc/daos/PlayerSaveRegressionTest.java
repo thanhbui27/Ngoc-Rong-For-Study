@@ -159,6 +159,73 @@ public class PlayerSaveRegressionTest extends nro.support.ItemTestCase {
         player.beforeDispose=true;player.zone=null;assertTrue(PlayerDAO.updatePlayer(player,database,true));
         assertEquals(21,new org.json.JSONArray(value("SELECT data_location FROM player")).getInt(2));
     }
+
+    @Test public void saveBetweenLeavingAndJoiningMapsKeepsTheLastActualMap() throws Exception {
+        var vegeta=new nro.models.map.Map(19,"Vegeta",(byte)0,(byte)0,(byte)0,(byte)0,(byte)0,new int[60][80],new int[]{0},1,false,256,new ArrayList<>(),new ArrayList<>());
+        player.zone=vegeta.zones.get(0);player.zone.addPlayer(player);player.mapIdBeforeLogout=46;
+        player.location.x=876;player.location.y=360;
+        nro.services.MapService.gI().exitMap(player);assertNull(player.zone);
+        assertTrue(PlayerDAO.updatePlayer(player,database));
+        var saved=new org.json.JSONArray(value("SELECT data_location FROM player"));
+        assertEquals(19,saved.getInt(2));assertEquals(876,saved.getInt(0));assertEquals(360,saved.getInt(1));
+    }
+
+    @Test public void disconnectAfterLeavingKarinPersistsVegetaAndLatestCharacterData() throws Exception {
+        var karin=new nro.models.map.Map(46,"Karin",(byte)0,(byte)0,(byte)0,(byte)0,(byte)0,new int[60][80],new int[]{0},1,true,256,new ArrayList<>(),new ArrayList<>());
+        var vegeta=new nro.models.map.Map(19,"Vegeta",(byte)0,(byte)0,(byte)0,(byte)0,(byte)0,new int[60][80],new int[]{0},1,false,256,new ArrayList<>(),new ArrayList<>());
+        player.zone=karin.zones.get(0);player.zone.addPlayer(player);
+        assertTrue(PlayerDAO.updatePlayer(player,database));
+        nro.services.MapService.gI().goToMap(player,vegeta.zones.get(0));
+        player.location.x=876;player.location.y=360;
+        player.inventory.gold=54321;player.playerTask.taskMain.id=10;player.playerTask.taskMain.index=1;
+        player.playerTask.taskMain.subTasks.add(new SubTaskMain());
+        var singleton=nro.services.PlayerService.class.getDeclaredField("i");singleton.setAccessible(true);
+        Object original=singleton.get(null);String url=database.getMetaData().getURL();
+        var service=new nro.services.PlayerService(){@Override protected Connection openSaveConnection() throws SQLException{return DriverManager.getConnection(url);}};
+        var constructor=nro.server.Client.class.getDeclaredConstructor(boolean.class);constructor.setAccessible(true);
+        var client=constructor.newInstance(false);
+        try {
+            singleton.set(null,service);
+            assertTrue(client.dispose(player));
+            assertEquals(19,player.mapIdBeforeLogout);assertNull(player.zone);
+            var position=new org.json.JSONArray(value("SELECT data_location FROM player"));
+            assertEquals(876,position.getInt(0));assertEquals(360,position.getInt(1));assertEquals(19,position.getInt(2));
+            assertEquals(54321,new org.json.JSONArray(value("SELECT data_inventory FROM player")).getLong(0));
+            assertTrue(player.beforeDispose);
+        } finally {singleton.set(null,original);}
+    }
+
+    @Test public void socketEofAfterMapTravelRunsTheRealLogoutAndCommitsTheNewLocation() throws Exception {
+        var karin=new nro.models.map.Map(46,"Karin",(byte)0,(byte)0,(byte)0,(byte)0,(byte)0,new int[60][80],new int[]{0},1,true,256,new ArrayList<>(),new ArrayList<>());
+        var vegeta=new nro.models.map.Map(19,"Vegeta",(byte)0,(byte)0,(byte)0,(byte)0,(byte)0,new int[60][80],new int[]{0},1,false,256,new ArrayList<>(),new ArrayList<>());
+        player.zone=karin.zones.get(0);player.zone.addPlayer(player);assertTrue(PlayerDAO.updatePlayer(player,database));
+        nro.services.MapService.gI().goToMap(player,vegeta.zones.get(0));
+        player.location.x=876;player.location.y=360;player.inventory.gold=54321;
+        var serviceField=nro.services.PlayerService.class.getDeclaredField("i");serviceField.setAccessible(true);Object previousService=serviceField.get(null);
+        var clientField=nro.server.Client.class.getDeclaredField("i");clientField.setAccessible(true);Object previousClient=clientField.get(null);
+        var managerField=nro.server.ServerManager.class.getDeclaredField("instance");managerField.setAccessible(true);Object previousManager=managerField.get(null);
+        String url=database.getMetaData().getURL();
+        var service=new nro.services.PlayerService(){@Override protected Connection openSaveConnection() throws SQLException{return DriverManager.getConnection(url);}};
+        var constructor=nro.server.Client.class.getDeclaredConstructor(boolean.class);constructor.setAccessible(true);var client=constructor.newInstance(false);
+        Thread receiver=null;
+        try(var listener=new java.net.ServerSocket(0,1,java.net.InetAddress.getLoopbackAddress());
+            var remote=new java.net.Socket(java.net.InetAddress.getLoopbackAddress(),listener.getLocalPort());
+            var socket=listener.accept()) {
+            serviceField.set(null,service);clientField.set(null,client);managerField.set(null,allocate(nro.server.ServerManager.class));
+            Session session=player.getSession();session.id=62;session.connected=session.loginSuccess=session.joinedGame=true;session.player=player;
+            var socketField=Session.class.getDeclaredField("socket");socketField.setAccessible(true);socketField.set(session,socket);
+            client.put(session);client.put(player);
+            receiver=new Thread(new nro.server.io.MessageCollector(session,socket));receiver.start();remote.shutdownOutput();receiver.join(5000);
+            assertFalse(receiver.isAlive());assertTrue(session.logoutComplete);assertTrue(player.isDisposed());assertNull(client.getPlayerByUser(7));
+            var position=new org.json.JSONArray(value("SELECT data_location FROM player"));
+            assertEquals(19,position.getInt(2));assertEquals(876,position.getInt(0));assertEquals(360,position.getInt(1));
+            assertEquals(54321,new org.json.JSONArray(value("SELECT data_inventory FROM player")).getLong(0));
+            assertFalse(value("SELECT last_time_logout FROM account").startsWith("2000-01-01"));
+        } finally {
+            if(receiver!=null)receiver.join(5000);
+            serviceField.set(null,previousService);clientField.set(null,previousClient);managerField.set(null,previousManager);
+        }
+    }
     @Test public void ordinaryLoginWithoutPendingCreditWorksWithShippedAccountSchema() throws Exception {
         // The production seed and Login.User both disable account-level ruby top-ups.
         try(var query=database.createStatement();var row=query.executeQuery("SELECT * FROM account WHERE id=7")) {

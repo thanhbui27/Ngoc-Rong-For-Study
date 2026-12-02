@@ -95,6 +95,30 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
     }
     private CombatPlayer player() { CombatPlayer p = new CombatPlayer(); initialize(p, arena); return p; }
 
+    @Test public void leavingNpcTrainingMapClearsDuelModeBeforeEnteringAMonsterMap() {
+        arena.map.isMapOffline = true;
+        Player p = player();
+        p.typePk = ConstPlayer.PK_PVP;
+        MapService.gI().goToMap(p, other);
+        assertSame(other, p.zone);
+        assertEquals(ConstPlayer.NON_PK, p.typePk);
+    }
+
+    @Test public void leavingNpcTrainingMapPreservesOtherPkModes() {
+        arena.map.isMapOffline = true;
+        Player p = player();
+        p.typePk = ConstPlayer.PK_ALL;
+        MapService.gI().exitMap(p);
+        assertEquals(ConstPlayer.PK_ALL, p.typePk);
+    }
+
+    @Test public void leavingAnOrdinaryMapDoesNotClearDuelMode() {
+        Player p = player();
+        p.typePk = ConstPlayer.PK_PVP;
+        MapService.gI().goToMap(p, other);
+        assertEquals(ConstPlayer.PK_PVP, p.typePk);
+    }
+
     @Test public void criticalDodgeCancelsTheBonusButKeepsTheNormalHitForFocusAndAreaSkills() {
         Player attacker=player(), defender=player(); attacker.nPoint=new NPoint(attacker);
         attacker.nPoint.dame=10000; attacker.nPoint.crit=100; attacker.playerIntrinsic.intrinsic=new nro.models.intrinsic.Intrinsic();

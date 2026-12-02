@@ -1,0 +1,1436 @@
+--- a/Assets/Scripts/Controller.cs
++++ b/Assets/Scripts/Controller.cs
+@@ -4599,6 +4599,20 @@
+         Res.outz("LOAD GAMESCR 2");
+         Char.myCharz().cvx = 0;
+         Char.myCharz().statusMe = 4;
++        // Map travel cancels the old cast; its targets and effects belong to the old map.
++        Char.myCharz().stopUseChargeSkill();
++        if (Char.myCharz().isFreez) Char.myCharz().isLockMove = true;
++        Char.myCharz().isCharge = false;
++        Char.myCharz().isWaitMonkey = false;
++        Char.myCharz().dart = null;
++        Char.myCharz().arr = null;
++        Char.myCharz().effPaints = null;
++        Char.myCharz().attMobs = null;
++        Char.myCharz().attChars = null;
++        Char.myCharz().telePortSkill = false;
++        Char.myCharz().isTeleport = false;
++        Char.myCharz().endMovePointCommand = null;
++        GameScr.gI().isSuperPower = false;
+         Char.myCharz().currentMovePoint = null;
+         Char.myCharz().mobFocus = null;
+         Char.myCharz().charFocus = null;
+--- a/Assets/Scripts/GameScr.cs
++++ b/Assets/Scripts/GameScr.cs
+@@ -4052,6 +4052,7 @@
+ 			selectedIndexSkill = -1;
+ 			return;
+ 		}
++		Skill previousSkill = Char.myCharz().myskill;
+ 		Char.myCharz().myskill = skill;
+ 		if (Char.myCharz().isUseSkillSpec())
+ 		{
+@@ -4077,7 +4078,8 @@
+ 			return;
+ 		}
+ 		Res.outz("only select skill");
+-		if (lastSkill != skill)
++		// Direct/panel casts also change myskill, but may leave lastSkill on the old skill.
++		if (lastSkill != skill || previousSkill != skill)
+ 		{
+ 			Service.gI().selectSkill(skill.template.id);
+ 			saveRMSCurrentSkill(skill.template.id);
+--- a/Assets/Scripts/Main.cs
++++ b/Assets/Scripts/Main.cs
+@@ -402,12 +402,8 @@
+ 	{
+ 		Debug.LogWarning("APP QUIT");
+ 		GameCanvas.bRun = false;
+-		Session_ME.gI().close();
+-		Session_ME2.gI().close();
+-		if (isPC)
+-		{
+-			Application.Quit();
+-		}
++		Session_ME.gI().close(true);
++		Session_ME2.gI().close(true);
+ 	}
+ 
+ 	private void OnApplicationPause(bool paused)
+@@ -424,7 +420,7 @@
+ 		{
+ 			isResume = true;
+ 		}
+-		if (TouchScreenKeyboard.visible)
++		if (TouchScreenKeyboard.visible && TField.kb != null)
+ 		{
+ 			TField.kb.active = false;
+ 			TField.kb = null;
+@@ -440,6 +436,7 @@
+ 		if (isPC)
+ 		{
+ 			main.OnApplicationQuit();
++			Application.Quit();
+ 		}
+ 		else
+ 		{
+--- a/Assets/Scripts/Session_ME.cs
++++ b/Assets/Scripts/Session_ME.cs
+@@ -19,131 +19,106 @@
+ 
+ 		public void AddMessage(Message message)
+ 		{
+-			sendingMessage.Add(message);
+-		}
+-
++			lock (networkLock) sendingMessage.Add(message);
++		}
++
++		public void run(int generation)
++		{
++			while (true)
++			{
++				bool sent = false;
++				try
++				{
++					lock (networkLock)
++					{
++						if (generation != connectionId || !connected) return;
++						if (getKeyComplete && sendingMessage.Count > 0)
++						{
++							Message message = sendingMessage[0];
++							sendingMessage.RemoveAt(0);
++							doSendMessage(message);
++							sent = true;
++						}
++					}
++				}
++				catch (Exception)
++				{
++					disconnect(generation);
++					return;
++				}
++				if (!sent) Thread.Sleep(5);
++			}
++		}
++	}
++
++	private class MessageCollector
++	{
++		private readonly BinaryReader dis;
++		private readonly int generation;
++		private sbyte[] key;
++		private sbyte curR;
++		private bool getKeyComplete;
++
++		public MessageCollector(BinaryReader input, int generation)
++		{
++			dis = input;
++			this.generation = generation;
++		}
++
++		private sbyte readKey(sbyte value)
++		{
++			sbyte result = (sbyte)(value ^ key[curR]);
++			curR = (sbyte)((curR + 1) % key.Length);
++			return result;
++		}
+ 		public void run()
+ 		{
+-			while (connected)
+-			{
+-				try
+-				{
+-					if (getKeyComplete)
+-					{
+-						while (sendingMessage.Count > 0)
+-						{
+-							Message m = sendingMessage[0];
+-							doSendMessage(m);
+-							sendingMessage.RemoveAt(0);
+-						}
+-					}
+-					try
+-					{
+-						Thread.Sleep(5);
+-					}
+-					catch (Exception ex)
+-					{
+-						Cout.LogError(ex.ToString());
+-					}
+-				}
+-				catch (Exception)
+-				{
+-					Res.outz("error send message! ");
+-				}
+-			}
+-		}
+-	}
+-
+-	private class MessageCollector
+-	{
+-		public void run()
+-		{
+ 			try
+ 			{
+-				while (connected)
++				while (connected && generation == connectionId)
+ 				{
+ 					Message message = readMessage();
+-					if (message == null)
+-					{
+-						break;
+-					}
+-					try
+-					{
+-						if (message.command == -27)
+-						{
+-							getKey(message);
+-						}
+-						else
+-						{
+-							onRecieveMsg(message);
+-						}
+-					}
+-					catch (Exception)
+-					{
+-						Cout.println("LOI NHAN  MESS THU 1");
+-					}
+-					try
+-					{
+-						Thread.Sleep(5);
+-					}
+-					catch (Exception)
+-					{
+-						Cout.println("LOI NHAN  MESS THU 2");
+-					}
+-				}
+-			}
+-			catch (Exception ex3)
+-			{
+-				Debug.Log("error read message!");
+-				Debug.Log(ex3.Message.ToString());
+-			}
+-			if (!connected)
+-			{
+-				return;
+-			}
+-			if (messageHandler != null)
+-			{
+-				if (currentTimeMillis() - timeConnected > 500)
+-				{
+-					messageHandler.onDisconnected(isMainSession);
+-				}
+-				else
+-				{
+-					messageHandler.onConnectionFail(isMainSession);
+-				}
+-			}
+-			if (sc != null)
+-			{
+-				cleanNetwork();
+-			}
++					if (message == null) break;
++					lock (networkLock)
++					{
++						if (generation != connectionId || !connected) return;
++						if (message.command == -27) getKey(message);
++						else onRecieveMsg(message);
++					}
++				}
++			}
++			catch (Exception ex)
++			{
++				Debug.Log(ex.Message);
++			}
++			disconnect(generation);
+ 		}
+ 
+ 		private void getKey(Message message)
+ 		{
+-			try
+-			{
+-				sbyte b = message.reader().readSByte();
+-				key = new sbyte[b];
+-				for (int i = 0; i < b; i++)
+-				{
+-					key[i] = message.reader().readSByte();
+-				}
+-				for (int j = 0; j < key.Length - 1; j++)
+-				{
+-					ref sbyte reference = ref key[j + 1];
+-					reference = (sbyte)(reference ^ key[j]);
+-				}
+-				getKeyComplete = true;
+-				GameMidlet.IP2 = message.reader().readUTF();
+-				GameMidlet.PORT2 = message.reader().readInt();
+-				GameMidlet.isConnect2 = ((message.reader().readByte() != 0) ? true : false);
+-				if (isMainSession && GameMidlet.isConnect2)
+-				{
+-					GameCanvas.connect2();
+-				}
+-			}
+-			catch (Exception)
+-			{
++			sbyte b = message.reader().readSByte();
++			if (b <= 0) throw new InvalidDataException("Empty or invalid session key");
++			key = new sbyte[b];
++			for (int i = 0; i < b; i++)
++			{
++				key[i] = message.reader().readSByte();
++			}
++			for (int j = 0; j < key.Length - 1; j++)
++			{
++				ref sbyte reference = ref key[j + 1];
++				reference = (sbyte)(reference ^ key[j]);
++			}
++			// Only this collector reads its own cipher; publish the key for the sender.
++			Session_ME.key = key;
++			Session_ME.curW = 0;
++			Session_ME.getKeyComplete = true;
++			getKeyComplete = true;
++			GameMidlet.IP2 = message.reader().readUTF();
++			GameMidlet.PORT2 = message.reader().readInt();
++			GameMidlet.isConnect2 = ((message.reader().readByte() != 0) ? true : false);
++			if (isMainSession && GameMidlet.isConnect2)
++			{
++				GameCanvas.connect2();
+ 			}
+ 		}
+ 
+@@ -230,7 +205,7 @@
+ 			}
+ 			catch (EndOfStreamException ex)
+ 			{
+-				if (connected)
++				if (connected && generation == connectionId)
+ 				{
+ 					Debug.LogWarning("Server " + instance.host + ":" + instance.port
+ 						+ " closed connection (sent " + lastSentCommand + ", received " + lastReceivedCommand
+@@ -239,7 +214,7 @@
+ 			}
+ 			catch (Exception ex)
+ 			{
+-				if (connected)
++				if (connected && generation == connectionId)
+ 				{
+ 					Debug.LogException(ex);
+ 				}
+@@ -311,10 +286,12 @@
+ 
+ 	private static TcpClient sc;
+ 
+-	public static bool connected;
+-
+-	public static bool connecting;
+-
++	public static volatile bool connected;
++
++	public static volatile bool connecting;
++
++	private static readonly object networkLock = new object();
++	private static volatile int connectionId;
+ 	private static Sender sender = new Sender();
+ 
+ 	public static Thread initThread;
+@@ -330,8 +307,6 @@
+ 	private static bool getKeyComplete;
+ 
+ 	public static sbyte[] key = null;
+-
+-	private static sbyte curR;
+ 
+ 	private static sbyte curW;
+ 
+@@ -360,7 +335,7 @@
+ 
+ 	public void clearSendingMessage()
+ 	{
+-		sender.sendingMessage.Clear();
++		lock (networkLock) sender.sendingMessage.Clear();
+ 	}
+ 
+ 	public static Session_ME gI()
+@@ -384,69 +359,83 @@
+ 
+ 	public void connect(string host, int port)
+ 	{
+-		if (!connected && !connecting)
+-		{
+-			if (isMainSession)
+-			{
+-				ServerListScreen.testConnect = -1;
+-			}
++		lock (networkLock)
++		{
++			if (connected || connecting) return;
++			cleanNetwork();
+ 			this.host = host;
+ 			this.port = port;
+-			getKeyComplete = false;
+-			lastSentCommand = -1;
+-			lastReceivedCommand = -1;
+-			sc = null;
+-			Debug.Log("connecting...!");
+-			Debug.Log("host: " + host);
+-			Debug.Log("port: " + port);
+-			initThread = new Thread(NetworkInit);
++			lastSentCommand = lastReceivedCommand = -1;
++			isCancel = false;
++			connecting = true; // Claim the connection before starting a worker.
++			int generation = connectionId;
++			initThread = new Thread(() => NetworkInit(host, port, generation));
++			initThread.IsBackground = true;
+ 			initThread.Start();
+ 		}
+ 	}
+ 
+-	private void NetworkInit()
+-	{
+-		isCancel = false;
+-		connecting = true;
+-		Thread.CurrentThread.Priority = System.Threading.ThreadPriority.Highest;
+-		connected = true;
++	private void NetworkInit(string host, int port, int generation)
++	{
+ 		try
+ 		{
+-			doConnect(host, port);
+-			messageHandler.onConnectOK(isMainSession);
++			openConnection(host, port, generation);
+ 		}
+ 		catch (Exception)
+ 		{
+-			if (messageHandler != null)
+-			{
+-				close();
+-				messageHandler.onConnectionFail(isMainSession);
++			lock (networkLock)
++			{
++				if (generation != connectionId) return;
++				cleanNetwork();
++				if (messageHandler != null) messageHandler.onConnectionFail(isMainSession);
+ 			}
+ 		}
+ 	}
+ 
+ 	public void doConnect(string host, int port)
+ 	{
+-		sc = new TcpClient();
+-		sc.Connect(host, port);
+-		dataStream = sc.GetStream();
+-		dis = new BinaryReader(dataStream, new UTF8Encoding());
+-		dos = new BinaryWriter(dataStream, new UTF8Encoding());
+-		new Thread(sender.run).Start();
+-		MessageCollector @object = new MessageCollector();
+-		Cout.LogError("new -----");
+-		collectorThread = new Thread(@object.run);
+-		collectorThread.Start();
+-		timeConnected = currentTimeMillis();
+-		connecting = false;
+-		doSendMessage(new Message(-27));
++		connect(host, port);
++	}
++
++	private void openConnection(string host, int port, int generation)
++	{
++		TcpClient client = new TcpClient();
++		client.NoDelay = true;
++		client.SendTimeout = 2000;
++		lock (networkLock)
++		{
++			if (generation != connectionId) { client.Close(); return; }
++			sc = client;
++		}
++		client.Connect(host, port);
++		lock (networkLock)
++		{
++			if (generation != connectionId) { client.Close(); return; }
++			dataStream = client.GetStream();
++			dis = new BinaryReader(dataStream, new UTF8Encoding());
++			dos = new BinaryWriter(dataStream, new UTF8Encoding());
++			connected = true;
++			timeConnected = currentTimeMillis();
++			doSendMessage(new Message(-27));
++			sendThread = new Thread(() => sender.run(generation));
++			sendThread.IsBackground = true;
++			MessageCollector collector = new MessageCollector(dis, generation);
++			collectorThread = new Thread(collector.run);
++			collectorThread.IsBackground = true;
++			connecting = false;
++			sendThread.Start();
++			collectorThread.Start();
++			if (messageHandler != null) messageHandler.onConnectOK(isMainSession);
++		}
+ 	}
+ 
+ 	public void sendMessage(Message message)
+ 	{
+-		count++;
+-		Res.outz("SEND MSG: " + message.command);
+-		sender.AddMessage(message);
++		lock (networkLock)
++		{
++			if (!connected && !connecting) return;
++			sender.AddMessage(message);
++		}
+ 	}
+ 
+ 	private static void doSendMessage(Message m)
+@@ -455,75 +444,70 @@
+ 		try
+ 		{
+ 			lastSentCommand = m.command;
+-			if (getKeyComplete)
+-			{
+-				sbyte value = writeKey(m.command);
+-				dos.Write(value);
+-			}
+-			else
+-			{
+-				dos.Write(m.command);
+-			}
+-			if (data != null)
+-			{
+-				int num = data.Length;
++			using (var frame = new MemoryStream())
++			using (var output = new BinaryWriter(frame))
++			{
+ 				if (getKeyComplete)
+ 				{
+-					int num2 = writeKey((sbyte)(num >> 8));
+-					dos.Write((sbyte)num2);
+-					int num3 = writeKey((sbyte)(num & 0xFF));
+-					dos.Write((sbyte)num3);
++					sbyte value = writeKey(m.command);
++					output.Write(value);
+ 				}
+ 				else
+ 				{
+-					dos.Write((ushort)num);
+-				}
+-				if (getKeyComplete)
+-				{
+-					for (int i = 0; i < data.Length; i++)
+-					{
+-						sbyte value2 = writeKey(data[i]);
+-						dos.Write(value2);
+-					}
+-				}
+-				sendByteCount += 5 + data.Length;
+-			}
+-			else
+-			{
+-				if (getKeyComplete)
+-				{
+-					int num4 = 0;
+-					int num5 = writeKey((sbyte)(num4 >> 8));
+-					dos.Write((sbyte)num5);
+-					int num6 = writeKey((sbyte)(num4 & 0xFF));
+-					dos.Write((sbyte)num6);
++					output.Write(m.command);
++				}
++				if (data != null)
++				{
++					int num = data.Length;
++					if (getKeyComplete)
++					{
++						int num2 = writeKey((sbyte)(num >> 8));
++						output.Write((sbyte)num2);
++						int num3 = writeKey((sbyte)(num & 0xFF));
++						output.Write((sbyte)num3);
++					}
++					else
++					{
++						output.Write((ushort)num);
++					}
++					if (getKeyComplete)
++					{
++						for (int i = 0; i < data.Length; i++)
++						{
++							sbyte value2 = writeKey(data[i]);
++							output.Write(value2);
++						}
++					}
++					sendByteCount += 5 + data.Length;
+ 				}
+ 				else
+ 				{
+-					dos.Write((ushort)0);
+-				}
+-				sendByteCount += 5;
+-			}
+-			dos.Flush();
++					if (getKeyComplete)
++					{
++						int num4 = 0;
++						int num5 = writeKey((sbyte)(num4 >> 8));
++						output.Write((sbyte)num5);
++						int num6 = writeKey((sbyte)(num4 & 0xFF));
++						output.Write((sbyte)num6);
++					}
++					else
++					{
++						output.Write((ushort)0);
++					}
++					sendByteCount += 5;
++				}
++				output.Flush();
++				dos.Write(frame.ToArray());
++				dos.Flush();
++			}
+ 		}
+ 		catch (Exception ex)
+ 		{
+ 			Debug.Log(ex.StackTrace);
+-		}
+-	}
+-
+-	public static sbyte readKey(sbyte b)
+-	{
+-		sbyte[] array = key;
+-		sbyte num = curR;
+-		curR = (sbyte)(num + 1);
+-		sbyte result = (sbyte)((array[num] & 0xFF) ^ (b & 0xFF));
+-		if (curR >= key.Length)
+-		{
+-			curR = (sbyte)(curR % (sbyte)key.Length);
+-		}
+-		return result;
+-	}
++			throw;
++		}
++	}
++
+ 
+ 	public static sbyte writeKey(sbyte b)
+ 	{
+@@ -540,78 +524,95 @@
+ 
+ 	public static void onRecieveMsg(Message msg)
+ 	{
+-		if (Thread.CurrentThread.Name == Main.mainThreadName)
+-		{
+-			messageHandler.onMessage(msg);
+-		}
+-		else
+-		{
+-			recieveMsg.addElement(msg);
+-		}
++		lock (recieveMsg) recieveMsg.addElement(msg);
+ 	}
+ 
+ 	public static void update()
+ 	{
+-		while (recieveMsg.size() > 0)
+-		{
+-			Message message = (Message)recieveMsg.elementAt(0);
+-			if (Controller.isStopReadMessage)
+-			{
+-				break;
+-			}
+-			if (message == null)
+-			{
+-				recieveMsg.removeElementAt(0);
+-				break;
+-			}
+-			messageHandler.onMessage(message);
+-			recieveMsg.removeElementAt(0);
++		while (true)
++		{
++			lock (networkLock)
++			{
++				Message message;
++				lock (recieveMsg)
++				{
++					if (Controller.isStopReadMessage || recieveMsg.size() == 0) return;
++					message = (Message)recieveMsg.elementAt(0);
++					// Remove before dispatch: handlers may close/reconnect or throw.
++					recieveMsg.removeElementAt(0);
++				}
++				if (message != null && messageHandler != null) messageHandler.onMessage(message);
++			}
+ 		}
+ 	}
+ 
+ 	public void close()
+ 	{
+-		cleanNetwork();
+-	}
+-
+-	private static void cleanNetwork()
+-	{
+-		key = null;
+-		curR = 0;
+-		curW = 0;
+-		try
+-		{
++		close(false);
++	}
++
++	public void close(bool flushPending)
++	{
++		lock (networkLock)
++		{
++			try
++			{
++				if (flushPending && connected && getKeyComplete)
++				{
++					// Give final moves/shortcut saves a bounded chance to reach the server.
++					if (sc != null) sc.SendTimeout = 250;
++					var elapsed = System.Diagnostics.Stopwatch.StartNew();
++					while (sender.sendingMessage.Count > 0 && elapsed.ElapsedMilliseconds < 250)
++					{
++						Message message = sender.sendingMessage[0];
++						sender.sendingMessage.RemoveAt(0);
++						doSendMessage(message);
++					}
++				}
++			}
++			catch (Exception) { }
++			finally { cleanNetwork(); }
++		}
++	}
++
++	private static void disconnect(int generation)
++	{
++		lock (networkLock)
++		{
++			if (generation != connectionId) return;
++			bool established = currentTimeMillis() - timeConnected > 500;
++			cleanNetwork(false);
++			if (messageHandler == null) return;
++			if (established) messageHandler.onDisconnected(isMainSession);
++			else messageHandler.onConnectionFail(isMainSession);
++		}
++	}
++
++	private static void cleanNetwork(bool clearReceived = true)
++	{
++		lock (networkLock)
++		{
++			// Old readers retain their own stream/key and cannot affect a later connection.
++			connectionId++;
+ 			connected = false;
+ 			connecting = false;
+-			if (sc != null)
+-			{
+-				sc.Close();
+-				sc = null;
+-			}
+-			if (dataStream != null)
+-			{
+-				dataStream.Close();
+-				dataStream = null;
+-			}
+-			if (dos != null)
+-			{
+-				dos.Close();
+-				dos = null;
+-			}
+-			if (dis != null)
+-			{
+-				dis.Close();
+-				dis = null;
+-			}
++			getKeyComplete = false;
++			key = null;
++			curW = 0;
++			sender.sendingMessage.Clear();
++			if (clearReceived) { lock (recieveMsg) recieveMsg.removeAllElements(); }
++			try { if (sc != null) sc.Close(); } catch (Exception) { }
++			try { if (dataStream != null) dataStream.Close(); } catch (Exception) { }
++			try { if (dos != null) dos.Close(); } catch (Exception) { }
++			try { if (dis != null) dis.Close(); } catch (Exception) { }
++			sc = null;
++			dataStream = null;
++			dos = null;
++			dis = null;
+ 			sendThread = null;
+ 			collectorThread = null;
+-			if (isMainSession)
+-			{
+-				ServerListScreen.testConnect = 0;
+-			}
+-		}
+-		catch (Exception)
+-		{
++			initThread = null;
++			if (isMainSession) ServerListScreen.testConnect = 0;
+ 		}
+ 	}
+ 
+--- a/Assets/Scripts/Session_ME2.cs
++++ b/Assets/Scripts/Session_ME2.cs
+@@ -19,131 +19,106 @@
+ 
+ 		public void AddMessage(Message message)
+ 		{
+-			sendingMessage.Add(message);
+-		}
+-
++			lock (networkLock) sendingMessage.Add(message);
++		}
++
++		public void run(int generation)
++		{
++			while (true)
++			{
++				bool sent = false;
++				try
++				{
++					lock (networkLock)
++					{
++						if (generation != connectionId || !connected) return;
++						if (getKeyComplete && sendingMessage.Count > 0)
++						{
++							Message message = sendingMessage[0];
++							sendingMessage.RemoveAt(0);
++							doSendMessage(message);
++							sent = true;
++						}
++					}
++				}
++				catch (Exception)
++				{
++					disconnect(generation);
++					return;
++				}
++				if (!sent) Thread.Sleep(5);
++			}
++		}
++	}
++
++	private class MessageCollector
++	{
++		private readonly BinaryReader dis;
++		private readonly int generation;
++		private sbyte[] key;
++		private sbyte curR;
++		private bool getKeyComplete;
++
++		public MessageCollector(BinaryReader input, int generation)
++		{
++			dis = input;
++			this.generation = generation;
++		}
++
++		private sbyte readKey(sbyte value)
++		{
++			sbyte result = (sbyte)(value ^ key[curR]);
++			curR = (sbyte)((curR + 1) % key.Length);
++			return result;
++		}
+ 		public void run()
+ 		{
+-			while (connected)
+-			{
+-				try
+-				{
+-					if (getKeyComplete)
+-					{
+-						while (sendingMessage.Count > 0)
+-						{
+-							Message m = sendingMessage[0];
+-							doSendMessage(m);
+-							sendingMessage.RemoveAt(0);
+-						}
+-					}
+-					try
+-					{
+-						Thread.Sleep(5);
+-					}
+-					catch (Exception ex)
+-					{
+-						Cout.LogError(ex.ToString());
+-					}
+-				}
+-				catch (Exception)
+-				{
+-					Res.outz("error send message! ");
+-				}
+-			}
+-		}
+-	}
+-
+-	private class MessageCollector
+-	{
+-		public void run()
+-		{
+ 			try
+ 			{
+-				while (connected)
++				while (connected && generation == connectionId)
+ 				{
+ 					Message message = readMessage();
+-					if (message == null)
+-					{
+-						break;
+-					}
+-					try
+-					{
+-						if (message.command == -27)
+-						{
+-							getKey(message);
+-						}
+-						else
+-						{
+-							onRecieveMsg(message);
+-						}
+-					}
+-					catch (Exception)
+-					{
+-						Cout.println("LOI NHAN  MESS THU 1");
+-					}
+-					try
+-					{
+-						Thread.Sleep(5);
+-					}
+-					catch (Exception)
+-					{
+-						Cout.println("LOI NHAN  MESS THU 2");
+-					}
+-				}
+-			}
+-			catch (Exception ex3)
+-			{
+-				Debug.Log("error read message!");
+-				Debug.Log(ex3.Message.ToString());
+-			}
+-			if (!connected)
+-			{
+-				return;
+-			}
+-			if (messageHandler != null)
+-			{
+-				if (currentTimeMillis() - timeConnected > 500)
+-				{
+-					messageHandler.onDisconnected(isMainSession);
+-				}
+-				else
+-				{
+-					messageHandler.onConnectionFail(isMainSession);
+-				}
+-			}
+-			if (sc != null)
+-			{
+-				cleanNetwork();
+-			}
++					if (message == null) break;
++					lock (networkLock)
++					{
++						if (generation != connectionId || !connected) return;
++						if (message.command == -27) getKey(message);
++						else onRecieveMsg(message);
++					}
++				}
++			}
++			catch (Exception ex)
++			{
++				Debug.Log(ex.Message);
++			}
++			disconnect(generation);
+ 		}
+ 
+ 		private void getKey(Message message)
+ 		{
+-			try
+-			{
+-				sbyte b = message.reader().readSByte();
+-				key = new sbyte[b];
+-				for (int i = 0; i < b; i++)
+-				{
+-					key[i] = message.reader().readSByte();
+-				}
+-				for (int j = 0; j < key.Length - 1; j++)
+-				{
+-					ref sbyte reference = ref key[j + 1];
+-					reference = (sbyte)(reference ^ key[j]);
+-				}
+-				getKeyComplete = true;
+-				GameMidlet.IP2 = message.reader().readUTF();
+-				GameMidlet.PORT2 = message.reader().readInt();
+-				GameMidlet.isConnect2 = ((message.reader().readByte() != 0) ? true : false);
+-				if (isMainSession && GameMidlet.isConnect2)
+-				{
+-					GameCanvas.connect2();
+-				}
+-			}
+-			catch (Exception)
+-			{
++			sbyte b = message.reader().readSByte();
++			if (b <= 0) throw new InvalidDataException("Empty or invalid session key");
++			key = new sbyte[b];
++			for (int i = 0; i < b; i++)
++			{
++				key[i] = message.reader().readSByte();
++			}
++			for (int j = 0; j < key.Length - 1; j++)
++			{
++				ref sbyte reference = ref key[j + 1];
++				reference = (sbyte)(reference ^ key[j]);
++			}
++			// Only this collector reads its own cipher; publish the key for the sender.
++			Session_ME2.key = key;
++			Session_ME2.curW = 0;
++			Session_ME2.getKeyComplete = true;
++			getKeyComplete = true;
++			GameMidlet.IP2 = message.reader().readUTF();
++			GameMidlet.PORT2 = message.reader().readInt();
++			GameMidlet.isConnect2 = ((message.reader().readByte() != 0) ? true : false);
++			if (isMainSession && GameMidlet.isConnect2)
++			{
++				GameCanvas.connect2();
+ 			}
+ 		}
+ 
+@@ -228,14 +203,14 @@
+ 			}
+ 			catch (EndOfStreamException ex)
+ 			{
+-				if (connected)
++				if (connected && generation == connectionId)
+ 				{
+ 					Debug.LogWarning("Secondary server closed connection: " + ex.Message);
+ 				}
+ 			}
+ 			catch (Exception ex)
+ 			{
+-				if (connected)
++				if (connected && generation == connectionId)
+ 				{
+ 					Debug.LogException(ex);
+ 				}
+@@ -258,10 +233,12 @@
+ 
+ 	private static TcpClient sc;
+ 
+-	public static bool connected;
+-
+-	public static bool connecting;
+-
++	public static volatile bool connected;
++
++	public static volatile bool connecting;
++
++	private static readonly object networkLock = new object();
++	private static volatile int connectionId;
+ 	private static Sender sender = new Sender();
+ 
+ 	public static Thread initThread;
+@@ -278,8 +255,6 @@
+ 
+ 	public static sbyte[] key = null;
+ 
+-	private static sbyte curR;
+-
+ 	private static sbyte curW;
+ 
+ 	private static int timeConnected;
+@@ -303,7 +278,7 @@
+ 
+ 	public void clearSendingMessage()
+ 	{
+-		sender.sendingMessage.Clear();
++		lock (networkLock) sender.sendingMessage.Clear();
+ 	}
+ 
+ 	public static Session_ME2 gI()
+@@ -327,62 +302,82 @@
+ 
+ 	public void connect(string host, int port)
+ 	{
+-		if (!connected && !connecting)
+-		{
++		lock (networkLock)
++		{
++			if (connected || connecting) return;
++			cleanNetwork();
+ 			this.host = host;
+ 			this.port = port;
+-			getKeyComplete = false;
+-			sc = null;
+-			Debug.Log("connecting...!");
+-			Debug.Log("host: " + host);
+-			Debug.Log("port: " + port);
+-			initThread = new Thread(NetworkInit);
++			isCancel = false;
++			connecting = true; // Claim the connection before starting a worker.
++			int generation = connectionId;
++			initThread = new Thread(() => NetworkInit(host, port, generation));
++			initThread.IsBackground = true;
+ 			initThread.Start();
+ 		}
+ 	}
+ 
+-	private void NetworkInit()
+-	{
+-		isCancel = false;
+-		connecting = true;
+-		Thread.CurrentThread.Priority = System.Threading.ThreadPriority.Highest;
+-		connected = true;
++	private void NetworkInit(string host, int port, int generation)
++	{
+ 		try
+ 		{
+-			doConnect(host, port);
+-			messageHandler.onConnectOK(isMainSession);
++			openConnection(host, port, generation);
+ 		}
+ 		catch (Exception)
+ 		{
+-			if (messageHandler != null)
+-			{
+-				close();
+-				messageHandler.onConnectionFail(isMainSession);
++			lock (networkLock)
++			{
++				if (generation != connectionId) return;
++				cleanNetwork();
++				if (messageHandler != null) messageHandler.onConnectionFail(isMainSession);
+ 			}
+ 		}
+ 	}
+ 
+ 	public void doConnect(string host, int port)
+ 	{
+-		sc = new TcpClient();
+-		sc.Connect(host, port);
+-		dataStream = sc.GetStream();
+-		dis = new BinaryReader(dataStream, new UTF8Encoding());
+-		dos = new BinaryWriter(dataStream, new UTF8Encoding());
+-		new Thread(sender.run).Start();
+-		MessageCollector @object = new MessageCollector();
+-		Cout.LogError("new -----");
+-		collectorThread = new Thread(@object.run);
+-		collectorThread.Start();
+-		timeConnected = currentTimeMillis();
+-		connecting = false;
+-		doSendMessage(new Message(-27));
++		connect(host, port);
++	}
++
++	private void openConnection(string host, int port, int generation)
++	{
++		TcpClient client = new TcpClient();
++		client.NoDelay = true;
++		client.SendTimeout = 2000;
++		lock (networkLock)
++		{
++			if (generation != connectionId) { client.Close(); return; }
++			sc = client;
++		}
++		client.Connect(host, port);
++		lock (networkLock)
++		{
++			if (generation != connectionId) { client.Close(); return; }
++			dataStream = client.GetStream();
++			dis = new BinaryReader(dataStream, new UTF8Encoding());
++			dos = new BinaryWriter(dataStream, new UTF8Encoding());
++			connected = true;
++			timeConnected = currentTimeMillis();
++			doSendMessage(new Message(-27));
++			sendThread = new Thread(() => sender.run(generation));
++			sendThread.IsBackground = true;
++			MessageCollector collector = new MessageCollector(dis, generation);
++			collectorThread = new Thread(collector.run);
++			collectorThread.IsBackground = true;
++			connecting = false;
++			sendThread.Start();
++			collectorThread.Start();
++			if (messageHandler != null) messageHandler.onConnectOK(isMainSession);
++		}
+ 	}
+ 
+ 	public void sendMessage(Message message)
+ 	{
+-		Res.outz("SEND MSG: " + message.command);
+-		sender.AddMessage(message);
++		lock (networkLock)
++		{
++			if (!connected && !connecting) return;
++			sender.AddMessage(message);
++		}
+ 	}
+ 
+ 	private static void doSendMessage(Message m)
+@@ -390,75 +385,70 @@
+ 		sbyte[] data = m.getData();
+ 		try
+ 		{
+-			if (getKeyComplete)
+-			{
+-				sbyte value = writeKey(m.command);
+-				dos.Write(value);
+-			}
+-			else
+-			{
+-				dos.Write(m.command);
+-			}
+-			if (data != null)
+-			{
+-				int num = data.Length;
++			using (var frame = new MemoryStream())
++			using (var output = new BinaryWriter(frame))
++			{
+ 				if (getKeyComplete)
+ 				{
+-					int num2 = writeKey((sbyte)(num >> 8));
+-					dos.Write((sbyte)num2);
+-					int num3 = writeKey((sbyte)(num & 0xFF));
+-					dos.Write((sbyte)num3);
++					sbyte value = writeKey(m.command);
++					output.Write(value);
+ 				}
+ 				else
+ 				{
+-					dos.Write((ushort)num);
+-				}
+-				if (getKeyComplete)
+-				{
+-					for (int i = 0; i < data.Length; i++)
+-					{
+-						sbyte value2 = writeKey(data[i]);
+-						dos.Write(value2);
+-					}
+-				}
+-				sendByteCount += 5 + data.Length;
+-			}
+-			else
+-			{
+-				if (getKeyComplete)
+-				{
+-					int num4 = 0;
+-					int num5 = writeKey((sbyte)(num4 >> 8));
+-					dos.Write((sbyte)num5);
+-					int num6 = writeKey((sbyte)(num4 & 0xFF));
+-					dos.Write((sbyte)num6);
++					output.Write(m.command);
++				}
++				if (data != null)
++				{
++					int num = data.Length;
++					if (getKeyComplete)
++					{
++						int num2 = writeKey((sbyte)(num >> 8));
++						output.Write((sbyte)num2);
++						int num3 = writeKey((sbyte)(num & 0xFF));
++						output.Write((sbyte)num3);
++					}
++					else
++					{
++						output.Write((ushort)num);
++					}
++					if (getKeyComplete)
++					{
++						for (int i = 0; i < data.Length; i++)
++						{
++							sbyte value2 = writeKey(data[i]);
++							output.Write(value2);
++						}
++					}
++					sendByteCount += 5 + data.Length;
+ 				}
+ 				else
+ 				{
+-					dos.Write((ushort)0);
+-				}
+-				sendByteCount += 5;
+-			}
+-			dos.Flush();
++					if (getKeyComplete)
++					{
++						int num4 = 0;
++						int num5 = writeKey((sbyte)(num4 >> 8));
++						output.Write((sbyte)num5);
++						int num6 = writeKey((sbyte)(num4 & 0xFF));
++						output.Write((sbyte)num6);
++					}
++					else
++					{
++						output.Write((ushort)0);
++					}
++					sendByteCount += 5;
++				}
++				output.Flush();
++				dos.Write(frame.ToArray());
++				dos.Flush();
++			}
+ 		}
+ 		catch (Exception ex)
+ 		{
+ 			Debug.Log(ex.StackTrace);
+-		}
+-	}
+-
+-	public static sbyte readKey(sbyte b)
+-	{
+-		sbyte[] array = key;
+-		sbyte num = curR;
+-		curR = (sbyte)(num + 1);
+-		sbyte result = (sbyte)((array[num] & 0xFF) ^ (b & 0xFF));
+-		if (curR >= key.Length)
+-		{
+-			curR = (sbyte)(curR % (sbyte)key.Length);
+-		}
+-		return result;
+-	}
++			throw;
++		}
++	}
++
+ 
+ 	public static sbyte writeKey(sbyte b)
+ 	{
+@@ -475,74 +465,95 @@
+ 
+ 	public static void onRecieveMsg(Message msg)
+ 	{
+-		if (Thread.CurrentThread.Name == Main.mainThreadName)
+-		{
+-			messageHandler.onMessage(msg);
+-		}
+-		else
+-		{
+-			recieveMsg.addElement(msg);
+-		}
++		lock (recieveMsg) recieveMsg.addElement(msg);
+ 	}
+ 
+ 	public static void update()
+ 	{
+-		while (recieveMsg.size() > 0)
+-		{
+-			Message message = (Message)recieveMsg.elementAt(0);
+-			if (Controller.isStopReadMessage)
+-			{
+-				break;
+-			}
+-			if (message == null)
+-			{
+-				recieveMsg.removeElementAt(0);
+-				break;
+-			}
+-			messageHandler.onMessage(message);
+-			recieveMsg.removeElementAt(0);
++		while (true)
++		{
++			lock (networkLock)
++			{
++				Message message;
++				lock (recieveMsg)
++				{
++					if (Controller.isStopReadMessage || recieveMsg.size() == 0) return;
++					message = (Message)recieveMsg.elementAt(0);
++					// Remove before dispatch: handlers may close/reconnect or throw.
++					recieveMsg.removeElementAt(0);
++				}
++				if (message != null && messageHandler != null) messageHandler.onMessage(message);
++			}
+ 		}
+ 	}
+ 
+ 	public void close()
+ 	{
+-		cleanNetwork();
+-	}
+-
+-	private static void cleanNetwork()
+-	{
+-		key = null;
+-		curR = 0;
+-		curW = 0;
+-		try
+-		{
++		close(false);
++	}
++
++	public void close(bool flushPending)
++	{
++		lock (networkLock)
++		{
++			try
++			{
++				if (flushPending && connected && getKeyComplete)
++				{
++					// Give final moves/shortcut saves a bounded chance to reach the server.
++					if (sc != null) sc.SendTimeout = 250;
++					var elapsed = System.Diagnostics.Stopwatch.StartNew();
++					while (sender.sendingMessage.Count > 0 && elapsed.ElapsedMilliseconds < 250)
++					{
++						Message message = sender.sendingMessage[0];
++						sender.sendingMessage.RemoveAt(0);
++						doSendMessage(message);
++					}
++				}
++			}
++			catch (Exception) { }
++			finally { cleanNetwork(); }
++		}
++	}
++
++	private static void disconnect(int generation)
++	{
++		lock (networkLock)
++		{
++			if (generation != connectionId) return;
++			bool established = currentTimeMillis() - timeConnected > 500;
++			cleanNetwork(false);
++			if (messageHandler == null) return;
++			if (established) messageHandler.onDisconnected(isMainSession);
++			else messageHandler.onConnectionFail(isMainSession);
++		}
++	}
++
++	private static void cleanNetwork(bool clearReceived = true)
++	{
++		lock (networkLock)
++		{
++			// Old readers retain their own stream/key and cannot affect a later connection.
++			connectionId++;
+ 			connected = false;
+ 			connecting = false;
+-			if (sc != null)
+-			{
+-				sc.Close();
+-				sc = null;
+-			}
+-			if (dataStream != null)
+-			{
+-				dataStream.Close();
+-				dataStream = null;
+-			}
+-			if (dos != null)
+-			{
+-				dos.Close();
+-				dos = null;
+-			}
+-			if (dis != null)
+-			{
+-				dis.Close();
+-				dis = null;
+-			}
++			getKeyComplete = false;
++			key = null;
++			curW = 0;
++			sender.sendingMessage.Clear();
++			if (clearReceived) { lock (recieveMsg) recieveMsg.removeAllElements(); }
++			try { if (sc != null) sc.Close(); } catch (Exception) { }
++			try { if (dataStream != null) dataStream.Close(); } catch (Exception) { }
++			try { if (dos != null) dos.Close(); } catch (Exception) { }
++			try { if (dis != null) dis.Close(); } catch (Exception) { }
++			sc = null;
++			dataStream = null;
++			dos = null;
++			dis = null;
+ 			sendThread = null;
+ 			collectorThread = null;
+-		}
+-		catch (Exception)
+-		{
++			initThread = null;
++
+ 		}
+ 	}
+ 

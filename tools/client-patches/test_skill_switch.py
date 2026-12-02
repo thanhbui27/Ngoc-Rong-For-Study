@@ -21,6 +21,7 @@ using System;
 using System.Collections.Generic;
 public class SkillTemplate {
     public int id, type = 1, maxPoint = 7, manaUseType;
+    public bool isUseAlone() { return type == 3; }
 }
 public class Skill {
     public SkillTemplate template = new SkillTemplate();
@@ -28,6 +29,8 @@ public class Skill {
     public long lastTimeUseThisSkill;
 }
 public class SkillPaint { }
+public static class TileMap { public static int mapID = 19; }
+public class Mob { public int mobId; public bool isMobMe; }
 public class Task { public int taskId = 9; }
 public class Info {
     public int warnings;
@@ -47,14 +50,27 @@ public class Char {
     public static Char myCharz() { return actor; }
     public Task taskMaint = new Task();
     public Skill myskill;
+    public int cTypePk;
+    public Mob mobMe;
     public long cMP = 9000, cMPFull = 10000;
-    public bool me = true, isCreateDark;
+    public bool me = true, isCreateDark, isFlyAndCharge, isStandAndCharge, isUseSkillAfterCharge;
+    public bool isCharge, isWaitMonkey, telePortSkill, isTeleport, isLockMove;
+    public int statusMe, cvx;
+    public object dart, arr, currentMovePoint, endMovePointCommand, mobFocus, npcFocus, itemFocus;
+    public object skillPaint, skillPaintRandomPaint, effPaints, attMobs, attChars;
+    public bool currentFireByShortcut;
+    public void useSkillNotFocus() { animations++; }
+    public void setMabuHold(bool held) { }
+    /*STOP_CHARGE*/
     public object charFocus;
+    public bool isFreez;
     public int animations;
     public bool isSelectingSkillUseAlone() { return myskill.template.type == 3; }
     public bool isSelectingSkillBuffToPlayer() { return myskill.template.type == 2; }
     public bool isUseSkillSpec() { return myskill.template.type == 4; }
     public bool focusToAttack() { return true; }
+    public bool isMeCanAttackOtherPlayer(Char target) { return false; }
+    /*PK_STATUS*/
     public void sendNewAttack(int id) { }
     public void setSkillPaint(SkillPaint paint, int type) {
         /*CAST_GUARD*/
@@ -67,13 +83,14 @@ public class GameScr {
     public static Info info1 = new Info();
     public Skill lastSkill;
     public int auto, selectedIndexSkill, fires;
-    public bool doSeleckSkillFlag, charging;
+    public bool doSeleckSkillFlag, charging, isSuperPower;
+    public static Char findCharInMap(int id) { return null; }
     public static GameScr gI() { return instance; }
-    public bool isCharging() { return charging; }
+    /*IS_CHARGING*/
+    public void ResetMap() { /*RESET_MAP*/ }
     public static void setSkillBarPosition() { }
     public void saveRMSCurrentSkill(int id) { }
     public void resetButton() { }
-    public void doUseSkillNotFocus(Skill skill) { }
     void doFire(bool shortcut, bool waypoint) { fires++; }
     /*SELECTION_METHODS*/
 }
@@ -132,8 +149,55 @@ public static class Check {
         Require(!game.hasEnoughMp(allMp), "All-MP skill accepted zero MP");
         Char.actor.cMP = 1; Require(game.hasEnoughMp(allMp), "All-MP skill rejected positive MP");
         Require(!game.hasEnoughMp(null), "Null skill accepted");
-        game = Reset(punch, 9000); game.charging = true; game.doSelectSkill(beam, true);
+        game = Reset(punch, 9000); Char.actor.isStandAndCharge = true; game.doSelectSkill(beam, true);
         Require(Char.actor.myskill == punch && game.fires == 0, "Real charging lock was bypassed");
+        game = Reset(punch, 9000);
+        var mob = new Mob();
+        foreach (int pk in new[] {3, 4}) {
+            Char.actor.cTypePk = pk;
+            Require(!game.isMeCanAttackMob(mob), "Duel mode no longer protects ordinary mobs");
+        }
+        Char.actor.cTypePk = 0;
+        Require(game.isMeCanAttackMob(mob), "Clearing NPC duel mode did not restore attacks on mobs");
+        Require(!game.isMeCanAttackMob(null), "Null target accepted");
+        Char.actor.mobMe = mob;
+        Require(!game.isMeCanAttackMob(mob), "Own summon accepted as an attack target");
+        Char.actor.mobMe = null; Char.actor.cTypePk = 5;
+        Require(game.isMeCanAttackMob(mob), "PK-all monster attacks were blocked");
+        // Panel/direct-use paths update myskill without updating lastSkill.
+        game = Reset(punch, 9000); game.doUseSkill(beam, true); game.doSelectSkill(punch, true);
+        Require(Service.instance.selections.Count == 2 && Service.instance.selections[1] == 0,
+            "Punch was not reselected after a direct beam cast");
+        var buff = Skill(8, 0, 0); buff.template.type = 3;
+        game = Reset(punch, 9000); game.doUseSkillNotFocus(buff); game.doSelectSkill(punch, true);
+        Require(Service.instance.selections.Count == 2 && Service.instance.selections[1] == 0,
+            "Punch was not reselected after a direct non-targeted skill");
+        game = Reset(punch, 9000); game.doSelectSkill(punch, true); game.doSelectSkill(punch, true);
+        Require(Service.instance.selections.Count == 0 && game.fires == 2,
+            "Repeated casts of the selected skill resend unnecessary selections");
+        // Exercise the exact map-reset block, including the real charge cancellation.
+        foreach (int mode in new[] {0, 1, 2, 3}) {
+            game = Reset(punch, 9000); var actor = Char.actor;
+            long cooldownBefore = punch.lastTimeUseThisSkill;
+            actor.isFlyAndCharge = mode == 0; actor.isStandAndCharge = mode == 1;
+            actor.isUseSkillAfterCharge = mode == 2; actor.isCreateDark = mode == 3;
+            actor.isCharge = actor.isWaitMonkey = actor.isLockMove = true;
+            actor.effPaints = actor.attMobs = actor.attChars = actor.dart = actor.arr = actor.currentMovePoint = actor.endMovePointCommand = new object();
+            actor.telePortSkill = actor.isTeleport = true;
+            game.isSuperPower = true;
+            game.ResetMap();
+            Require(!game.isCharging() && !actor.isCreateDark && !actor.isCharge && !actor.isLockMove,
+                "Map travel retained an old charge lock: " + mode);
+            Require(actor.dart == null && actor.arr == null && actor.endMovePointCommand == null && actor.effPaints == null && actor.attMobs == null && actor.attChars == null,
+                "An old projectile/arrival command survived map travel");
+            Require(!actor.telePortSkill && !actor.isTeleport, "Old teleport state survived map travel");
+            Require(actor.myskill == punch && actor.cMP == 9000 && punch.lastTimeUseThisSkill == cooldownBefore,
+                "Travel changed selected skill, mana or cooldown");
+            game.doSelectSkill(beam, true);
+            Require(game.fires == 1 && actor.myskill == beam, "Cannot select/attack after map travel");
+        }
+        game = Reset(punch, 9000); Char.actor.isFreez = true; game.ResetMap();
+        Require(Char.actor.isFreez && Char.actor.isLockMove && game.isCharging(), "Travel bypassed an active freeze effect");
         Console.WriteLine("Skill selection and mana guards: " + count + " assertions passed.");
     }
 }
@@ -151,10 +215,19 @@ def main():
     game = source("GameScr.cs")
     methods = "\n".join(method(game, signature) for signature in [
         "public void doSelectSkill(Skill skill, bool isShortcut)",
-        "public bool hasEnoughMp(Skill skill)", "private bool checkSkillValid(Skill skill)"])
-    cast = method(source("Char.cs"), "public void setSkillPaint(SkillPaint skillPaint, int sType)")
+        "public void doUseSkill(Skill skill, bool isShortcut)", "public void doUseSkillNotFocus(Skill skill)",
+        "public bool hasEnoughMp(Skill skill)", "private bool checkSkillValid(Skill skill)",
+        "public bool isMeCanAttackMob(Mob m)"])
+    char = source("Char.cs")
+    cast = method(char, "public void setSkillPaint(SkillPaint skillPaint, int sType)")
     guard = cast[cast.index("{") + 1:cast.index("hasSendAttack = false;")]
     harness = HARNESS.replace("/*SELECTION_METHODS*/", methods).replace("/*CAST_GUARD*/", guard)
+    harness = harness.replace("/*PK_STATUS*/", method(char, "public bool isAttacPlayerStatus()"))
+    controller = source("Controller.cs")
+    load_map = method(controller, "public void loadCurrMap(sbyte teleport3)")
+    reset_map = load_map[load_map.index("Char.myCharz().cvx = 0;"):load_map.index("GameCanvas.clearAllPointerEvent();")]
+    harness = harness.replace("/*RESET_MAP*/", reset_map).replace("/*STOP_CHARGE*/", method(char, "public void stopUseChargeSkill()"))
+    harness = harness.replace("/*IS_CHARGING*/", method(game, "public bool isCharging()"))
     compiler = Path("C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
     with tempfile.TemporaryDirectory(prefix="nro-skill-switch-") as folder:
         folder = Path(folder)

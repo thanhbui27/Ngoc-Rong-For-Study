@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-02",
+  "client_patch": "map-session-lifecycle.patch",
+  "skill_assertions": 54,
+  "network_assertions": {
+    "Session_ME": 80,
+    "Session_ME2": 80
+  },
+  "encrypted_ordered_select_attack_frames": 12800,
+  "server_maven": {
+    "tests": 694,
+    "passed": 690,
+    "skipped": 4,
+    "failures": 0,
+    "errors": 0
+  },
+  "new_reproductions": [
+    "direct cast followed by previous shortcut skips server selection",
+    "map arrival retains charge lock",
+    "outgoing client actions survive close",
+    "partial server packet is dispatched with zero padding",
+    "logout completes while a map action is still running"
+  ],
+  "persistence_checks": [
+    "Karin 46 to Vegeta 19 plus latest position and money",
+    "real loopback socket EOF invokes real logout and H2 commit",
+    "save during leave/join interval retains last actual map",
+    "failed final save retries using existing lifecycle tests"
+  ],
+  "compile": {
+    "unity_references": "2022.3.62f2",
+    "assembly": "Assembly-CSharp",
+    "errors": 0,
+    "player_rebuilt": false
+  },
+  "patch_reapply_matches_sources": true,
+  "scope": [
+    "skill selection and MP guards",
+    "map/capsule arrival state",
+    "client and server transport lifecycle",
+    "normal quit and keyboard pause",
+    "server persistence and logout concurrency"
+  ],
+  "limits": [
+    "No live Player/gameplay or VPS verification",
+    "3 opt-in MySQL tests skipped; 1 external catalog fixture test skipped",
+    "Forced process termination and broken networks cannot guarantee final client queue delivery",
+    "Other client features not exhaustively reviewed"
+  ],
+  "local_evidence_directory": "D:\\Code\\game nro\\.codex-backups\\client-lifecycle-review-20261202"
+}

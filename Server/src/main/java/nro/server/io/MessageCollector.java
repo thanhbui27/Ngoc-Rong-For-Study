@@ -36,7 +36,11 @@ public class MessageCollector implements Runnable {
                     break;
                 }
                 try {
-                    session.controller.onMessage(session, msg);
+                    // Final save/disposal uses this same lock. Finish the accepted action first.
+                    synchronized (session) {
+                        if (session.closing) break;
+                        session.controller.onMessage(session, msg);
+                    }
                 } catch (Exception e) {
                     /// VMN
                 }
@@ -66,14 +70,8 @@ public class MessageCollector implements Runnable {
             throw new IOException("Data too big");
         }
         byte data[] = new byte[size];
-        int len = 0;
-        int byteRead = 0;
-        while (len != -1 && byteRead < size) {
-            len = dis.read(data, byteRead, size - byteRead);
-            if (len > 0) {
-                byteRead += len;
-            }
-        }
+        // EOF in the payload is a disconnect, never a partially zero-filled command.
+        dis.readFully(data);
         if (session.connected) {
             for (int i = 0; i < data.length; i++) {
                 data[i] = readKey(data[i]);

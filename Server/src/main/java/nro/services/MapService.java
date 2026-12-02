@@ -1,6 +1,7 @@
 package nro.services;
 
 import nro.models.map.Map;
+import nro.consts.ConstPlayer;
 import nro.models.map.WayPoint;
 import nro.models.map.Zone;
 import nro.models.map.war.BlackBallWar;
@@ -379,6 +380,13 @@ public class MapService {
     public void exitMap(Player player) {
         if (player.zone != null) {
             Zone oldZone = player.zone;
+            // Also used by saves during the brief interval between leaving and joining a map.
+            player.mapIdBeforeLogout = oldZone.map.mapId;
+            // NPC sparring does not register a PVP session for finishPVP to clean up.
+            if (oldZone.map.isMapOffline && !player.isBoss && !player.isPet && !player.isMiniPet
+                    && player.typePk == ConstPlayer.PK_PVP) {
+                PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
+            }
             player.effectSkill.transformationSequence.incrementAndGet();
             if (player.effectSkill.isCharging) EffectSkillService.gI().stopCharge(player);
             BlackBallWar.gI().dropBlackBall(player);

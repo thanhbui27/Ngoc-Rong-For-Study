@@ -405,8 +405,8 @@ public class PlayerDAO {
                     dataInventory.add(player.inventory.goldLimit);
                     String inventory = dataInventory.toJSONString();
 
-                    int mapId = -1;
-                    mapId = !player.beforeDispose && player.zone != null ? player.zone.map.mapId : player.mapIdBeforeLogout;
+                    var currentZone = player.zone;
+                    int mapId = !player.beforeDispose && currentZone != null ? currentZone.map.mapId : player.mapIdBeforeLogout;
                     int x = player.location.x;
                     int y = player.location.y;
                     int hp = player.nPoint.hp;

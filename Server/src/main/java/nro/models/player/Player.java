@@ -165,9 +165,9 @@ public class Player {
 
     public int activeYajiro = 0;
 
-    public int mapIdBeforeLogout;
+    public volatile int mapIdBeforeLogout;
     public List<Zone> mapBlackBall;
-    public Zone zone;
+    public volatile Zone zone;
     public Zone mapBeforeCapsule;
     public List<Zone> mapCapsule;
     public Pet pet;

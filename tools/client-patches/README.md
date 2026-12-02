@@ -16,6 +16,117 @@ written to `%TEMP%/nro-item-identity/preview-regression.json`. All five passed i
 
 ## Skill shortcut persistence
 
+### Capsule / NPC sparring audit (2026-12-02)
+
+The client intentionally rejects ordinary mob targets in PK modes 3 and 4
+(`Char.isAttacPlayerStatus`, `GameScr.isMeCanAttackMob`). NPC training bosses,
+including Tàu 77 and Karin, set mode 3 without registering a PVP session.
+The server now clears that mode when the player exits an offline training map,
+including capsule travel. Other PK modes and ordinary-map PVP are preserved.
+The new server regression failed with mode 3 before the fix and passes after it.
+No Unity project or Player build was started for this check.
+
+`python tools/client-patches/test_skill_switch.py` now checks 54 assertions using
+the real client methods: mana costs, rejected DCTT followed by punch/beam,
+selection on the first click, charging locks, and mob targeting before/after PK
+cleanup. This compiles only a standalone test harness, not the game client.
+
+The follow-up review below fixes charge flags surviving map travel and extends
+the regressions to cover actual map-reset code and mixed direct/shortcut casts.
+
+The isolated server persistence check
+`PlayerSaveRegressionTest.disconnectAfterLeavingKarinPersistsVegetaAndLatestCharacterData`
+uses the actual map transfer, logout cleanup, save service and serializer against
+H2. It saves map 19 and the latest position/money after leaving map 46. It does
+not reproduce or resolve the user's live report of being returned to Karin
+after closing the Player window. A socket EOF warning containing the last packet
+ID `-29` is not evidence of a malformed login packet.
+
+## Follow-up: skill selection and map arrival (2026-12-02)
+
+`map-session-lifecycle.patch` is applied to the local Unity sources. Apply it
+**after** `skill-mana-switch.patch` on other checkouts. It includes five files:
+Controller, GameScr, Main, Session_ME and Session_ME2. The Unity project is outside
+this repository; the patch preserves its changes in Git.
+
+Map arrival uses the existing `stopUseChargeSkill` to cancel the old charge and
+clears old projectiles, attack targets/effects, queued arrival commands and local
+teleport state. It keeps skill choice, cooldown, MP, transformations and active
+freeze effects. A frozen character retains its movement lock.
+
+Direct/panel casts can change `myskill` while leaving `lastSkill` on an older
+selection. Returning to that older skill now sends its selection to the server
+before attacking. Repeated casts of the current skill keep the existing behavior.
+
+`python tools/client-patches/test_skill_switch.py` passes 54 assertions using
+extracted real selection, MP validation, charge cancellation and map-reset code.
+The baseline reproduces stale charge locks and a skipped selection after a direct
+beam cast. This is an isolated source-level regression, not a Unity gameplay run.
+
+## Follow-up: disconnect and persistence
+
+The server now serializes incoming actions with final logout using the existing
+session lock. An accepted map action finishes before logout can save or dispose
+its character. Partial packets are rejected with `readFully`, instead of applying
+a zero-filled remainder to a movement, capsule selection or other action.
+
+Before removing a character from a map, `exitMap` records that actual map for
+saves during the leave/join interval. Map references are visible across threads;
+the serializer reads one reference rather than dereferencing a field twice while
+another thread can clear it. The existing save transaction/retry logic remains.
+
+Client quit flushes queued final actions for a short grace period before closing
+the socket (250 ms loop budget and write timeout). This is best effort when a
+connection is broken or the OS forcibly kills the process. Server saving still
+owns character persistence and does not require a new client save packet.
+
+The SQL regressions include both the transfer/logout path and a real loopback
+socket EOF after Karin (46) to Vegeta (19), using the real collector, cleanup,
+transaction and serializer with an isolated H2 database. They verify Vegeta,
+latest position/money and account logout. A separate deterministic regression
+proves logout waits for an in-flight map action; another proves partial commands
+are never dispatched. These reproduce concrete failure mechanisms, not the exact
+intermittent incident in the user's running Player/VPS.
+
+## Follow-up: other client/network checks
+
+Both client transports synchronize outgoing queue/cipher ownership, reserve a
+connection before spawning a worker, and isolate each receiver's stream/key.
+Old workers cannot deliver messages or close a new connection. Close discards old
+queues; remote EOF preserves the final server reply until dispatch or reconnect.
+Dispatch dequeues before invoking handlers, so exceptions/reconnects cannot
+replay a message or remove the next connection's first message. Socket failures
+terminate the broken transport rather than silently dropping encrypted actions.
+Final frames are buffered and written together, and worker threads are background
+threads. Main's pause callback also handles an already-cleared keyboard safely.
+
+The server outgoing queue uses `ConcurrentLinkedQueue`; a failed socket write
+closes its transport so the collector can trigger the existing final-save path.
+No connection-wide writer/session lock inversion was added.
+
+Validation:
+
+- `python tools/client-patches/test_network_lifecycle.py`: 80 assertions on each
+  transport; 12,800 encrypted select/attack frames plus quit-flush/reply frames,
+  concurrent producers, repeated reconnect, a delayed stale collector, write
+  failure and handler exceptions. Only loopback sockets are used. The baseline
+  fails because outgoing actions survive close.
+- Full server `mvn test`: 694 tests, 690 passed, 4 skipped, no failures/errors.
+  Three skips require opt-in MySQL integration; one requires external catalog
+  metadata. No persistent development database or Docker services were used.
+- The full C# client assembly compiles against the existing Unity 2022.3.62f2
+  references with no compile errors; existing project warnings remain.
+- The patch was applied to baseline copies and matched all five current files.
+
+Evidence summary: `map-session-lifecycle-verification.json`. Backups and detailed
+local logs are in `D:/Code/game nro/.codex-backups/client-lifecycle-review-20261202`.
+No distributed Player was rebuilt, and live gameplay/VPS behavior was not verified.
+A rebuilt client and the updated server are required to receive both sides of the
+fix. Review coverage focused on skills, map/capsule transition, network lifecycle,
+quit/pause and persistence; it is not a claim that every client feature is bug-free.
+
+## Earlier shortcut persistence fix
+
 Apply `skill-shortcut-persistence.patch` from the Unity project root. It is
 already applied to the local NroHihi project. Keyboard assignments in all ten
 slots now send the existing `-113` save request, just like touch assignments.

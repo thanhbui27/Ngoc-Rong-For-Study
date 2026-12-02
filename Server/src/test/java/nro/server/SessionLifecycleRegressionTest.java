@@ -26,6 +26,11 @@ public class SessionLifecycleRegressionTest extends nro.support.ItemTestCase {
         @Override protected Player loadCharacter(){loads++;if(loading!=null){loading.countDown();try{continueLoading.await(10,TimeUnit.SECONDS);}catch(InterruptedException e){throw new RuntimeException(e);}}if(fail){dataLoadFailed=true;return null;}Player p=new Player();p.id=1;p.loaded=true;p.setSession(this);return p;}
         @Override public void enter(){enters++;joinedGame=true;}
     }
+    private static class FailedWriteSession extends Session {
+        int disconnects;
+        FailedWriteSession(){super(null,null,"unused");}
+        @Override public void disconnect(){disconnects++;connected=false;}
+    }
     @SuppressWarnings("unchecked") private static <T>T allocate(Class<T> type) throws Exception {
         var field=sun.misc.Unsafe.class.getDeclaredField("theUnsafe");field.setAccessible(true);return (T)((sun.misc.Unsafe)field.get(null)).allocateInstance(type);
     }
@@ -76,6 +81,45 @@ public class SessionLifecycleRegressionTest extends nro.support.ItemTestCase {
             release.countDown(); first.get(5, TimeUnit.SECONDS); second.get(5, TimeUnit.SECONDS);
             assertArrayEquals(expected.toByteArray(), bytes.toByteArray());
         } finally { release.countDown(); pool.shutdownNow(); assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS)); }
+    }
+
+    @Test public void writeFailureClosesTheTransportSoTheCollectorCanSaveTheCharacter() throws Exception {
+        FailedWriteSession s=allocate(FailedWriteSession.class);s.connected=true;
+        var sender=new MessageSender(s,new java.net.Socket(){
+            @Override public java.io.OutputStream getOutputStream(){return new java.io.OutputStream(){
+                @Override public void write(int b) throws java.io.IOException {throw new java.io.IOException("synthetic write failure");}
+            };}
+        });
+        sender.doSendMessage(new Message(34));assertFalse(s.connected);assertEquals(1,s.disconnects);
+    }
+
+    @Test public void concurrentOutgoingUpdatesReachTheSocketWithoutLostFrames() throws Exception {
+        Session s=allocate(Session.class);s.connected=true;
+        var bytes=new java.io.ByteArrayOutputStream();
+        var sender=new MessageSender(s,new java.net.Socket(){@Override public java.io.OutputStream getOutputStream(){return bytes;}});
+        var worker=new Thread(sender);worker.start();var pool=Executors.newFixedThreadPool(4);
+        try {
+            var pending=new ArrayList<Future<?>>();
+            for(int producer=0;producer<4;producer++) {
+                int id=producer;
+                pending.add(pool.submit(()->{for(int n=0;n<1000;n++) {
+                    Message message=new Message(34);
+                    try {message.writer().writeInt(id*1000+n);} catch(java.io.IOException e){throw new AssertionError(e);}
+                    sender.addMessage(message);
+                }}));
+            }
+            for(var future:pending)future.get(5,TimeUnit.SECONDS);
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+            while(bytes.size()<28000&&System.nanoTime()<deadline)Thread.sleep(1);
+            assertEquals(28000,bytes.size());var input=new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()));
+            int[] next=new int[4];
+            for(int frame=0;frame<4000;frame++) {
+                assertEquals(34,input.readByte());assertEquals(4,input.readUnsignedShort());
+                int value=input.readInt(),producer=value/1000;assertTrue(producer>=0&&producer<4);
+                assertEquals(next[producer]++,value%1000);
+            }
+            assertArrayEquals(new int[]{1000,1000,1000,1000},next);
+        } finally {s.connected=false;worker.join(5000);pool.shutdownNow();assertTrue(pool.awaitTermination(5,TimeUnit.SECONDS));assertFalse(worker.isAlive());}
     }
 
     @Test public void failedFinalSaveRetainsTheCharacterAndAccountUntilRetrySucceeds() throws Exception {
@@ -199,6 +243,48 @@ public class SessionLifecycleRegressionTest extends nro.support.ItemTestCase {
             new nro.login.LoginController(null).login(new nro.server.io.Message((byte)0,request.getData()));
             assertEquals(1,peers[0]);assertTrue(active.logoutComplete);assertTrue(fresh.logoutComplete);
         } finally { singleton.set(null,previous); }
+    }
+
+    @Test public void partialIncomingPacketCannotMutateTheCharacterBeforeLogout() throws Exception {
+        var singleton=Client.class.getDeclaredField("i");singleton.setAccessible(true);Object previous=singleton.get(null);
+        TestClient client=new TestClient();var calls=new java.util.concurrent.atomic.AtomicInteger();
+        try (var listener=new java.net.ServerSocket(0,1,java.net.InetAddress.getLoopbackAddress());
+             var remote=new java.net.Socket(java.net.InetAddress.getLoopbackAddress(),listener.getLocalPort());
+             var socket=listener.accept()) {
+            singleton.set(null,client);Session s=session(client,60,80);
+            var field=Session.class.getDeclaredField("controller");field.setAccessible(true);
+            field.set(s,new Controller(){@Override public void onMessage(Session session,Message message){calls.incrementAndGet();}});
+            Thread receiver=new Thread(new nro.server.io.MessageCollector(s,socket));receiver.start();
+            remote.getOutputStream().write(new byte[]{-7,0,5,1,2});remote.shutdownOutput();
+            receiver.join(5000);assertFalse("EOF must stop the collector",receiver.isAlive());
+            assertEquals("Never dispatch a zero-padded partial movement/capsule packet",0,calls.get());
+            assertTrue(s.logoutComplete);assertEquals(1,client.saves);
+        } finally {singleton.set(null,previous);}
+    }
+
+    @Test public void socketDisconnectWaitsForTheInFlightMapActionBeforeFinalSave() throws Exception {
+        var singleton=Client.class.getDeclaredField("i");singleton.setAccessible(true);Object previous=singleton.get(null);
+        TestClient client=new TestClient();var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
+        var pool=Executors.newFixedThreadPool(2);
+        try (var listener=new java.net.ServerSocket(0,1,java.net.InetAddress.getLoopbackAddress());
+             var remote=new java.net.Socket(java.net.InetAddress.getLoopbackAddress(),listener.getLocalPort());
+             var socket=listener.accept()) {
+            singleton.set(null,client);Session s=session(client,61,81);Player p=s.player;
+            var field=Session.class.getDeclaredField("controller");field.setAccessible(true);
+            field.set(s,new Controller(){@Override public void onMessage(Session session,Message message){
+                entered.countDown();
+                try {assertTrue(release.await(5,TimeUnit.SECONDS));} catch(InterruptedException e){throw new AssertionError(e);}
+                assertFalse("Logout disposed the character in the middle of map travel",p.isDisposed());
+                p.mapIdBeforeLogout=19;
+            }});
+            var receive=pool.submit(new nro.server.io.MessageCollector(s,socket));
+            remote.getOutputStream().write(new byte[]{-91,0,0});assertTrue(entered.await(5,TimeUnit.SECONDS));
+            var close=pool.submit(()->client.kickSession(s));
+            try {assertThrows(TimeoutException.class,()->close.get(100,TimeUnit.MILLISECONDS));}
+            finally {release.countDown();remote.shutdownOutput();}
+            close.get(5,TimeUnit.SECONDS);receive.get(5,TimeUnit.SECONDS);
+            assertTrue(s.logoutComplete);assertEquals(1,client.saves);assertEquals(19,p.mapIdBeforeLogout);
+        } finally {release.countDown();pool.shutdownNow();assertTrue(pool.awaitTermination(5,TimeUnit.SECONDS));singleton.set(null,previous);}
     }
 
 }

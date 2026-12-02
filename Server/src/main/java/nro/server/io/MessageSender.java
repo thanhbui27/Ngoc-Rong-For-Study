@@ -6,7 +6,8 @@ import nro.utils.Log;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.Socket;
-import java.util.ArrayList;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  *
@@ -16,8 +17,8 @@ import java.util.ArrayList;
  */
 public class MessageSender implements Runnable {
 
-    private Session session;
-    private ArrayList<Message> sendingMessage;
+    private volatile Session session;
+    private final Queue<Message> sendingMessage;
     DataOutputStream dos;
 
     public int getNumMessage() {
@@ -25,7 +26,7 @@ public class MessageSender implements Runnable {
     }
 
     public MessageSender(Session session, Socket socket) {
-        sendingMessage = new ArrayList<>();
+        sendingMessage = new ConcurrentLinkedQueue<>();
         try {
             this.session = session;
             this.dos = new DataOutputStream(socket.getOutputStream());
@@ -46,7 +47,7 @@ public class MessageSender implements Runnable {
         Message message;
         while (session != null && session.connected) {
             try {
-                while ((message = sendingMessage.remove(0)) != null) {
+                while ((message = sendingMessage.poll()) != null) {
                     doSendMessage(message);
                 }
             } catch (Exception e) {
@@ -60,6 +61,7 @@ public class MessageSender implements Runnable {
 
     public synchronized void doSendMessage(Message msg) {
         try {
+            if (session == null) return;
             byte[] data = msg.getData();
             if (session.connected) {
                 byte b = writeKey(msg.command);
@@ -97,7 +99,10 @@ public class MessageSender implements Runnable {
             dos.flush();
             msg.cleanup();
         } catch (Exception e) {
-            // Client.gI().kickSession(session);
+            // A failed encrypted frame invalidates the transport. Closing wakes the
+            // collector, whose normal logout path waits for any in-flight action.
+            Session failed = session;
+            if (failed != null) failed.disconnect();
         }
     }
 
@@ -141,6 +146,5 @@ public class MessageSender implements Runnable {
         if (this.sendingMessage != null) {
             this.sendingMessage.clear();
         }
-        this.sendingMessage = null;
     }
 }
