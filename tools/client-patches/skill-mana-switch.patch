@@ -1,0 +1,30 @@
+--- a/Assets/Scripts/GameScr.cs
++++ b/Assets/Scripts/GameScr.cs
+@@ -4053,16 +4053,6 @@
+ 			return;
+ 		}
+ 		Char.myCharz().myskill = skill;
+-		if (lastSkill != skill && lastSkill != null && !Char.myCharz().isSelectingSkillUseAlone())
+-		{
+-			Service.gI().selectSkill(skill.template.id);
+-			saveRMSCurrentSkill(skill.template.id);
+-			resetButton();
+-			lastSkill = skill;
+-			selectedIndexSkill = -1;
+-			gI().auto = 0;
+-			return;
+-		}
+ 		if (Char.myCharz().isUseSkillSpec())
+ 		{
+ 			Res.outz(">>>use skill spec: " + skill.template.id);
+--- a/Assets/Scripts/Char.cs
++++ b/Assets/Scripts/Char.cs
+@@ -4992,7 +4992,7 @@
+ 
+ 	public void setSkillPaint(SkillPaint skillPaint, int sType)
+ 	{
+-		if (me && myskill != null && myskill.template != null && myskill.template.id == 27
++		if (me && myskill != null && myskill.template != null
+ 			&& !GameScr.gI().hasEnoughMp(myskill))
+ 		{
+ 			GameScr.info1.addInfo(mResources.NOT_ENOUGH_MP, 0);

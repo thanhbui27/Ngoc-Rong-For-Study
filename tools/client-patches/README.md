@@ -36,6 +36,25 @@ existing images and advances the item cache version; no client rebuild is
 needed for the shop icons.
 
 
+## Switching skills after a rejected mana cost
+
+`skill-mana-switch.patch` is applied to the local Unity client. Switching from
+DCTT to an affordable punch or beam now continues into the existing attack
+path on the same click. The old switch-only return required another click and
+prevented attacks while alternating skills. The final animation-start guard
+also checks available MP for every skill before cooldown, MP, teleport, or
+animation state changes; it previously guarded only transformation.
+
+Run `python tools/client-patches/test_skill_switch.py` to exercise the actual
+selection methods and final rejection guard without Unity. The 24 assertions
+cover DCTT/punch/beam switching, rejected casts, percent/all-MP costs and the
+existing charging lock. The pre-fix source reproduces the switch-only failure.
+Compile checks against Unity 2022.3.62f2 references also passed. The Windows
+IL2CPP build succeeded on 2026-12-02 at `NroHihi/build-skill-mana-fix/Nro Bun.exe`.
+The old failure was observed in the running client; on the rebuilt client the
+user confirmed DCTT with insufficient KI followed by beam/punch attacks works
+normally. Rebuild other distributed Players to apply this client-only fix.
+
 ## Beebyte build callback compatibility
 
 `beebyte-build-callbacks.patch` is applied to the local Unity client. For Unity
