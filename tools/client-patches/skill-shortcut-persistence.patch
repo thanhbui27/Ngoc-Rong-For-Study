@@ -1,0 +1,22 @@
+--- a/Assets/Scripts/GameScr.cs
++++ b/Assets/Scripts/GameScr.cs
+@@ -3567,6 +3567,7 @@
+ 			}
+ 		}
+ 		GameScr.keySkill[skillset] = skillchoose;
++		saveKeySkillToRMS();
+ 	}
+ 	private bool checkClickToPopup(int xClick, int yClick)
+ 	{
+@@ -7026,11 +7027,6 @@
+ 					Skill skillchoose = (Skill)array2[0];
+ 					int num2 = int.Parse((string)array2[1]);
+ 					this.SetSkill(skillchoose, num2);
+-					if (num2 < 4)
+-					{
+-						//this.saveKeySkillToRMS();
+-						return;
+-					}
+ 					break;
+ 				}
+ 			case 110001:

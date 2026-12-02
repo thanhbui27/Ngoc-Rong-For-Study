@@ -14,6 +14,28 @@ written to `%TEMP%/nro-item-identity/preview-regression.json`. All five passed i
 2022.3.62f2 on 2026-11-28. The editor helper is not included in player builds.
 
 
+## Skill shortcut persistence
+
+Apply `skill-shortcut-persistence.patch` from the Unity project root. It is
+already applied to the local NroHihi project. Keyboard assignments in all ten
+slots now send the existing `-113` save request, just like touch assignments.
+The server retains the shared keyboard/touch layout through its existing player
+save and restores it at login. Rebuild the distributed client to apply this fix.
+
+Copy `SkillShortcutRegressionCheck.cs` to `Assets/Editor` and run **Tools / NRO /
+Check skill shortcut persistence**. It captures outgoing save packets, verifies
+all ten keyboard slots, and restores both bars from the saved server payload,
+without connecting to a server or changing a real character.
+The Unity check passed all 122 assertions on 2026-12-02. The Windows player
+build was stopped at the user's request; the running PC build still needs
+rebuilding before keyboard assignments will persist.
+
+Migration V65 separately aligns all seven levels of the TDHS, energy recharge,
+and Spirit Bomb books in Uron's shop with their learned skill icons. It reuses
+existing images and advances the item cache version; no client rebuild is
+needed for the shop icons.
+
+
 ## Wearable titles and back effects (V30)
 
 Apply `wearable-titles.patch` after `reset-item-preview.patch`. This is also
