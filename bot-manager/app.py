@@ -316,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
                     bot.filter_bag()
                 elif parts[3] == "discard-items":
                     bot.discard_items(self._body().get("items"))
+                elif parts[3] == "discard-weaker-activation":
+                    bot.discard_weaker_activation_items(self._body().get("items"))
                 elif parts[3] == "skip-quest":
                     bot.request_skip_quest()
                     if bot.config.mode == "farm":

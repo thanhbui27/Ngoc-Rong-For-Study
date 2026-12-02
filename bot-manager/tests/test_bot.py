@@ -1105,6 +1105,195 @@ class ProtocolTests(unittest.TestCase):
 
 
 class InventoryTests(unittest.TestCase):
+    def weaker_entries(self):
+        return list({(item["location"], item["slot"]): item for group in self.runner.snapshot()["activation_sets"]
+                     for item in group["weaker"]}.values())
+
+    def setup_weaker_cleanup(self, *, home=False):
+        self.runner._ready = True
+        self.runner.hp = self.runner.max_hp = 100
+        self.runner.map_id = 21 if home else 0
+        self.runner.npcs = {3: (self.runner.x, self.runner.y)}
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, [(129, 1), (0, 4)]), (4, 21, 265)))
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, 129), (1, 21, [(129, 1), (0, 96)])))
+        self.runner._send.reset_mock()
+
+    def cleanup_tick(self):
+        self.runner._next_action = 0
+        self.runner._tick()
+
+    def test_weaker_candidates_are_strictly_lower_and_never_include_best_equal_or_worn(self):
+        self.setup_weaker_cleanup()
+        self.runner._packet(-36, b"\x00" + self.inventory(
+            (0, 21, [(129, 1), (0, 4)]), (1, 21, [(129, 1), (0, 96)]),
+            (2, 21, [(129, 1), (0, 96)]), (3, 21, [(129, 1), (0, 4), (107, 7)])))
+        self.runner._packet(-37, bytes(3) + self.inventory((2, 21, 129)))
+        entries = self.weaker_entries()
+        self.assertEqual({(item["location"], item["slot"]) for item in entries}, {("bag", 0), ("bag", 3), ("box", 0)})
+        self.runner._send.assert_not_called()
+
+    def test_weaker_cleanup_validates_whole_selection_before_any_commands(self):
+        self.setup_weaker_cleanup()
+        entries = self.weaker_entries()
+        entries[1] = {**entries[1], "slot": 1}
+        with self.assertRaises(ValueError):
+            self.runner.discard_weaker_activation_items(entries)
+        self.assertFalse(self.runner._discarding)
+        with self.assertRaises(ValueError):
+            self.runner.discard_weaker_activation_items([self.weaker_entries()[0]] * 2)
+        self.runner._send.assert_not_called()
+
+    def test_weaker_cleanup_refreshes_box_then_discards_bag_and_box_and_returns(self):
+        self.setup_weaker_cleanup()
+        self.runner._packet(-37, bytes(3) + self.inventory((2, 21, [(129, 1), (0, 996)])))
+        worn = dict(self.runner.worn_details)
+        self.assertEqual(self.runner.discard_weaker_activation_items(self.weaker_entries()), 2)
+        self.runner._send.assert_not_called()
+        self.cleanup_tick()
+        self.runner._send.assert_called_once_with(-15)
+        self.runner.map_id = 21
+        self.cleanup_tick()
+        self.runner._send.assert_called_with(33, struct.pack(">h", 3))
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, 129), (1, 21, [(129, 1), (0, 96)])))
+        with patch.object(self.runner, "_travel_to", side_effect=lambda goal, now: setattr(self.runner, "map_id", goal)):
+            self.cleanup_tick()
+            self.cleanup_tick()
+            self.runner._send.assert_called_with(-43, bytes([1, 1, 0]))
+            self.runner._packet(-43, bytes([1, 1, 0]) + java_utf("Vứt?"))
+            self.runner._packet(-36, b"\x00" + self.inventory((4, 21, 265)))
+            self.runner._activation_cleanup["due"] = 0
+            self.cleanup_tick()
+            self.runner.map_id = 21
+            self.cleanup_tick()
+            self.runner._packet(-35, b"\x00" + self.inventory((0, 21, 129), (1, 21, [(129, 1), (0, 96)])))
+            self.cleanup_tick()
+            self.runner._send.assert_called_with(-40, bytes([0, 0]))
+            self.runner._packet(-35, b"\x00" + self.inventory((0, 21, [(129, 1), (0, 96)])))
+            calls = self.runner._send.call_count
+            self.cleanup_tick()
+            self.assertEqual(self.runner._send.call_count, calls)
+            self.runner._packet(-36, b"\x00" + self.inventory((1, 21, 129), (4, 21, 265)))
+            self.cleanup_tick()
+            self.cleanup_tick()
+            self.cleanup_tick()
+            self.runner._send.assert_called_with(-43, bytes([1, 1, 1]))
+            self.runner._packet(-43, bytes([1, 1, 1]) + java_utf("Vứt?"))
+            self.runner._packet(-36, b"\x00" + self.inventory((4, 21, 265)))
+            self.cleanup_tick()
+            self.cleanup_tick()
+        self.assertFalse(self.runner._discarding)
+        self.assertEqual(self.runner.map_id, 0)
+        self.assertEqual(self.runner.worn_details, worn)
+        self.assertEqual(self.runner.snapshot()["activation_sets"][0]["pieces"][2]["stat"], 100)
+        self.assertEqual(self.runner.bag_details[4]["options"][1]["id"], 265)
+
+    def test_weaker_cleanup_unequips_only_new_auto_equipped_box_item(self):
+        self.setup_weaker_cleanup(home=True)
+        self.runner._packet(-36, b"\x00" + self.inventory((4, 21, [(129, 1), (0, 96)])))
+        self.runner.discard_weaker_activation_items(self.weaker_entries())
+        self.cleanup_tick()
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, 129), (1, 21, [(129, 1), (0, 96)])))
+        self.cleanup_tick()
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, [(129, 1), (0, 96)])))
+        self.runner._packet(-37, bytes(3) + self.inventory((2, 21, 129)))
+        self.cleanup_tick()
+        self.runner._send.assert_called_with(-40, bytes([5, 2]))
+        self.assertEqual(self.runner._activation_cleanup["phase"], "unequip")
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, 129), (4, 21, [(129, 1), (0, 96)])))
+        self.cleanup_tick()
+        self.assertEqual(self.runner._activation_cleanup["phase"], "unequip")
+        self.runner._packet(-37, bytes(3) + self.inventory())
+        self.cleanup_tick()
+        self.assertEqual(self.runner._activation_cleanup["phase"], "next")
+        self.assertEqual(self.runner._discard_queue[0]["location"], "bag")
+
+    def test_weaker_cleanup_does_not_take_box_item_when_bag_is_full(self):
+        self.setup_weaker_cleanup(home=True)
+        self.runner._packet(-36, b"\x00" + self.inventory((0, 21, [(129, 1), (0, 96)])))
+        self.runner.discard_weaker_activation_items(self.weaker_entries())
+        self.cleanup_tick()
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, 129), (1, 21, [(129, 1), (0, 96)])))
+        self.cleanup_tick()
+        self.assertFalse(self.runner._discarding)
+        self.assertIn("ô túi trống", self.runner._item_feedback)
+        self.assertFalse(any(call.args[0] in (-40, -43) for call in self.runner._send.call_args_list))
+
+    def test_weaker_cleanup_rechecks_best_before_server_throw_confirmation(self):
+        self.setup_weaker_cleanup()
+        self.runner.discard_weaker_activation_items([self.weaker_entries()[0]])
+        self.runner._activation_cleanup.update(phase="next", box_ready=True)
+        self.cleanup_tick()
+        self.runner._send.assert_called_once_with(-43, bytes([1, 1, 0]))
+        self.runner._packet(-35, b"\x00\x00")
+        self.runner._packet(-43, bytes([1, 1, 0]) + java_utf("Vứt?"))
+        self.assertFalse(self.runner._discarding)
+        self.assertIsNone(self.runner._pending_item_action)
+        self.runner._send.assert_called_once()
+
+    def test_weaker_cleanup_stops_if_fresh_box_no_longer_contains_better_item(self):
+        self.setup_weaker_cleanup(home=True)
+        self.runner.discard_weaker_activation_items([self.weaker_entries()[0]])
+        self.cleanup_tick()
+        self.runner._packet(-35, b"\x00\x00")
+        self.cleanup_tick()
+        self.assertFalse(self.runner._discarding)
+        self.runner._send.assert_called_once_with(33, struct.pack(">h", 3))
+
+    def test_weaker_cleanup_timeout_death_and_reconnect_clear_queue(self):
+        for condition in ("timeout", "death", "reconnect"):
+            with self.subTest(condition=condition):
+                self.setup_weaker_cleanup()
+                self.runner.discard_weaker_activation_items(self.weaker_entries())
+                if condition == "timeout":
+                    self.runner._activation_cleanup["deadline"] = 0
+                    self.cleanup_tick()
+                elif condition == "death":
+                    self.runner.hp = 0
+                    self.cleanup_tick()
+                else:
+                    self.runner._reset_session()
+                self.assertFalse(self.runner._discarding)
+                self.assertIsNone(self.runner._activation_cleanup)
+                self.assertFalse(self.runner._discard_queue)
+                self.runner._send.assert_not_called()
+
+    def test_weaker_cleanup_http_endpoint_rejects_changed_tokens_and_only_queues_valid_items(self):
+        self.setup_weaker_cleanup()
+        entries = self.weaker_entries()
+        manager = Mock()
+        manager.get.return_value = self.runner
+        server = LocalServer(("127.0.0.1", 0), Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            endpoint = f"http://127.0.0.1:{server.server_port}/api/bots/{self.runner.id}/discard-weaker-activation"
+            with patch.object(app, "MANAGER", manager):
+                for payload, expected in (([{**entries[0], "token": "stale"}], 400), (entries, 200)):
+                    request = urllib.request.Request(endpoint, data=json.dumps({"items": payload}).encode(),
+                                                     headers={"Content-Type": "application/json"})
+                    if expected == 400:
+                        with self.assertRaises(urllib.error.HTTPError) as error:
+                            urllib.request.urlopen(request)
+                        self.assertEqual(error.exception.code, expected)
+                        self.assertFalse(self.runner._discarding)
+                    else:
+                        with urllib.request.urlopen(request) as response:
+                            self.assertTrue(json.load(response)["discarding"])
+            self.assertEqual(len(self.runner._discard_queue), 2)
+            self.runner._send.assert_not_called()
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
+    def test_weaker_neutral_piece_kept_for_another_race_is_never_a_discard_candidate(self):
+        self.runner._packet(-36, b"\x00" + self.inventory(
+            (0, 6, [(263, 1), (6, 100)]), (1, 7, [(263, 1), (6, 50)])))
+        with patch.dict(self.runner._item_catalog["items"], {12: {"type": 1, "gender": 3}}):
+            self.runner._packet(-35, b"\x00" + self.inventory((0, 12, [(263, 1), (6, 70)])))
+            entries = self.weaker_entries()
+            self.assertEqual({(item["location"], item["slot"]) for item in entries}, {("bag", 1)})
+
     def selected_items(self, *slots):
         return [{"slot": slot, "item_id": self.runner.bag_details[slot]["id"],
                  "token": self.runner._item_token(self.runner.bag_details[slot]),

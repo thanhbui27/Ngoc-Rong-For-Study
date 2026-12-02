@@ -169,6 +169,7 @@ class BotRunner:
         self._bag_storage: dict | None = None
         self._discard_queue: deque[dict] = deque()
         self._discarding = False
+        self._activation_cleanup: dict | None = None
         self._item_feedback = ""
         self.shop: dict = {}
         self.task: dict = {}
@@ -366,7 +367,7 @@ class BotRunner:
                        **dict.fromkeys((133, 134, 135, 255), 2)}
         stat_options = ({47: 1}, {6: 1, 22: 1000, 48: 1, 2: 1000}, {0: 1},
                         {7: 1, 23: 1000, 48: 1, 2: 1000}, {14: 1})
-        groups, neutral = {}, []
+        groups, neutral, candidates = {}, [], []
         for location, items in (("bag", bag), ("box", box)):
             for slot, item in sorted(items.items()):
                 kind, gender = item["type"], item["gender"]
@@ -383,6 +384,8 @@ class BotRunner:
                 stat = sum(option["param"] * stat_options[kind].get(option["id"], 0)
                            for option in item["options"])
                 piece = {"location": location, "slot": slot, "stat": stat}
+                if item["count"] == 1 and any(option["id"] in stat_options[kind] for option in item["options"]):
+                    candidates.append((set_id, gender, kind, piece, item))
                 if gender == 3:
                     neutral.append((set_id, name, kind, piece))
                     continue
@@ -401,8 +404,22 @@ class BotRunner:
                         or piece["stat"] == current["stat"]
                         and (piece["location"] != "bag", piece["slot"]) < (current["location"] != "bag", current["slot"])):
                     group["pieces"][kind] = piece
+        kept = {(piece["location"], piece["slot"]) for group in groups.values()
+                for piece in group["pieces"] if piece is not None}
+        for group in groups.values():
+            group["weaker"] = []
+            for set_id, gender, kind, piece, item in candidates:
+                best = group["pieces"][kind]
+                if (set_id == group["id"] and gender in (group["gender"], 3) and best
+                        and piece["stat"] < best["stat"] and (piece["location"], piece["slot"]) not in kept):
+                    group["weaker"].append({**piece, "item_id": item["id"], "token": item["token"], "count": 1})
         return sorted(groups.values(), key=lambda group:
                       (-sum(piece is not None for piece in group["pieces"]), group["name"].casefold(), group["gender"]))
+
+    def _weaker_activation_items(self) -> dict:
+        groups = self._activation_sets(self._named_items(self.bag_details, self._item_catalog),
+                                       self._named_items(self.box_details, self._item_catalog))
+        return {(item["location"], item["slot"]): item for group in groups for item in group["weaker"]}
 
     def preview(self) -> dict:
         """Small live scene, requested only for the bot being watched."""
@@ -558,6 +575,7 @@ class BotRunner:
             self._bag_storage = None
             self._discard_queue.clear()
             self._discarding = False
+            self._activation_cleanup = None
             self.status = "connecting"
             self.error = ""
             self._thread = threading.Thread(target=self._run, name=f"Bot-{self.id}", daemon=True)
@@ -734,11 +752,15 @@ class BotRunner:
     def _stop_discard(self, message: str) -> None:
         self._discard_queue.clear()
         self._discarding = False
+        self._activation_cleanup = None
         self._item_feedback = message
         self.log(message)
 
     def _discard_step(self) -> None:
         with self._lock:
+            if self._activation_cleanup:
+                self._discard_weaker_activation_step()
+                return
             if not self._discard_queue:
                 self._stop_discard("Đã bỏ xong các ô đã chọn")
                 return
@@ -757,6 +779,122 @@ class BotRunner:
                 self._stop_discard("Đã dừng bỏ đồ: ô đã thay đổi hoặc không xác định chắc chắn vật phẩm")
                 return
             self.item_action("throw", "bag", item["id"], item["slot"], entry["token"], _batch=True)
+
+    def discard_weaker_activation_items(self, selections: list[dict]) -> int:
+        with self._lock:
+            if self.status != "running" or not self._ready or self.hp <= 0 or self.map_id < 0:
+                raise ValueError("Bot phải vào game và còn sống trước khi bỏ đồ")
+            if self._bag_storage or self._discarding or self._filtering or self._pending_item_action or self._pending_loot or self._trade_phase:
+                raise ValueError("Bot đang xử lý vật phẩm hoặc giao dịch; hãy chờ xong")
+            if not isinstance(selections, list) or not 1 <= len(selections) <= 120:
+                raise ValueError("Chọn từ 1 đến 120 món kích hoạt yếu hơn")
+            eligible, seen, queue = self._weaker_activation_items(), set(), []
+            for entry in selections:
+                if not isinstance(entry, dict) or type(entry.get("slot")) is not int or entry.get("location") not in ("bag", "box"):
+                    raise ValueError("Ô vật phẩm không hợp lệ")
+                key = (entry["location"], entry["slot"])
+                current = eligible.get(key)
+                if key in seen or current is None or any(entry.get(field) != current[field] for field in ("token", "count", "item_id")):
+                    raise ValueError("Danh sách đã thay đổi hoặc món không còn yếu hơn; hãy tải lại")
+                seen.add(key)
+                queue.append(dict(current))
+            self._discard_queue = deque(sorted(queue, key=lambda item: (item["location"] != "bag", item["slot"])))
+            self._discarding = True
+            self._activation_cleanup = {"phase": "prepare", "return_map": self.map_id,
+                                        "box_ready": False, "due": 0, "deadline": time.monotonic() + 90}
+            self._focused_mob = None
+            self._next_action = 0
+            self._item_feedback = f"Đã chọn bỏ {len(queue)} món kích hoạt yếu hơn; về nhà tải lại rương"
+            self.log(self._item_feedback)
+            return len(queue)
+
+    def _discard_weaker_activation_step(self) -> None:
+        state, now = self._activation_cleanup, time.monotonic()
+        if self.hp <= 0 or self._trade_phase or now >= state["deadline"]:
+            self._stop_discard("Đã dừng bỏ đồ kích hoạt: nhân vật chết, đang giao dịch hoặc hết thời gian chờ")
+            return
+        if state["phase"] == "return":
+            if self.map_id == state["return_map"]:
+                self._stop_discard("Đã bỏ xong đồ kích hoạt yếu hơn; tiếp tục hoạt động")
+            else:
+                self._travel_to(state["return_map"], now)
+            return
+        if state["phase"] in ("transfer", "unequip"):
+            pending = state["pending"]
+            token = pending["token"]
+            counts = [sum(item["count"] for item in items.values() if self._item_token(item) == token)
+                      for items in (self.bag_details, self.box_details, self.worn_details)]
+            if counts == [pending["bag"] + 1, pending["box"] - 1, pending["worn"]]:
+                matches = [item for slot, item in self.bag_details.items() if self._item_token(item) == token
+                           and (slot not in pending["before"] or self._item_token(pending["before"][slot]) != token)]
+                if len(matches) != 1:
+                    self._stop_discard("Đã dừng bỏ đồ: không xác định được ô vừa lấy từ rương")
+                    return
+                self._discard_queue[0].update(location="bag", slot=matches[0]["slot"])
+                state.update(phase="next", deadline=now + 90)
+            elif (state["phase"] == "transfer" and counts == [pending["bag"], pending["box"] - 1, pending["worn"] + 1]
+                  and pending["body_empty"]):
+                item = self.worn_details.get(pending["kind"])
+                if item and self._item_token(item) == token:
+                    self.item_action("unequip", "worn", item["id"], item["slot"], token, _batch=True)
+                    state.update(phase="unequip", deadline=now + 8)
+            return
+        if not self._discard_queue:
+            state.update(phase="return", deadline=now + 90)
+            return
+        entry = self._discard_queue[0]
+        # Always refresh the chest before discarding anything, and after each trip home.
+        if state["phase"] == "prepare" or entry["location"] == "box":
+            if self.map_id != 21 + self.gender:
+                if now >= state["due"]:
+                    self._send(-15)
+                    state["due"] = now + 5
+                state["box_ready"] = False
+                self.set_action("Về nhà lấy đồ kích hoạt yếu hơn trong rương")
+                return
+            npc = self.npcs.get(3)
+            if npc is None:
+                self.set_action("Chờ rương đồ trong nhà")
+                return
+            if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
+                self._move_towards(*npc)
+                return
+            if not state["box_ready"]:
+                if not state.get("box_requested"):
+                    self.request_box()
+                    state.update(box_requested=True, deadline=now + 8)
+                return
+            state.update(phase="next", deadline=now + 90)
+        items = self.bag_details if entry["location"] == "bag" else self.box_details
+        matches = [item for item in items.values() if self._item_token(item) == entry["token"] and item["count"] == 1]
+        item = next((item for item in matches if item["slot"] == entry["slot"]), None)
+        if item is None and len(matches) == 1:
+            item = matches[0]
+        eligible = self._weaker_activation_items().get((entry["location"], item["slot"])) if item else None
+        if eligible is None or eligible["token"] != entry["token"]:
+            self._stop_discard("Đã dừng bỏ đồ: món đã thay đổi hoặc không còn yếu hơn món tốt nhất")
+            return
+        if entry["location"] == "box":
+            if self.bag_capacity <= len(self.bag_details):
+                self._stop_discard("Đã dừng bỏ đồ: cần ít nhất 1 ô túi trống để lấy đồ yếu trong rương")
+                return
+            token = entry["token"]
+            kind = self._item_catalog["items"].get(item["id"], {}).get("type", ROUTES.item_types.get(item["id"], -1))
+            state["pending"] = {"token": token, "kind": kind, "before": dict(self.bag_details),
+                "body_empty": kind not in self.worn_details,
+                **{name: sum(row["count"] for row in inventory.values() if self._item_token(row) == token)
+                   for name, inventory in (("bag", self.bag_details), ("box", self.box_details), ("worn", self.worn_details))}}
+            self.item_action("take", "box", item["id"], item["slot"], token, _batch=True)
+            state.update(phase="transfer", deadline=now + 8)
+            return
+        if self.map_id in (21, 22, 23):
+            state.update(box_ready=False, box_requested=False)
+            self._travel_to(PLANET_VILLAGE_MAPS[self.gender], now)
+            return
+        self.item_action("throw", "bag", item["id"], item["slot"], entry["token"], _batch=True)
+        self._pending_item_action["activation_cleanup"] = True
+        self._discard_queue.popleft()
+        state["deadline"] = now + 90
 
     def filter_bag(self) -> int:
         with self._lock:
@@ -1038,6 +1176,7 @@ class BotRunner:
         self._bag_storage = None
         self._discard_queue.clear()
         self._discarding = False
+        self._activation_cleanup = None
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -1398,6 +1537,8 @@ class BotRunner:
                         self.box_slots = slots
                         self.box_details = details
                         self.box_capacity = capacity
+                        if self._activation_cleanup:
+                            self._activation_cleanup["box_ready"] = True
                         if self._bag_storage and self._bag_storage["phase"] == "box":
                             self._bag_storage["box_ready"] = True
             elif command == -90:
@@ -1418,6 +1559,10 @@ class BotRunner:
                         self.log(self._item_feedback)
                         if self._discarding:
                             self._stop_discard("Đã dừng bỏ đồ: vật phẩm thay đổi trước khi xác nhận")
+                    elif (pending.get("activation_cleanup")
+                          and (self._weaker_activation_items().get(("bag", slot)) or {}).get("token") != self._item_token(current)):
+                        self._pending_item_action = None
+                        self._stop_discard("Đã hủy bỏ đồ: không còn món tốt hơn trong hành trang hoặc rương")
                     elif ((kind, pending["action"]) in ((1, "throw"), (0, "use"))
                           and not pending.get("accepted")):
                         pending["accepted"] = True

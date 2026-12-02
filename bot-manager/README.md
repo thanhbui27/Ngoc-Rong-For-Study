@@ -84,8 +84,19 @@ So sánh áo theo giáp, quần theo HP, găng theo sức đánh, giày theo KI,
 chí mạng. HP/KI dạng nghìn được quy đổi trước khi so; không cộng chỉ số phụ hoặc
 phần trăm tăng thêm. Khi bằng nhau, ưu tiên hành trang rồi ô nhỏ hơn. Rada dùng
 chung được xét cho các bộ cùng set; đồ khác hành tinh được tách bộ. Trang bị
-đang mặc không nằm trong danh sách. Bộ lọc chỉ hiển thị, không chuyển, mặc hay
-bỏ vật phẩm.
+đang mặc không nằm trong danh sách. Xem danh sách không thay đổi vật phẩm.
+
+Nút **Bỏ N món kích hoạt yếu hơn** liệt kê các món sẽ bỏ và cần xác nhận. Nếu
+đang xem riêng một bộ thì chỉ chọn đồ yếu của bộ đó; **Tất cả set** xét tất cả
+các bộ. Chỉ số phải thấp hơn hẳn món tốt nhất, không bỏ đồ bằng chỉ số hay món
+được giữ cho bộ khác. Đồ có sao vẫn được xét theo chỉ số chính.
+
+Bot tải lại rương trước khi xử lý, bỏ đồ yếu trong túi trước, rồi lần lượt về nhà
+lấy đồ yếu từ rương, ra làng bỏ và quay lại map ban đầu. Cần ít nhất một ô túi
+trống để lấy đồ từ rương. Nếu server tự mặc món vừa lấy vào ô trống, bot tháo
+đúng món đó ra túi trước; trang bị đã mặc từ trước được giữ nguyên. Mỗi thao tác
+chờ server cập nhật và kiểm tra lại món tốt hơn; nếu đồ đổi, nhân vật chết, mất
+kết nối hoặc hết thời gian phản hồi thì dừng lượt bỏ đồ.
 
 Nếu chưa có dữ liệu rương, danh sách báo rõ mới xét hành trang. Cho bot đứng gần
 rương trong nhà rồi bấm **Tải lại rương** để lấy dữ liệu bằng chức năng có sẵn.

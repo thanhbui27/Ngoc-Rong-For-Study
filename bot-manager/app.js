@@ -704,6 +704,13 @@ function activationSet(item) {
   return {name:option.label.trim(), style:`--set-color:hsl(${hue} 65% 29%);--set-background:hsl(${hue} 53% 88%)`};
 }
 
+function weakerActivationItems(bot) {
+  const chosen = $('activation-set-filter').value;
+  const items = (bot.activation_sets || []).filter(group => !chosen || `${group.id}:${group.gender}` === chosen)
+    .flatMap(group => group.weaker || []);
+  return [...new Map(items.map(item => [`${item.location}:${item.slot}`, item])).values()];
+}
+
 function renderActivationSets(bot) {
   const container = $('activation-set-results'), select = $('activation-set-filter');
   const groups = bot.activation_sets || [];
@@ -719,6 +726,9 @@ function renderActivationSets(bot) {
     select.dataset.version = optionsVersion;
   }
   select.disabled = !groups.length;
+  const weaker = weakerActivationItems(bot), discard = $('discard-weaker-activation');
+  discard.disabled = bot.status !== 'running' || Boolean(bot.discarding || bot.filtering || discardingRequest) || !weaker.length;
+  discard.textContent = `Bỏ ${weaker.length} món kích hoạt yếu hơn`;
   fill('activation-set-status', Number(bot.box_capacity) > 0
     ? 'So sánh chỉ số chính từ hành trang và dữ liệu rương đã tải. Không tính chỉ số phụ hoặc phần trăm cộng thêm.'
     : 'Chưa nhận dữ liệu rương: kết quả hiện chỉ có hành trang. Cho bot đứng gần rương trong nhà rồi bấm Tải lại rương.');
@@ -1095,6 +1105,27 @@ $('overview-view').onclick = event => {
   if (button) command(button.dataset.command);
 };
 $('character-section').onclick = async event => {
+  if (event.target.closest('#discard-weaker-activation') && selected) {
+    const botId = selected, bot = bots.find(item => item.id === botId);
+    if (!bot || bot.discarding || bot.filtering || discardingRequest) return;
+    const entries = weakerActivationItems(bot);
+    if (!entries.length) return;
+    const list = entries.map(entry => {
+      const item = (entry.location === 'bag' ? bot.bag_details : bot.box_details)?.[entry.slot];
+      return `${entry.location === 'bag' ? 'Túi' : 'Rương'} ô ${entry.slot + 1}: ${item?.name || entry.item_id} · Chỉ số chính ${entry.stat}`;
+    }).join('\n');
+    if (!confirm(`Bỏ ${entries.length} món kích hoạt có chỉ số chính thấp hơn, kể cả đồ có sao? Giữ món tốt nhất, đồ bằng chỉ số và đồ đang mặc.\nBot sẽ về nhà lấy đồ yếu trong rương rồi ra ngoài bỏ.\n\n${list}`)) return;
+    discardingRequest = true;
+    renderActivationSets(bot);
+    try {
+      const result = await request(`/api/bots/${encodeURIComponent(botId)}/discard-weaker-activation`,
+        {method:'POST', body:JSON.stringify({items:entries})});
+      if (selected === botId) fill('item-notice', result.item_feedback);
+    } catch (error) { if (selected === botId) fill('item-notice', error.message); }
+    finally { discardingRequest = false; }
+    await refresh();
+    return;
+  }
   const selectionControl = event.target.closest('#toggle-item-selection, #select-all-items, #clear-item-selection, #discard-selected-items');
   if (selectionControl && selected) {
     const bot = bots.find(item => item.id === selected);
