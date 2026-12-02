@@ -23,6 +23,7 @@ import nro.server.Manager;
 import nro.server.io.Message;
 import nro.services.InventoryService;
 import nro.services.RewardService;
+import nro.services.CrystalStarService;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -78,6 +79,7 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
         for (int i=441;i<=447;i++) type(i,30);
         type(964,30); type(965,30);
         for (int i=ConstItem.SPL_CAP_2_FIRST;i<ConstItem.SPL_LAP_LANH_FIRST+9;i++) type(i,30);
+        for (int i=ConstItem.NGOC_RONG_XANH_FIRST;i<=ConstItem.SPL_ANH_KIM;i++) type(i,30);
         for (int i=1285;i<=1290;i++) type(i,35);
         for (int i=1048;i<=1062;i++) type(i, (i-1048)/3);
         Map m = new Map(0, "fixture", (byte)0, (byte)0, (byte)0, (byte)0, (byte)0,
@@ -226,7 +228,7 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
         service.startCombine(p,2); assertEquals(19995000000L,p.inventory.gold); assertEquals(99990,p.inventory.gem); assertEquals(79f,service.chance,0); assertEquals(400,service.total);
     }
     @Test public void maxDrillingAndBatchCancelCannotCharge() {
-        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,8)); preview(p,PHA_LE_HOA_TRANG_BI,0); service.startCombine(p,0); assertEquals(0,service.calls);
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,10)); preview(p,PHA_LE_HOA_TRANG_BI,0); service.startCombine(p,0); assertEquals(0,service.calls);
         p.inventory.itemsBag.set(0,item(100,1)); ready(p,PHA_LE_HOA_TRANG_BI,0); service.startCombine(p,3); assertEquals(0,service.calls); assertEquals(20000000000L,p.inventory.gold);
     }
     @Test public void reopenedPacketCountsOnlyStillOwnedIngredients() {
@@ -381,10 +383,11 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
     @Test public void polishSupportsEveryColorIncludingExistingBlackAndWhite() {
         for (int color=0;color<9;color++) {
             int id=color<7?ConstItem.SPL_CAP_2_FIRST+color:color==7?964:965;
-            Player p=player(); p.inventory.itemsBag.set(0,item(id,2,color<7?95+color:108,5));
+            int statId=color<7?95+color:color==7?14:ConstItem.OPTION_NE_CHI_MANG;
+            Player p=player(); p.inventory.itemsBag.set(0,item(id,2,statId,color<7?5:2));
             p.inventory.itemsBag.set(1,item(ConstItem.DA_MAI,1)); ready(p,DANH_BONG_SAO_PHA_LE,0,1);
             service.success=true; service.startCombine(p,0); Item reward=find(p,ConstItem.SPL_LAP_LANH_FIRST+color);
-            assertNotNull(reward); assertEquals(color==2?8:6,stat(reward,color<7?95+color:108));
+            assertNotNull(reward); assertEquals(color<7?(color==2?8:6):3,stat(reward,statId));
         }
     }
     @Test public void polishRequiresTwoRawCrystalsAndRejectsOverflow() {
@@ -397,7 +400,7 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
     }
     @Test public void hematiteConsumesExactlyFiveAcrossDifferentColorsAndIsGuaranteed() {
         Player p=player(); p.inventory.itemsBag.set(0,item(ConstItem.SPL_CAP_2_FIRST,2,95,5));
-        p.inventory.itemsBag.set(1,item(964,4,108,2)); p.inventory.itemsBag.set(2,item(965,6,108,2));
+        p.inventory.itemsBag.set(1,item(964,4,14,2)); p.inventory.itemsBag.set(2,item(965,6,ConstItem.OPTION_NE_CHI_MANG,2));
         ready(p,TAO_DA_HEMATILE,0,1,2); service.startCombine(p,0);
         assertNull(find(p,ConstItem.SPL_CAP_2_FIRST)); assertEquals(1,find(p,964).quantity); assertEquals(6,find(p,965).quantity);
         Item reward=find(p,ConstItem.HEMATITE); assertEquals(1,reward.quantity); assertEquals(1,options(reward,30));
@@ -509,6 +512,215 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
         p.inventory.itemsBag.set(1,item(555,1,47,1000)); ready(p,CHUYEN_HOA_BANG_VANG,0,1); service.startCombine(p,0);
         Item target=find(p,555); assertEquals(8,stat(target,CUONG_HOA_SPL_OPTION)); assertEquals(7,stat(target,102));
         assertEquals(8,stat(target,107)); assertEquals(1,options(target,CUONG_HOA_SPL_OPTION));
+    }
+
+    @Test public void ninthDrillMatchesEighthAndTenthUsesItsOwnFees() {
+        for (int slots : new int[]{7,8,9}) {
+            Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,slots));
+            ready(p,PHA_LE_HOA_TRANG_BI,0); service.success=true; service.startCombine(p,2);
+            assertEquals(slots+1,stat(find(p,100),107));
+            assertEquals(20000000000L-(slots==9?500000000L:200000000L),p.inventory.gold);
+            assertEquals(100000-(slots==9?50:80),p.inventory.gem);
+            assertEquals(0.5f,service.chance,0); assertEquals(400,service.total);
+        }
+    }
+
+    @Test public void tenthDrillUsesPinkGemsBeforeGreenAndCannotStartAnUnaffordableBatch() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,9)); p.inventory.gem=20; p.inventory.ruby=40;
+        ready(p,PHA_LE_HOA_TRANG_BI,0); service.success=true; service.startCombine(p,2);
+        assertEquals(10,stat(find(p,100),107)); assertEquals(0,p.inventory.ruby); assertEquals(10,p.inventory.gem);
+        p=player(); p.inventory.itemsBag.set(0,item(100,1,107,9)); p.inventory.gem=0; p.inventory.ruby=50;
+        ready(p,PHA_LE_HOA_TRANG_BI,0); service.startCombine(p,1);
+        assertEquals(9,stat(find(p,100),107)); assertEquals(50,p.inventory.ruby); assertEquals(20000000000L,p.inventory.gold);
+    }
+
+    @Test public void strengtheningTenSlotsMustUnlockEightNineThenTenWithoutAddingStats() {
+        Player p=strengthen(); find(p,100).itemOptions.stream().filter(o->o.optionTemplate.id==107).findFirst().orElseThrow().param=10;
+        p.inventory.itemsBag.set(1,item(ConstItem.HEMATITE,3));
+        p.inventory.itemsBag.set(2,item(ConstItem.DUI_DUC,3));
+        for (int next=8;next<=10;next++) {
+            p.combineNew.lastTimeCombine=0; ready(p,CUONG_HOA_LO_SAO_PHA_LE,0,1,2);
+            service.success=true; service.startCombine(p,0);
+            assertEquals(next,stat(find(p,100),CUONG_HOA_SPL_OPTION)); assertEquals(7,stat(find(p,100),102));
+            assertEquals(1000,stat(find(p,100),47));
+        }
+        assertEquals(99800,p.inventory.gem); assertNull(find(p,ConstItem.HEMATITE));
+        preview(p,CUONG_HOA_LO_SAO_PHA_LE,0); assertEquals(-1,p.combineNew.preparedType);
+    }
+
+    @Test public void ninthSocketRequiresItsOwnStrengtheningAndSupportsTheEighthSocketMaterials() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,9,102,8,CUONG_HOA_SPL_OPTION,8));
+        p.inventory.itemsBag.set(1,item(16,1)); preview(p,EP_SAO_TRANG_BI,0,1); assertEquals(-1,p.combineNew.preparedType);
+        find(p,100).itemOptions.stream().filter(o->o.optionTemplate.id==CUONG_HOA_SPL_OPTION).findFirst().orElseThrow().param=9;
+        ready(p,EP_SAO_TRANG_BI,0,1); service.startCombine(p,0);
+        assertEquals(9,stat(find(p,100),102)); assertEquals(3,stat(find(p,100),50)); assertEquals(99800,p.inventory.gem);
+    }
+
+    @Test public void allTenthCrystalsRoundTripTheirExactStatsWithoutRemovingEarlierBonuses() {
+        for (int kind=1;kind<=8;kind++) {
+            int value=kind==1||kind==5?3:10;
+            Player p=player(); Item gear=item(100,1,107,10,102,9,CUONG_HOA_SPL_OPTION,10);
+            for (ItemOption stat : CrystalStarService.endgameStats(kind,value)) gear.itemOptions.add(new ItemOption(stat.optionTemplate.id,40));
+            p.inventory.itemsBag.set(0,gear); p.inventory.itemsBag.set(1,CrystalStarService.recover(kind,value));
+            ready(p,EP_SAO_TRANG_BI,0,1); service.startCombine(p,0);
+            assertEquals(10,stat(find(p,100),102));
+            for (ItemOption stat : CrystalStarService.endgameStats(kind,value)) assertEquals(40+value,stat(find(p,100),stat.optionTemplate.id));
+            assertTrue(find(p,100).getDisplayOptions().stream().noneMatch(o->o.optionTemplate.id>=274&&o.optionTemplate.id<=276));
+            p.combineNew.lastTimeCombine=0; p.inventory.ruby=100;
+            ready(p,GO_SAO_PHA_LE_10,0); service.startCombine(p,0);
+            assertEquals(9,stat(find(p,100),102)); assertEquals(10,stat(find(p,100),CUONG_HOA_SPL_OPTION));
+            for (ItemOption stat : CrystalStarService.endgameStats(kind,value)) assertEquals(40,stat(find(p,100),stat.optionTemplate.id));
+            Item recovered=find(p,ConstItem.NGOC_RONG_XANH_FIRST+kind-1);
+            assertNotNull(recovered); assertEquals(value,CrystalStarService.endgameValue(recovered));
+            assertEquals(0,p.inventory.ruby); assertEquals(99800,p.inventory.gem);
+            p.combineNew.lastTimeCombine=0; service.startCombine(p,0); assertEquals(99800,p.inventory.gem);
+        }
+    }
+
+    @Test public void tenthSocketRejectsUnstrengthenedWrongTierMalformedAndExpiringCrystals() {
+        for (int mode=0;mode<5;mode++) {
+            Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,10,102,mode==4?8:9,CUONG_HOA_SPL_OPTION,mode==0?9:10));
+            Item crystal=mode==1?item(16,1):CrystalStarService.recover(7,7);
+            if(mode==2) crystal.itemOptions.add(new ItemOption(96,7));
+            if(mode==3) crystal.itemOptions.add(new ItemOption(93,7));
+            p.inventory.itemsBag.set(1,crystal); preview(p,EP_SAO_TRANG_BI,0,1); service.startCombine(p,0);
+            assertEquals(-1,p.combineNew.preparedType); assertEquals(100000,p.inventory.gem);
+        }
+    }
+
+    @Test public void removingTenthCrystalFromFullBagOrCorruptGearCannotSpendOrStripStats() {
+        for (boolean corrupt : new boolean[]{false,true}) {
+            Player p=player(); Item gear=item(100,1,107,10,102,10,CUONG_HOA_SPL_OPTION,10,
+                    ConstItem.OPTION_VIEN_O_10,7,ConstItem.OPTION_CHI_SO_O_10,7,95,12,96,corrupt?6:12);
+            p.inventory.itemsBag=new ArrayList<>(List.of(gear)); preview(p,GO_SAO_PHA_LE_10,0); service.startCombine(p,0);
+            assertEquals(100000,p.inventory.gem); assertEquals(10,stat(find(p,100),102)); assertEquals(12,stat(find(p,100),95));
+        }
+    }
+
+    @Test public void blackAndWhiteCrystalsKeepDistinctStatsAndOrdinaryDodgeIsNotCriticalDodge() {
+        for (int id:new int[]{964,965}) {
+            Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,1));
+            Item crystal=nro.services.ItemService.gI().createLegacyItem((short)id); p.inventory.itemsBag.set(1,crystal);
+            ready(p,EP_SAO_TRANG_BI,0,1); service.startCombine(p,0);
+            assertEquals(2,stat(find(p,100),id==964?14:ConstItem.OPTION_NE_CHI_MANG)); assertEquals(0,stat(find(p,100),108));
+        }
+        Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,1)); p.inventory.itemsBag.set(1,item(965,1,108,2));
+        preview(p,EP_SAO_TRANG_BI,0,1); assertEquals(-1,p.combineNew.preparedType);
+    }
+
+    @Test public void polishingCanConsumeTwoSeparateMatchingStacksButRejectsMismatchedStats() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(964,1,14,2)); p.inventory.itemsBag.set(1,item(964,1,14,2));
+        p.inventory.itemsBag.set(2,item(ConstItem.DA_MAI,1)); ready(p,DANH_BONG_SAO_PHA_LE,0,1,2);
+        service.success=true; service.startCombine(p,0); assertEquals(3,stat(find(p,3112),14)); assertNull(find(p,964));
+        p=player(); p.inventory.itemsBag.set(0,item(965,1,ConstItem.OPTION_NE_CHI_MANG,2));
+        p.inventory.itemsBag.set(1,item(965,1,ConstItem.OPTION_NE_CHI_MANG,3)); p.inventory.itemsBag.set(2,item(ConstItem.DA_MAI,1));
+        preview(p,DANH_BONG_SAO_PHA_LE,0,1,2); assertEquals(-1,p.combineNew.preparedType);
+    }
+
+    @Test public void transferPreservesSocketCriticalAndReversibleTenthCrystal() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(241,1,47,100,72,4,107,10,102,10,CUONG_HOA_SPL_OPTION,10,
+                14,5,ConstItem.OPTION_CHI_MANG_KHAM,5,ConstItem.OPTION_VIEN_O_10,5,ConstItem.OPTION_CHI_SO_O_10,3));
+        p.inventory.itemsBag.set(1,item(555,1,47,1000)); ready(p,CHUYEN_HOA_BANG_VANG,0,1); service.startCombine(p,0);
+        Item target=find(p,555); assertEquals(5,stat(target,14)); assertEquals(10,stat(target,102));
+        p.combineNew.lastTimeCombine=0; int index=p.inventory.itemsBag.indexOf(target);
+        ready(p,GO_SAO_PHA_LE_10,index); service.startCombine(p,0);
+        assertEquals(2,stat(find(p,555),14)); assertEquals(3,stat(find(p,3124),14));
+    }
+
+    private static SummonDragon wish(Player p,int menu,int selection) throws Exception {
+        SummonDragon dragon=new SummonDragon(false); dragon.playerSummonShenron=p;
+        for (var value : java.util.Map.of("menuShenron",menu,"select",selection,"isShenronAppear",true).entrySet()) {
+            var field=SummonDragon.class.getDeclaredField(value.getKey()); field.setAccessible(true);
+            if(value.getKey().equals("select")) field.setByte(dragon,((Integer)value.getValue()).byteValue());
+            else field.set(dragon,value.getValue());
+        }
+        return dragon;
+    }
+
+    @Test public void ordinaryCrystalWishGivesOneSpecialAndOneNormalExactlyOnce() throws Exception {
+        Player p=player(); p.inventory.gold=0;
+        SummonDragon dragon=wish(p,ConstNpc.SHENRON_1_2,4); dragon.confirmWish();
+        long count=p.inventory.itemsBag.stream().filter(Item::isNotNullItem).mapToLong(i->i.quantity).sum();
+        assertEquals(2,count);
+        Item special=p.inventory.itemsBag.stream().filter(i->i.isNotNullItem()&&(i.getId()==964||i.getId()==965)).findFirst().orElseThrow();
+        assertEquals(2,stat(special,special.getId()==964?14:ConstItem.OPTION_NE_CHI_MANG));
+        dragon.confirmWish(); assertEquals(2,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).mapToLong(i->i.quantity).sum());
+    }
+
+    @Test public void fullBagWishKeepsTheDragonAndCannotGrantOnlyHalfItsRewards() throws Exception {
+        Player p=player(); p.inventory.gold=0; p.inventory.itemsBag=new ArrayList<>(List.of(new Item()));
+        SummonDragon dragon=wish(p,ConstNpc.SHENRON_1_2,4); dragon.confirmWish();
+        assertTrue(p.inventory.itemsBag.stream().noneMatch(Item::isNotNullItem)); assertSame(p,dragon.playerSummonShenron);
+        p.inventory.itemsBag.add(new Item()); dragon.confirmWish(); assertNull(dragon.playerSummonShenron);
+        assertEquals(2,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).count());
+    }
+
+    @Test public void superWishesProduceACrystalChestOrAValidTenthCrystal() throws Exception {
+        for (int selection : new int[]{5,6}) {
+            Player p=player(); p.inventory.gold=0; SummonDragon dragon=wish(p,ConstNpc.BLACK_SHENRON,selection);
+            dragon.confirmWish(); Item reward=p.inventory.itemsBag.stream().filter(Item::isNotNullItem).findFirst().orElseThrow();
+            if(selection==5) assertEquals(ConstItem.RUONG_SAO_PHA_LE,reward.getId());
+            else assertTrue(CrystalStarService.endgameValue(reward)>0);
+            assertNull(dragon.playerSummonShenron);
+        }
+    }
+
+    @Test public void loadingPersistedCrystalsDoesNotRerollOrDuplicateTheirOptions() {
+        for(int id : new int[]{964,965,ConstItem.NGOC_RONG_XANH_FIRST,ConstItem.NGOC_RONG_XANH_FIRST+6}) {
+            Item loaded=nro.services.ItemService.gI().createNewItem((short)id);
+            assertTrue(loaded.itemOptions.isEmpty());
+        }
+        for(int kind=1;kind<=8;kind++) {
+            Item created=nro.services.ItemService.gI().createLegacyItem((short)(ConstItem.NGOC_RONG_XANH_FIRST+kind-1));
+            assertTrue(CrystalStarService.endgameValue(created)>0);
+        }
+    }
+
+    @Test public void committedWishCannotRepeatEvenIfInventoryNotificationFails() throws Exception {
+        Player p=player(); p.inventory.gold=0;
+        p.nPoint=new NPoint(p) {@Override public void refreshEquipmentBonuses(){throw new IllegalStateException("synthetic refresh failure");}};
+        SummonDragon dragon=wish(p,ConstNpc.SHENRON_1_2,4);
+        assertThrows(IllegalStateException.class,dragon::confirmWish);
+        assertNull(dragon.playerSummonShenron); dragon.confirmWish();
+        assertEquals(2,p.inventory.itemsBag.stream().filter(Item::isNotNullItem).mapToLong(i->i.quantity).sum());
+    }
+
+    @Test public void radarTransferAddsSocketCriticalToTheUpgradedNativeCritical() {
+        type(241,4); type(555,4); Player p=player();
+        p.inventory.itemsBag.set(0,item(241,1,14,15,72,4,107,9,102,9,CUONG_HOA_SPL_OPTION,9,ConstItem.OPTION_CHI_MANG_KHAM,5));
+        p.inventory.itemsBag.set(1,item(555,1,14,10));
+        ready(p,CHUYEN_HOA_BANG_VANG,0,1); service.startCombine(p,0);
+        assertEquals(19,stat(find(p,555),14)); assertEquals(5,stat(find(p,555),ConstItem.OPTION_CHI_MANG_KHAM));
+    }
+
+    @Test public void hatMitConfirmationRoutesEveryAdvancedCrystalOperation() throws Exception {
+        Map kame=new Map(5,"fixture",(byte)0,(byte)0,(byte)0,(byte)0,(byte)0,
+                new int[60][80],new int[]{0},1,false,256,new ArrayList<>(),new ArrayList<>());
+        kame.npcs=new ArrayList<>(); Manager.MAPS.add(kame);
+        Npc npc=nro.models.npc.NpcFactory.createNPC(5,1,0,0,ConstNpc.BA_HAT_MIT,0);
+        var singleton=CombineServiceNew.class.getDeclaredField("i"); singleton.setAccessible(true);
+        Object previous=singleton.get(null); singleton.set(null,service);
+        try {
+            for(int type:new int[]{NANG_CAP_SAO_PHA_LE,DANH_BONG_SAO_PHA_LE,CUONG_HOA_LO_SAO_PHA_LE,TAO_DA_HEMATILE,GO_SAO_PHA_LE_10}) {
+                Player p;
+                if(type==NANG_CAP_SAO_PHA_LE) p=crystalUpgrade(false);
+                else if(type==DANH_BONG_SAO_PHA_LE) p=polish();
+                else if(type==CUONG_HOA_LO_SAO_PHA_LE) p=strengthen();
+                else {
+                    p=player();
+                    p.inventory.itemsBag.set(0,type==TAO_DA_HEMATILE?item(ConstItem.SPL_CAP_2_FIRST,5,95,5)
+                            :item(100,1,107,10,102,10,CUONG_HOA_SPL_OPTION,10,50,10,
+                                    ConstItem.OPTION_VIEN_O_10,2,ConstItem.OPTION_CHI_SO_O_10,10));
+                    ready(p,type,0);
+                }
+                p.zone=kame.zones.get(0); service.success=true; npc.confirmMenu(p,0);
+                assertEquals(-1,p.combineNew.preparedType); assertEquals(ConstNpc.IGNORE_MENU,p.iDMark.getIndexMenu());
+                if(type==GO_SAO_PHA_LE_10) assertNotNull(find(p,ConstItem.NGOC_RONG_XANH_FIRST+1));
+                else if(type==TAO_DA_HEMATILE) assertNotNull(find(p,ConstItem.HEMATITE));
+                else if(type==CUONG_HOA_LO_SAO_PHA_LE) assertEquals(8,stat(find(p,100),CUONG_HOA_SPL_OPTION));
+                else assertEquals(19900000000L,p.inventory.gold);
+            }
+        } finally { singleton.set(null,previous); }
     }
     @Test public void angelUpgradeMissingRecipeIsRejectedBeforePayment() {
         Player p=player(); p.inventory.itemsBag.set(0,item(1048,1,47,1000)); p.inventory.itemsBag.set(1,item(1074,1));

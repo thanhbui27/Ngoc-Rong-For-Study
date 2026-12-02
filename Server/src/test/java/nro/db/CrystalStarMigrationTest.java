@@ -41,6 +41,57 @@ public class CrystalStarMigrationTest {
         }
     }
 
+    private void applyCompletion(Connection connection) throws Exception {
+        String migration=Files.readString(Path.of("../db/migrations/V63__complete_crystal_stars_and_green_dragon_balls.sql"))
+                .replaceAll("(?m)^--.*$", "");
+        try(var sql=connection.createStatement()) {
+            for(String statement:migration.split(";")) if(!statement.isBlank()) sql.execute(statement);
+        }
+    }
+
+    private void originalCrystals(Connection connection) throws Exception {
+        try(var sql=connection.createStatement()) {
+            sql.execute("CREATE TABLE item_template_legacy_id(legacy_id INT PRIMARY KEY,item_id INT)");
+            sql.execute("INSERT INTO item_template VALUES(964,30,3,'old black','',9176,-1,0,1),(965,30,3,'old white','',9175,-1,0,1)");
+            sql.execute("INSERT INTO item_template_legacy_id VALUES(964,964),(965,965)");
+        }
+    }
+
+    @Test public void completionReusesBlackWhiteAndExistingIconsWithoutOverwritingOtherItems() throws Exception {
+        try(var connection=database("complete_crystals");var sql=connection.createStatement()) {
+            originalCrystals(connection); apply(connection); applyCompletion(connection);
+            try(var rows=sql.executeQuery("SELECT id,icon_id FROM item_template WHERE id BETWEEN 3120 AND 3128 ORDER BY id")) {
+                int count=0;
+                while(rows.next()) {
+                    assertEquals(3120+count++,rows.getInt(1));
+                    for(int zoom=1;zoom<=4;zoom++) assertNotNull(ImageIO.read(Path.of("resources/normal/image/"+zoom+"/icon/"+rows.getInt(2)+".png").toFile()));
+                }
+                assertEquals(9,count);
+            }
+            try(var rows=sql.executeQuery("SELECT NAME,icon_id FROM item_template WHERE id=965")) {
+                assertTrue(rows.next()); assertEquals("Sao pha lê trắng cấp 2",rows.getString(1)); assertEquals(12238,rows.getInt(2));
+            }
+            try(var rows=sql.executeQuery("SELECT COUNT(*) FROM item_option_template WHERE id BETWEEN 272 AND 276")) {
+                assertTrue(rows.next()); assertEquals(5,rows.getInt(1));
+            }
+        }
+    }
+
+    @Test public void completionCollisionRollsBackRenamesAndAllNewTemplates() throws Exception {
+        try(var connection=database("complete_crystal_collision");var sql=connection.createStatement()) {
+            originalCrystals(connection); apply(connection);
+            sql.execute("INSERT INTO item_option_template VALUES(273,'owned option',0)"); connection.setAutoCommit(false);
+            try { applyCompletion(connection); fail("Occupied IDs must abort"); }
+            catch(SQLException expected) { connection.rollback(); }
+            try(var rows=sql.executeQuery("SELECT COUNT(*) FROM item_template WHERE id BETWEEN 3120 AND 3128")) {
+                assertTrue(rows.next()); assertEquals(0,rows.getInt(1));
+            }
+            try(var rows=sql.executeQuery("SELECT NAME FROM item_template WHERE id=965")) {
+                assertTrue(rows.next()); assertEquals("old white",rows.getString(1));
+            }
+        }
+    }
+
     @Test public void appendsNineteenItemsWithValidIconsAndOneSantaMaterialsTab() throws Exception {
         try(var connection=database("crystal_star_catalog");var sql=connection.createStatement()) {
             apply(connection);

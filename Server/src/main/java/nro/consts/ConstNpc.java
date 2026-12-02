@@ -9,15 +9,20 @@ package nro.consts;
 public class ConstNpc {
 
         public static final String HUONG_DAN_SAO_PHA_LE =
-                        "Muốn dùng sao thứ 8: đục đủ 8 ô, cường hóa ô 8, rồi khảm viên thứ 8. Mỗi bước có tác dụng riêng."
-                        + "\nBước 1 - Pha lê hóa trang bị: tạo thêm ô trống để khảm. Đục lỗ chưa cộng chỉ số. Đục được ô 8 nhưng ô này còn khóa; 7 ô đầu vẫn khảm bình thường."
-                        + "\nBước 2 - Cường hóa lỗ sao pha lê: chọn trang bị đã đục đủ 8 ô, 1 Hematite và 1 dùi đục. Không cần khảm đủ 7 viên trước khi cường hóa."
-                        + "\nCường hóa ô 8 tốn 50 ngọc, tỉ lệ 50%. Thành công mở quyền khảm vào ô 8, chưa tăng chỉ số. Thất bại mất nguyên liệu và phí, giữ nguyên trang bị."
-                        + "\nBước 3 - Ép sao trang bị: khảm đủ 7 viên đầu, rồi chọn SPL lấp lánh hoặc Ngọc Rồng để khảm vào ô 8 đã cường hóa. Phí khảm ô 8 là 200 ngọc xanh; lúc này chỉ số viên mới cộng vào đồ."
-                        + "\nVí dụ: 7 viên Ngọc Rồng 3 sao cho món đồ +21% sức đánh. Sau khi đục và cường hóa ô 8, chỉ số vẫn là 21%. Khảm thêm viên Ngọc Rồng 3 sao thứ 8 mới thành +24% sức đánh."
-                        + "\nMuốn có SPL lấp lánh: nâng SPL thường lên cấp 2 bằng Hematite (giữ nguyên chỉ số), rồi đánh bóng 2 viên cấp 2 cùng màu và chung một ô túi với 1 đá mài. Thành công nhận 1 viên lấp lánh có chỉ số cao hơn. SPL cấp 2 mới chưa đánh bóng không khảm trực tiếp được."
-                        + "\nHematite, dùi đục và đá mài chỉ là nguyên liệu, không tự tăng chỉ số. Mua tại Santa, tab Nguyên liệu Sao pha lê; hoặc tạo 1 Hematite từ 5 SPL cấp 2 và 1 triệu vàng, thành công 100%."
-                        + "\nHãy xem nguyên liệu, chỉ số nhận được, phí và tỉ lệ trước khi xác nhận. Nâng SPL hoặc đánh bóng thất bại mất đủ nguyên liệu và phí; đá bảo vệ chỉ tăng tỉ lệ nâng SPL, không giữ lại nguyên liệu.";
+                        "Trang bị có tối đa 10 ô. Đục ô và cường hóa chỉ mở chỗ khảm; khảm viên mới cộng chỉ số."
+                        + "\nÔ 1–7: dùng SPL thường, SPL đen/trắng hoặc Ngọc Rồng thường. Đen +2% chí mạng; trắng +2% né chí mạng."
+                        + "\nÔ 8–9: đục lỗ, cường hóa lần lượt tới ô cần dùng, rồi khảm SPL lấp lánh hoặc Ngọc Rồng thường. Khảm tốn 200 ngọc xanh mỗi ô."
+                        + "\nĐục ô 8 và 9: 200 triệu vàng + 80 ngọc xanh/lần, tỷ lệ 0,125%. Cường hóa mỗi ô: 1 Hematite + 1 Dùi đục + 50 ngọc, tỷ lệ 50%."
+                        + "\nÔ 10: đục bằng 500 triệu vàng + 50 ngọc bất kỳ/lần, tỷ lệ 0,125%. Cường hóa từ ô 9 lên 10: 1 Hematite + 1 Dùi đục + 100 ngọc, tỷ lệ 50%."
+                        + "\nKhảm ô 10 bằng Ngọc Rồng Xanh hoặc SPL Ánh Kim, tốn 200 ngọc xanh. Chỉ số viên được giữ nguyên khi khảm."
+                        + "\nGỡ viên ô 10 tốn 100 ngọc, thành công 100%, trả lại viên đúng chỉ số và khóa giao dịch; giữ 9 viên trước và lỗ cường hóa."
+                        + "\nNâng SPL thường: 1 SPL + 1 Hematite + 100 triệu vàng + 50 ngọc, tỷ lệ 30%; thêm 1 Đá bảo vệ thành 50%."
+                        + "\nĐánh bóng: 2 SPL cấp 2 cùng màu, cùng chỉ số + 1 Đá mài + 100 triệu vàng, tỷ lệ 30%. Có thể chọn 2 ô túi."
+                        + "\nTạo Hematite: 5 SPL cấp 2 bất kỳ màu + 1 triệu vàng, thành công 100%. Thất bại khi nâng, đánh bóng hoặc cường hóa mất nguyên liệu/phí; giữ nguyên trang bị."
+                        + "\nPhí chế tạo/cường hóa/gỡ dùng ngọc hồng trước, thiếu mới dùng ngọc xanh."
+                        + "\nNhận SPL đen/trắng từ điều ước bộ Ngọc Rồng 1 sao. Rồng Siêu Cấp có điều ước Rương SPL hoặc Ngọc Rồng Xanh/Ánh Kim."
+                        + "\nCumber có thể rơi Dùi đục; Super Cumber có thể rơi Rương SPL hoặc viên ô 10. Santa vẫn bán nguyên liệu."
+                        + "\nNé chí mạng có tỷ lệ bỏ phần thưởng sát thương chí mạng, vẫn nhận đòn thường. Xuyên giáp chưởng/cận chiến áp dụng theo loại chiêu.";
 
         public static final String CALICK_KE_CHUYEN = "20 năm trước bọn Android sát thủ đã đánh bại nhóm bảo vệ trái đất của Sôngoku và Cađíc, Pôcôlô ...\n"
                         + "Riêng Sôngoku vì bệnh tim nên đã chết trước đó nên không thể tham gia trận đánh...\n"

@@ -1103,6 +1103,10 @@ public class RewardService {
     private void initBaseOptionSaoPhaLe(ItemMap item) {
         int optionId = -1;
         switch (item.itemTemplate.behaviorId()) {
+            case 964:
+                item.options.add(new ItemOption(14, 2)); return;
+            case 965:
+                item.options.add(new ItemOption(ConstItem.OPTION_NE_CHI_MANG, 2)); return;
             case 441: // hút máu
                 optionId = 95;
                 break;
@@ -1129,6 +1133,10 @@ public class RewardService {
     }
 
     public void initBaseOptionSaoPhaLe(Item item) {
+        if (item.template.behaviorId() == 964 || item.template.behaviorId() == 965) {
+            if (item.itemOptions.isEmpty()) CrystalStarService.initialize(item);
+            return;
+        }
         int optionId = -1;
         int param = 5;
         switch (item.template.behaviorId()) {

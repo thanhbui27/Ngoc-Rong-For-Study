@@ -22,6 +22,7 @@ public class Cumber extends FutureBoss {
     
     @Override
     public void rewards(Player pl) {
+        if (Util.isTrue(1, 5)) nro.services.CrystalStarService.drop(pl, ConstItem.DUI_DUC);
         // do than 1/100
         int[] tempIds1 = new int[]{565, 560, 562, 564, 566, 561};
         // Nhan, gang than 1/100

@@ -40,6 +40,25 @@ public class UseItemRegressionTest extends nro.support.ItemTestCase {
         Manager.ITEM_TEMPLATES.clear();Manager.ITEM_TEMPLATES.addAll(templates);
         Manager.ITEM_OPTION_TEMPLATES.clear();Manager.ITEM_OPTION_TEMPLATES.addAll(options);
     }
+
+    @Test public void crystalChestConsumesOneAndAlwaysCreatesAUsableReward() throws Exception {
+        for(int id : new int[]{964,965}) Manager.ITEM_TEMPLATES.get(id).type=30;
+        for(int id=ConstItem.SPL_CAP_2_FIRST;id<ConstItem.SPL_LAP_LANH_FIRST+9;id++)Manager.ITEM_TEMPLATES.get(id).type=30;
+        for(int attempt=0;attempt<50;attempt++) {
+            Player p=player(); p.inventory.itemsBag.set(0,item(ConstItem.RUONG_SAO_PHA_LE,1)); use(p,0,1,0);
+            assertEquals(0,count(p,ConstItem.RUONG_SAO_PHA_LE));
+            Item reward=p.inventory.itemsBag.stream().filter(Item::isNotNullItem).findFirst().orElseThrow();
+            assertEquals(1,reward.quantity);
+            if(reward.template.type==30)assertTrue(reward.itemOptions.stream().anyMatch(o->o.param>0&&o.optionTemplate.id!=30));
+        }
+    }
+
+    @Test public void fullCrystalChestBagDoesNotConsumeTheChestWhenTheRewardCannotFit() throws Exception {
+        for(int id : new int[]{964,965}) Manager.ITEM_TEMPLATES.get(id).type=30;
+        for(int id=ConstItem.SPL_CAP_2_FIRST;id<ConstItem.SPL_LAP_LANH_FIRST+9;id++)Manager.ITEM_TEMPLATES.get(id).type=30;
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(ConstItem.RUONG_SAO_PHA_LE,2)));
+        use(p,0,1,0); assertEquals(2,count(p,ConstItem.RUONG_SAO_PHA_LE));
+    }
     private Player player() {
         Player p=new TestPlayer();p.id=-1;p.name="fixture";p.loaded=true;
         p.nPoint=new NPoint(p) {@Override public void calPoint() {} @Override public void refreshEquipmentBonuses() {}};

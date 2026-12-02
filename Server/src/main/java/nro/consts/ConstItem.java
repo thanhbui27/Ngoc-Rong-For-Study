@@ -21,6 +21,14 @@ public class ConstItem {
     public static final int DA_MAI = 3097;
     public static final int SPL_CAP_2_FIRST = 3098; // Seven colors: red through green.
     public static final int SPL_LAP_LANH_FIRST = 3105; // Nine colors, ending in black/white.
+    public static final int NGOC_RONG_XANH_FIRST = 3120; // Seven stars in order.
+    public static final int SPL_ANH_KIM = 3127;
+    public static final int RUONG_SAO_PHA_LE = 3128;
+    public static final int OPTION_NE_CHI_MANG = 272;
+    public static final int OPTION_SAT_THUONG_CUOI = 273;
+    public static final int OPTION_VIEN_O_10 = 274;
+    public static final int OPTION_CHI_SO_O_10 = 275;
+    public static final int OPTION_CHI_MANG_KHAM = 276;
 
     public static final int AO_VAI_3_LO = 0;
     public static final int AO_SOI_LEN = 1;

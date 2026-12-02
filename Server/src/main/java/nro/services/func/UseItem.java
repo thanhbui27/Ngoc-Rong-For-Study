@@ -338,6 +338,11 @@ public class UseItem {
             return;
         }
         if (item.template.strRequire <= pl.nPoint.power) {
+            if (item.template.behaviorId() == ConstItem.RUONG_SAO_PHA_LE) {
+                if (CrystalStarService.grant(pl, item, List.of(CrystalStarService.chestReward())))
+                    InventoryService.gI().sendItemBags(pl);
+                return;
+            }
             if (LuckyGiftService.open(pl, item)) {
                 return;
             }

@@ -6,6 +6,7 @@ import nro.card.CollectionBook;
 import nro.consts.ConstAttribute;
 import nro.consts.ConstPlayer;
 import nro.consts.ConstRatio;
+import nro.consts.ConstItem;
 import nro.models.clan.Buff;
 import nro.models.intrinsic.Intrinsic;
 import nro.models.item.Item;
@@ -157,6 +158,7 @@ public class NPoint {
     public List<Integer> tlSpeed;
     public int mstChuong;
     public int tlGiamst;
+    public int neChiMang, xuyenGiapChuong, xuyenGiapCanChien, satThuongCuoi;
 
     /*------------------------Effect skin-------------------------------------*/
     public Item trainArmor;
@@ -317,6 +319,18 @@ public class NPoint {
                 break;
             case 97: // Phản #% sát thương
                 this.tlPST += io.param;
+                break;
+            case 98:
+                this.xuyenGiapChuong = clampStat((long)this.xuyenGiapChuong + Math.max(0, io.param));
+                break;
+            case 99:
+                this.xuyenGiapCanChien = clampStat((long)this.xuyenGiapCanChien + Math.max(0, io.param));
+                break;
+            case ConstItem.OPTION_NE_CHI_MANG:
+                this.neChiMang = clampStat((long)this.neChiMang + Math.max(0, io.param));
+                break;
+            case ConstItem.OPTION_SAT_THUONG_CUOI:
+                this.satThuongCuoi = clampStat((long)this.satThuongCuoi + Math.max(0, io.param));
                 break;
             case 100: // +#% vàng từ quái
                 this.tlGold = clampStat((long) this.tlGold + io.param);
@@ -1077,6 +1091,7 @@ public class NPoint {
         this.speed = 5;
         this.mstChuong = 0;
         this.tlGiamst = 0;
+        this.neChiMang = this.xuyenGiapChuong = this.xuyenGiapCanChien = this.satThuongCuoi = 0;
         this.tlTNSMPet = 0;
         this.tlDameChuong = 0;
 
@@ -1126,7 +1141,7 @@ public class NPoint {
         }
     }
 
-    private void setIsCrit() {
+    private void setIsCrit(Player target) {
         if (intrinsic != null && intrinsic.id == 25
                 && this.getCurrPercentHP() <= intrinsic.param1) {
             isCrit = true;
@@ -1136,10 +1151,17 @@ public class NPoint {
         } else {
             isCrit = Util.isTrue(this.crit, ConstRatio.PER100);
         }
+        // Server rule: independently cancel the critical bonus, retaining the normal hit.
+        if (isCrit && target != null && target.nPoint != null
+                && Util.isTrue(Math.min(100, Math.max(0, target.nPoint.neChiMang)), 100)) isCrit = false;
     }
 
     public int getDameAttack(boolean isAttackMob) {
-        setIsCrit();
+        return getDameAttack(isAttackMob, null);
+    }
+
+    public int getDameAttack(boolean isAttackMob, Player target) {
+        setIsCrit(target);
         long dameAttack = combatDame();
         intrinsic = this.player.playerIntrinsic.intrinsic;
         percentDameIntrinsic = 0;
@@ -1260,7 +1282,11 @@ public class NPoint {
     }
 
     public int getDameAttackSkillNotFocus(Skill skillSelect) {
-        setIsCrit();
+        return getDameAttackSkillNotFocus(skillSelect, null);
+    }
+
+    public int getDameAttackSkillNotFocus(Skill skillSelect, Player target) {
+        setIsCrit(target);
         long dameAttack = combatDame();
         intrinsic = this.player.playerIntrinsic.intrinsic;
         percentDameIntrinsic = 0;
@@ -1423,7 +1449,16 @@ public class NPoint {
     }
 
     public int subDameInjureWithDeff(int dame) {
-        int def = this.def;
+        return subDameInjureWithDeff(dame, null);
+    }
+
+    public int subDameInjureWithDeff(int dame, Player attacker) {
+        boolean ranged = attacker != null && (SkillUtil.isUseSkillChuong(attacker)
+                || attacker.playerSkill.skillSelect != null && (attacker.playerSkill.skillSelect.template.id == Skill.SUPER_KAME
+                || attacker.playerSkill.skillSelect.template.id == Skill.SUPER_ANTOMIC));
+        int penetration = attacker == null ? 0 : ranged
+                ? attacker.nPoint.xuyenGiapChuong : attacker.nPoint.xuyenGiapCanChien;
+        int def = this.def - (int)((long)this.def * Math.min(100, Math.max(0, penetration)) / 100);
         dame -= def;
         if (this.player.itemTime.isUseGiapXen) {
             dame /= 2;
@@ -1435,6 +1470,10 @@ public class NPoint {
             dame = 1;
         }
         return dame;
+    }
+
+    public int applyFinalDamage(int damage) {
+        return clampStat(addOptionPercent(Math.max(0, damage), Math.max(0, satThuongCuoi)));
     }
 
     /*------------------------------------------------------------------------*/

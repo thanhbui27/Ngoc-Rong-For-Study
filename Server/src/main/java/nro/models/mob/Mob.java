@@ -89,6 +89,7 @@ public class Mob {
     public synchronized void injured(Player plAtt, int damage, boolean dieWhenHpFull) {
         if (!this.isDie()) {
             damage = Math.max(0, damage);
+            if (plAtt != null) damage = plAtt.nPoint.applyFinalDamage(damage);
             if (plAtt != null) {
                 this.targetID = plAtt.id;
             }

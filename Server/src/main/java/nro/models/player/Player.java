@@ -1036,7 +1036,7 @@ public class Player {
             if (damage <= 0) {
                 return NO_INJURY;
             }
-            damage = this.nPoint.subDameInjureWithDeff(damage);
+            damage = this.nPoint.subDameInjureWithDeff(damage, plAtt);
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
@@ -1049,6 +1049,7 @@ public class Player {
             if (giamst > 0) {
                 damage -= nPoint.calPercent(damage, Math.min(100, giamst));
             }
+            if (plAtt != null && (piercing || !effectSkill.isShielding)) damage = plAtt.nPoint.applyFinalDamage(damage);
             Injury injury = applyInjury(damage);
             if (injury.killed()) {
                 if (plAtt != null && plAtt.zone != null) {

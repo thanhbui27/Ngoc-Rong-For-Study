@@ -621,7 +621,7 @@ public class SkillService {
         if (plInjure.effectSkill.anTroi) {
             plAtt.nPoint.isCrit100 = true;
         }
-        int attackDamage = miss ? 0 : damage != -1 ? damage : plAtt.nPoint.getDameAttack(false);
+        int attackDamage = miss ? 0 : damage != -1 ? damage : plAtt.nPoint.getDameAttack(false, plInjure);
         if (plInjure.isBoss && attackDamage > 0) {
             attackDamage = plAtt.nPoint.applyChampaBossDamage(attackDamage);
         }
@@ -1040,8 +1040,9 @@ public class SkillService {
                                 && currentTime < skill.getTime() && count <= 15) {
                             currentTime = System.currentTimeMillis();
                             int baseDamage = player.nPoint.getDameAttackSkillNotFocus(skill);
+                            int hitMultiplier = count == 15 ? 2 : 1;
                             int dameAttack = (int) Math.min(Integer.MAX_VALUE,
-                                    (long) baseDamage * (count == 15 ? 2 : 1));
+                                    (long) baseDamage * hitMultiplier);
                             count++;
                             for (Mob mob : castZone.mobs) {
                                 if (Math.abs(yPlayer - mob.location.y) <= skillHeight) {
@@ -1065,14 +1066,16 @@ public class SkillService {
                                         if (dir == 1) {// phải
                                             if (p.location.x >= xPlayer
                                                     && p.location.x - xPlayer <= skillRange) {
-                                                playerAttackPlayer(player, p, false, dameAttack, skill);
-                                                havePlayerAttack(p, false, dameAttack, 0);
+                                                int targetDamage = (int)Math.min(Integer.MAX_VALUE,
+                                                        (long)player.nPoint.getDameAttackSkillNotFocus(skill, p) * hitMultiplier);
+                                                playerAttackPlayer(player, p, false, targetDamage, skill);
                                             }
                                         } else {// trái
                                             if (p.location.x <= xPlayer
                                                     && xPlayer - p.location.x <= skillRange) {
-                                                playerAttackPlayer(player, p, false, dameAttack, skill);
-                                                havePlayerAttack(p, false, dameAttack, 0);
+                                                int targetDamage = (int)Math.min(Integer.MAX_VALUE,
+                                                        (long)player.nPoint.getDameAttackSkillNotFocus(skill, p) * hitMultiplier);
+                                                playerAttackPlayer(player, p, false, targetDamage, skill);
                                             }
                                         }
                                     }

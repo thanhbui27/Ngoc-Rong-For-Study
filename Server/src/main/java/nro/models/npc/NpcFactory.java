@@ -1979,11 +1979,11 @@ public class NpcFactory {
                                         switch (select) {
                                             case 0:
                                                 createOtherMenu(player, ConstNpc.CHUC_NANG_SAO_PHA_LE,
-                                                        "Ô sao thứ 8: đục đủ 8 ô → cường hóa ô 8 → khảm viên thứ 8.\n"
+                                                        "Ô 8–10: đục đủ ô → cường hóa lần lượt → khảm viên vào ô tương ứng.\n"
                                                         + "Đục và cường hóa chưa cộng chỉ số; khảm viên mới cộng.\nChọn Hướng dẫn để xem từng bước.", "Ép sao\ntrang bị",
                                                         "Pha lê\nhóa\ntrang bị", "Nâng cấp\nSao pha lê",
                                                         "Đánh bóng\nSao pha lê", "Cường hóa\nlỗ sao\npha lê",
-                                                        "Tạo đá\nHematite", "Hướng dẫn\nSao pha lê");
+                                                        "Tạo đá\nHematite", "Hướng dẫn\nSao pha lê", "Gỡ viên\nô 10");
                                                 return;
                                             case 1:
                                                 createOtherMenu(player, ConstNpc.MENU_CHUYEN_HOA_SKH,
@@ -2026,6 +2026,9 @@ public class NpcFactory {
                                             case 6:
                                                 NpcService.gI().createTutorial(player, this.avartar,
                                                         ConstNpc.HUONG_DAN_SAO_PHA_LE);
+                                                break;
+                                            case 7:
+                                                CombineServiceNew.gI().openTabCombine(player, CombineServiceNew.GO_SAO_PHA_LE_10);
                                                 break;
                                         }
                                     } else if (player.iDMark.getIndexMenu() == ConstNpc.MENU_CHUYEN_HOA_SKH) {
@@ -2074,6 +2077,11 @@ public class NpcFactory {
                                     } else if (player.iDMark.getIndexMenu() == ConstNpc.MENU_START_COMBINE) {
                                         switch (player.combineNew.typeCombine) {
                                             case CombineServiceNew.EP_SAO_TRANG_BI:
+                                            case CombineServiceNew.NANG_CAP_SAO_PHA_LE:
+                                            case CombineServiceNew.DANH_BONG_SAO_PHA_LE:
+                                            case CombineServiceNew.CUONG_HOA_LO_SAO_PHA_LE:
+                                            case CombineServiceNew.TAO_DA_HEMATILE:
+                                            case CombineServiceNew.GO_SAO_PHA_LE_10:
                                             case CombineServiceNew.PHA_LE_HOA_TRANG_BI:
                                             case CombineServiceNew.DOI_VE_HUY_DIET:
                                             case CombineServiceNew.DAP_SET_KICH_HOAT:

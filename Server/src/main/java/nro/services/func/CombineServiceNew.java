@@ -15,6 +15,7 @@ import nro.services.InventoryService;
 import nro.services.ItemService;
 import nro.services.RewardService;
 import nro.services.Service;
+import nro.services.CrystalStarService;
 import nro.utils.Util;
 
 import java.io.IOException;
@@ -43,7 +44,7 @@ public class CombineServiceNew {
 
     private static final int TIME_COMBINE = 500;
 
-    private static final byte MAX_STAR_ITEM = 8;
+    private static final byte MAX_STAR_ITEM = 10;
     private static final byte MAX_LEVEL_ITEM = 7;
     static final int CUONG_HOA_SPL_OPTION = 270;
 
@@ -90,6 +91,7 @@ public class CombineServiceNew {
     public static final int DANH_BONG_SAO_PHA_LE = 522;
     public static final int CUONG_HOA_LO_SAO_PHA_LE = 523;
     public static final int TAO_DA_HEMATILE = 524;
+    public static final int GO_SAO_PHA_LE_10 = 527;
     // END _ PHA LÊ HÓA NEW //
 
     // START _ CHUYEN HOA TRANG BI //
@@ -219,6 +221,9 @@ public class CombineServiceNew {
             case TAO_DA_HEMATILE:
                 showCrystalRecipe(player);
                 break;
+            case GO_SAO_PHA_LE_10:
+                showRemoveTenthCrystal(player);
+                break;
             case EP_SAO_TRANG_BI:
                 if (player.combineNew.itemsCombine.size() == 2) {
                     Item trangBi = null;
@@ -264,8 +269,8 @@ public class CombineServiceNew {
                         } else {
                             this.baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                                     "Kiểm tra ô trống và loại viên khảm.\n7 ô đầu khảm như bình thường.\n"
-                                    + "Ô 8: đục đủ 8 ô → cường hóa ô 8 → khảm SPL lấp lánh hoặc Ngọc Rồng.\n"
-                                    + "SPL cấp 2 mới cần đánh bóng trước; SPL lấp lánh chỉ dùng ở ô 8.", "Đóng");
+                                    + "Ô 8–9: cường hóa rồi khảm SPL lấp lánh hoặc Ngọc Rồng thường. Ô 10: Ngọc Rồng Xanh hoặc SPL Ánh Kim.\n"
+                                    + "SPL cấp 2 mới cần đánh bóng trước; SPL lấp lánh dùng ở ô 8–9.", "Đóng");
                         }
                     } else {
                         this.baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
@@ -1279,6 +1284,9 @@ public class CombineServiceNew {
                 case TAO_DA_HEMATILE:
                     combineCrystal(player);
                     break;
+                case GO_SAO_PHA_LE_10:
+                    removeTenthCrystal(player);
+                    break;
                 case NANG_CAP_DO_TL:
                     nangCapThanLinhLenHuyDiet(player);
                     break;
@@ -1411,13 +1419,18 @@ public class CombineServiceNew {
     }
 
     private boolean canSocketCrystal(Item gear, Item crystal, int stars) {
+        if (stars == 9) return counter(gear, CUONG_HOA_SPL_OPTION, 10) == 10
+                && option(gear, ConstItem.OPTION_VIEN_O_10) == null
+                && option(gear, ConstItem.OPTION_CHI_SO_O_10) == null
+                && CrystalStarService.endgameValue(crystal) > 0;
+        if (CrystalStarService.endgameKind(crystal) != 0) return false;
         if (stars < 7) {
             int id = crystal.template.behaviorId();
             // Existing black/white crystals retain their legacy use in slots 1-7.
             return !shinyCrystal(crystal) && !(id >= ConstItem.SPL_CAP_2_FIRST && id < ConstItem.SPL_CAP_2_FIRST + 7);
         }
         int id = crystal.template.behaviorId();
-        return stars == 7 && counter(gear, CUONG_HOA_SPL_OPTION, 8) == 8
+        return (stars == 7 || stars == 8) && counter(gear, CUONG_HOA_SPL_OPTION, 10) >= stars + 1
                 && (shinyCrystal(crystal) || (id >= 14 && id <= 20));
     }
 
@@ -1453,28 +1466,47 @@ public class CombineServiceNew {
         if (type == DANH_BONG_SAO_PHA_LE) {
             Item source = items.stream().filter(item -> levelTwoCrystalColor(item) >= 0).findFirst().orElse(null);
             Item stone = crystalMaterial(items, ConstItem.DA_MAI);
-            if (items.size() != 2 || source == null || stone == null || source.quantity < 2) return null;
+            if (source == null || stone == null || items.size() < 2 || items.size() > 3) return null;
             ItemOption stat = crystalOption(source);
             if (stat == null) return null;
+            Item normalized = ItemService.gI().copyItem(source);
+            normalized.quantity = 1;
+            if (option(source, 93) == null) normalized.createTime = 0;
+            List<Item> materials = new ArrayList<>();
+            List<Integer> quantities = new ArrayList<>();
+            int remaining = 2;
+            for (Item item : items) {
+                if (item == stone) continue;
+                Item comparison = ItemService.gI().copyItem(item);
+                comparison.quantity = 1;
+                if (option(item, 93) == null) comparison.createTime = 0;
+                if (!InventoryService.gI().sameItem(normalized, comparison) || remaining == 0) return null;
+                int count = Math.min(remaining, item.quantity);
+                materials.add(item); quantities.add(count); remaining -= count;
+            }
+            if (remaining != 0) return null;
+            materials.add(stone); quantities.add(1);
             int increase = stat.optionTemplate.id == 97 ? 3 : 1;
             if ((long) stat.param + increase > Integer.MAX_VALUE) return null;
             Item reward = crystalReward(source, ConstItem.SPL_LAP_LANH_FIRST + levelTwoCrystalColor(source));
             crystalOption(reward).param += increase;
             return new CrystalRecipe(reward, null, 100_000_000L, 0, 30,
-                    new Item[]{source, stone}, new int[]{2, 1});
+                    materials.toArray(new Item[0]), quantities.stream().mapToInt(Integer::intValue).toArray());
         }
         if (type == CUONG_HOA_LO_SAO_PHA_LE) {
             Item gear = items.stream().filter(this::isTrangBiPhaLeHoa).findFirst().orElse(null);
             Item chisel = crystalMaterial(items, ConstItem.DUI_DUC);
+            int strengthenedTo = gear == null ? -1 : counter(gear, CUONG_HOA_SPL_OPTION, 10);
+            int next = strengthenedTo == 0 ? 8 : strengthenedTo + 1;
             if (items.size() != 3 || gear == null || hematite == null || chisel == null || gear.quantity != 1
-                    || counter(gear, 107, MAX_STAR_ITEM) != 8 || counter(gear, 102, MAX_STAR_ITEM) < 0
-                    || counter(gear, CUONG_HOA_SPL_OPTION, 8) != 0) return null;
+                    || next < 8 || next > 10 || counter(gear, 107, MAX_STAR_ITEM) < next
+                    || counter(gear, 102, MAX_STAR_ITEM) < 0 || (strengthenedTo != 0 && strengthenedTo < 8)) return null;
             Item reward = ItemService.gI().copyItem(gear);
             // This fork already uses official option 228 for an unrelated tooltip.
             ItemOption strengthened = option(reward, CUONG_HOA_SPL_OPTION);
-            if (strengthened == null) reward.itemOptions.add(new ItemOption(CUONG_HOA_SPL_OPTION, 8));
-            else strengthened.param = 8;
-            return new CrystalRecipe(reward, gear, 0, 50, 50,
+            if (strengthened == null) reward.itemOptions.add(new ItemOption(CUONG_HOA_SPL_OPTION, next));
+            else strengthened.param = next;
+            return new CrystalRecipe(reward, gear, 0, next == 10 ? 100 : 50, 50,
                     new Item[]{gear, hematite, chisel}, new int[]{1, 1, 1});
         }
         if (type == TAO_DA_HEMATILE) {
@@ -1515,8 +1547,12 @@ public class CombineServiceNew {
                     .append(' ').append(recipe.materials[i].template.name).append('\n');
         text.append("Phí: ").append(Util.numberToMoney(recipe.gold)).append(" vàng, ")
                 .append(recipe.gems).append(" ngọc (xanh hoặc hồng)");
-        if (recipe.gear != null) text.append("\nThành công mở quyền khảm ô 8, chưa cộng chỉ số.\n"
-                + "Sau đó vào Ép sao trang bị, khảm viên thứ 8 bằng SPL lấp lánh hoặc Ngọc Rồng.");
+        if (recipe.gear != null) {
+            int next = option(recipe.reward, CUONG_HOA_SPL_OPTION).param;
+            text.append("\nThành công mở quyền khảm ô ").append(next).append(", chưa cộng chỉ số.\n")
+                    .append(next == 10 ? "Khảm Ngọc Rồng Xanh hoặc SPL Ánh Kim vào ô 10."
+                            : "Khảm SPL lấp lánh hoặc Ngọc Rồng thường vào ô này.");
+        }
         if (recipe.chance < 100) text.append("\n|7|Thất bại mất đủ nguyên liệu và phí")
                 .append(recipe.gear == null ? "" : ", giữ nguyên trang bị");
         baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, text.toString(), "Thực hiện", "Từ chối");
@@ -2082,6 +2118,16 @@ public class CombineServiceNew {
             result.itemOptions.removeIf(existing -> existing.optionTemplate.id == id);
             result.itemOptions.add(new ItemOption(option));
         }
+        int socketCritical = counter(source, ConstItem.OPTION_CHI_MANG_KHAM, Integer.MAX_VALUE);
+        if (socketCritical < 0 || counter(source, 14, Integer.MAX_VALUE) < socketCritical) return null;
+        if (socketCritical > 0) {
+            ItemOption critical = option(result, 14);
+            if (critical == null) result.itemOptions.add(new ItemOption(14, socketCritical));
+            else {
+                if ((long)critical.param + socketCritical > Integer.MAX_VALUE) return null;
+                critical.param += socketCritical;
+            }
+        }
         result.itemOptions.removeIf(option -> option.optionTemplate.id == 72);
         result.itemOptions.add(new ItemOption(72, targetLevel));
         return result;
@@ -2331,13 +2377,86 @@ public class CombineServiceNew {
         if (stars < 0 || slots < 0 || stars >= slots || !canSocketCrystal(gear, crystal, stars)) return;
         int cost = getGemEpSao(stars), optionId = getOptionDaPhaLe(crystal), bonus = getParamDaPhaLe(crystal);
         if (cost <= 0 || optionId < 0 || bonus <= 0 || player.inventory.gem < cost) return;
-        ItemOption stat = option(gear, optionId);
-        if (stat != null && ((long)stat.param + bonus > Integer.MAX_VALUE || stat.param < 0)) return;
+        int kind = CrystalStarService.endgameKind(crystal);
+        List<ItemOption> additions = stars == 9 ? CrystalStarService.endgameStats(kind, CrystalStarService.endgameValue(crystal))
+                : List.of(new ItemOption(optionId, bonus));
+        for (ItemOption addition : additions) {
+            ItemOption stat = option(gear, addition.optionTemplate.id);
+            if (stat != null && ((long)stat.param + addition.param > Integer.MAX_VALUE || stat.param < 0
+                    || gear.itemOptions.stream().filter(o -> o.optionTemplate.id == stat.optionTemplate.id).count() != 1)) return;
+        }
+        int critical = counter(gear, ConstItem.OPTION_CHI_MANG_KHAM, Integer.MAX_VALUE);
+        if (critical < 0 || (optionId == 14 && (long)critical + bonus > Integer.MAX_VALUE)) return;
         player.inventory.subGem(cost);
-        if (stat == null) gear.itemOptions.add(new ItemOption(optionId, bonus)); else stat.param += bonus;
+        for (ItemOption addition : additions) {
+            ItemOption stat = option(gear, addition.optionTemplate.id);
+            if (stat == null) gear.itemOptions.add(new ItemOption(addition)); else stat.param += addition.param;
+        }
+        if (optionId == 14) {
+            ItemOption marker = option(gear, ConstItem.OPTION_CHI_MANG_KHAM);
+            if (marker == null) gear.itemOptions.add(new ItemOption(ConstItem.OPTION_CHI_MANG_KHAM, bonus));
+            else marker.param += bonus;
+        }
+        if (stars == 9) {
+            gear.itemOptions.add(new ItemOption(ConstItem.OPTION_VIEN_O_10, kind));
+            gear.itemOptions.add(new ItemOption(ConstItem.OPTION_CHI_SO_O_10, CrystalStarService.endgameValue(crystal)));
+        }
         ItemOption star = option(gear, 102);
         if (star == null) gear.itemOptions.add(new ItemOption(102, 1)); else star.param++;
         InventoryService.gI().subQuantityItemsBag(player, crystal, 1);
+        sendEffectSuccessCombine(player);
+        InventoryService.gI().sendItemBags(player); Service.getInstance().sendMoney(player); reOpenItemCombine(player);
+    }
+
+    private Item tenthRecovery(Item gear) {
+        if (!isTrangBiPhaLeHoa(gear) || gear.quantity != 1 || counter(gear, 102, 10) != 10
+                || counter(gear, 107, 10) != 10 || counter(gear, CUONG_HOA_SPL_OPTION, 10) != 10) return null;
+        int kind = counter(gear, ConstItem.OPTION_VIEN_O_10, 8);
+        int value = counter(gear, ConstItem.OPTION_CHI_SO_O_10, 25);
+        Item recovered = CrystalStarService.recover(kind, value);
+        if (recovered == null) return null;
+        for (ItemOption stat : CrystalStarService.endgameStats(kind, value))
+            if (counter(gear, stat.optionTemplate.id, Integer.MAX_VALUE) < value) return null;
+        if (kind == 5 && counter(gear, ConstItem.OPTION_CHI_MANG_KHAM, Integer.MAX_VALUE) < value) return null;
+        return recovered;
+    }
+
+    private void showRemoveTenthCrystal(Player player) {
+        if (player.combineNew.itemsCombine.size() != 1) return;
+        Item gear = player.combineNew.itemsCombine.get(0), recovered = tenthRecovery(gear);
+        if (recovered == null) {
+            baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Chọn trang bị đã khảm viên ở ô 10.", "Đóng");
+            return;
+        }
+        player.combineNew.gemCombine = 100;
+        player.combineNew.ratioCombine = 100;
+        baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE,
+                "Gỡ " + recovered.template.name + "\nGiữ nguyên chỉ số viên, trả về hành trang và khóa giao dịch."
+                + "\nChỉ gỡ viên thứ 10; giữ 9 viên trước và lỗ đã cường hóa.\nPhí: 100 ngọc (xanh hoặc hồng), thành công 100%.",
+                "Thực hiện", "Từ chối");
+    }
+
+    private void removeTenthCrystal(Player player) {
+        if (player.combineNew.itemsCombine.size() != 1) return;
+        Item gear = player.combineNew.itemsCombine.get(0), recovered = tenthRecovery(gear);
+        if (recovered == null || player.inventory.gem < 0 || player.inventory.ruby < 0
+                || (long)player.inventory.gem + player.inventory.ruby < 100) return;
+        List<Item> staged = InventoryService.gI().copyList(player.inventory.itemsBag);
+        Item result = staged.get(player.inventory.itemsBag.indexOf(gear));
+        int kind = option(gear, ConstItem.OPTION_VIEN_O_10).param;
+        int value = option(gear, ConstItem.OPTION_CHI_SO_O_10).param;
+        for (ItemOption stat : CrystalStarService.endgameStats(kind, value)) option(result, stat.optionTemplate.id).param -= value;
+        if (kind == 5) option(result, ConstItem.OPTION_CHI_MANG_KHAM).param -= value;
+        result.itemOptions.removeIf(o -> o.optionTemplate.id == ConstItem.OPTION_VIEN_O_10
+                || o.optionTemplate.id == ConstItem.OPTION_CHI_SO_O_10);
+        option(result, 102).param = 9;
+        if (!InventoryService.gI().addItemList(staged, recovered, 0)) {
+            Service.getInstance().sendThongBao(player, "Hành trang không đủ chỗ nhận viên đã gỡ"); return;
+        }
+        int ruby = Math.min(player.inventory.ruby, 100);
+        player.inventory.subRuby(ruby); player.inventory.subGem(100 - ruby);
+        List<Item> bag = player.inventory.itemsBag;
+        synchronized (bag) { bag.clear(); bag.addAll(staged); }
         sendEffectSuccessCombine(player);
         InventoryService.gI().sendItemBags(player); Service.getInstance().sendMoney(player); reOpenItemCombine(player);
     }
@@ -2353,12 +2472,16 @@ public class CombineServiceNew {
         int stars = counter(gear, 107, MAX_STAR_ITEM);
         if (stars < 0 || stars >= MAX_STAR_ITEM) return;
         long gold = getGoldPhaLeHoa(stars); int gems = getGemPhaLeHoa(stars);
-        if (gold <= 0 || gems <= 0 || player.inventory.gold < gold * attempts || (long)player.inventory.gem < (long)gems * attempts) {
+        long availableGems = (long)player.inventory.gem + (stars == 9 ? player.inventory.ruby : 0);
+        if (gold <= 0 || gems <= 0 || player.inventory.gem < 0 || player.inventory.ruby < 0
+                || player.inventory.gold < gold * attempts || availableGems < (long)gems * attempts) {
             Service.getInstance().sendThongBao(player, "Không đủ vàng hoặc ngọc để pha lê hóa"); return;
         }
         int used = 0; boolean success = false;
         for (; used < attempts;) {
-            player.inventory.gold -= gold; player.inventory.subGem(gems); used++;
+            player.inventory.gold -= gold;
+            int ruby = stars == 9 ? Math.min(player.inventory.ruby, gems) : 0;
+            player.inventory.subRuby(ruby); player.inventory.subGem(gems - ruby); used++;
             if (roll(getRatioPhaLeHoa(stars), 400)) {
                 ItemOption star = option(gear, 107);
                 if (star == null) gear.itemOptions.add(new ItemOption(107, stars + 1)); else star.param++;
@@ -2667,7 +2790,10 @@ public class CombineServiceNew {
             case 6:
                 return 120000000;
             case 7:
+            case 8:
                 return 200000000;
+            case 9:
+                return 500000000;
         }
         return 0;
     }
@@ -2689,6 +2815,8 @@ public class CombineServiceNew {
             case 6:
                 return 1f;
             case 7:
+            case 8:
+            case 9:
                 return 0.5f;
         }
         return 0;
@@ -2712,9 +2840,10 @@ public class CombineServiceNew {
             case 6:
                 return 70;
             case 7:
-                return 80;
             case 8:
-                return 90;
+                return 80;
+            case 9:
+                return 50;
         }
         return 0;
     }
@@ -2736,6 +2865,8 @@ public class CombineServiceNew {
             case 6:
                 return 100;
             case 7:
+            case 8:
+            case 9:
                 return 200;
         }
         return 0;
@@ -3004,9 +3135,26 @@ public class CombineServiceNew {
     }
 
     private ItemOption crystalOption(Item item) {
+        int id = item.template.behaviorId(), expected = -1;
+        if (id >= 441 && id <= 447) expected = 95 + id - 441;
+        else if (id >= ConstItem.SPL_CAP_2_FIRST && id < ConstItem.SPL_CAP_2_FIRST + 7)
+            expected = 95 + id - ConstItem.SPL_CAP_2_FIRST;
+        else if (id == 964) expected = 14;
+        else if (id == 965) expected = ConstItem.OPTION_NE_CHI_MANG;
+        else if (shinyCrystal(item)) {
+            int color = id - ConstItem.SPL_LAP_LANH_FIRST;
+            expected = color < 7 ? 95 + color : color == 7 ? 14 : ConstItem.OPTION_NE_CHI_MANG;
+        }
+        if (expected != -1) {
+            int statId = expected;
+            List<ItemOption> stats = item.itemOptions.stream().filter(o -> o != null && o.optionTemplate != null
+                    && o.optionTemplate.id == statId && o.param > 0).toList();
+            return stats.size() == 1 ? stats.get(0) : null;
+        }
         return item.itemOptions.stream().filter(o -> o != null && o.optionTemplate != null && o.param > 0
                 && switch (o.optionTemplate.id) {
-                    case 50, 77, 103, 80, 81, 94, 108, 95, 96, 97, 98, 99, 100, 101 -> true;
+                    case 14, 50, 77, 103, 80, 81, 94, 108, 95, 96, 97, 98, 99, 100, 101,
+                            ConstItem.OPTION_NE_CHI_MANG, ConstItem.OPTION_SAT_THUONG_CUOI -> true;
                     default -> false;
                 }).findFirst().orElse(null);
     }
@@ -3402,6 +3550,8 @@ public class CombineServiceNew {
                 return "Đánh bóng\nSao pha lê cấp 2";
             case CUONG_HOA_LO_SAO_PHA_LE:
                 return "Cường hóa\nÔ Sao Pha lê";
+            case GO_SAO_PHA_LE_10:
+                return "Gỡ viên khảm ở ô 10, giữ nguyên chỉ số viên";
             case TAO_DA_HEMATILE:
                 return "Ta sẽ phù phép\n"
                         + "tạo đá Hematite";
@@ -3415,12 +3565,12 @@ public class CombineServiceNew {
         switch (type) {
             case EP_SAO_TRANG_BI:
                 return "Chọn trang bị có ô trống và viên khảm\nKhảm viên mới cộng chỉ số vào đồ\n"
-                        + "7 ô đầu khảm như bình thường\nÔ 8 phải đục và cường hóa trước\n"
-                        + "Khảm đủ 7 viên rồi dùng SPL lấp lánh\nhoặc Ngọc Rồng cho ô 8 (200 ngọc xanh)\nSau đó chọn 'Nâng cấp'";
+                        + "7 ô đầu khảm như bình thường\nÔ 8–10 phải đục và cường hóa trước\n"
+                        + "Ô 8–9: SPL lấp lánh/Ngọc Rồng thường\nÔ 10: Ngọc Rồng Xanh/SPL Ánh Kim\nKhảm mỗi ô 8–10 tốn 200 ngọc xanh";
             case PHA_LE_HOA_TRANG_BI:
                 return "Bước 1: Chọn trang bị để đục thêm ô\nSau đó chọn 'Nâng cấp'\n"
-                        + "Đục lỗ chỉ tạo ô trống, chưa cộng chỉ số\nĐục đủ 8 ô rồi vào Cường hóa lỗ sao\n"
-                        + "Ô 8 chưa cường hóa thì chưa khảm được\n7 ô đầu khảm như bình thường";
+                        + "Đục lỗ chỉ tạo ô trống, chưa cộng chỉ số\nĐục tối đa 10 ô, cường hóa lần lượt ô 8–10\n"
+                        + "Ô 8–10 chưa cường hóa thì chưa khảm được\n7 ô đầu khảm như bình thường";
             case PHA_LE_HOA_TRANG_BI_X10:
                 return "Chọn trang bị\n(Áo, quần, găng, giày hoặc rađa)\nSau đó chọn 'Nâng cấp'\n Khi nâng cấp thành công hoặc đủ 5 lần thì sẽ dừng lại";
             case NHAP_NGOC_RONG:
@@ -3479,17 +3629,19 @@ public class CombineServiceNew {
                         + "Cấp 2 dùng để đánh bóng, chưa khảm\nCó thể thêm 1 Đá bảo vệ:\n"
                         + "tăng tỉ lệ từ 30% lên 50%\nSau đó chọn 'Nâng cấp'";
             case DANH_BONG_SAO_PHA_LE:
-                return "Chọn 2 SPL cấp 2 cùng màu, chung ô túi\nChọn thêm 1 đá mài rồi 'Đánh bóng'\n"
-                        + "Thành công nhận 1 SPL lấp lánh\nChỉ số cao hơn, dùng khảm ô thứ 8\n"
-                        + "Ô 8 phải đục và cường hóa trước\nKhảm vào đồ mới cộng chỉ số";
+                return "Chọn 2 SPL cấp 2 cùng màu, cùng chỉ số\nChọn thêm 1 đá mài rồi 'Đánh bóng'\n"
+                        + "Thành công nhận 1 SPL lấp lánh\nChỉ số cao hơn, dùng khảm ô 8–9\n"
+                        + "Ô cần khảm phải đục và cường hóa trước\nKhảm vào đồ mới cộng chỉ số";
             case CUONG_HOA_LO_SAO_PHA_LE:
-                return "Bước 2: Chọn trang bị đã đục đủ 8 ô\nChọn 1 Hematite và 1 dùi đục\n"
-                        + "Không cần khảm đủ 7 viên trước\nCường hóa chỉ mở quyền khảm ô 8\n"
+                return "Chọn trang bị đã đục ô cần cường hóa\nChọn 1 Hematite và 1 dùi đục\n"
+                        + "Cường hóa lần lượt ô 8 → 9 → 10\nMỗi lượt mở quyền khảm thêm 1 ô\n"
                         + "Chưa tự tăng chỉ số trang bị\nSau đó vào Ép sao trang bị để khảm";
+            case GO_SAO_PHA_LE_10:
+                return "Chọn 1 trang bị đã khảm đủ 10 viên\nGỡ ô 10 tốn 100 ngọc, thành công 100%\nViên được trả lại đúng chỉ số và khóa giao dịch";
             case TAO_DA_HEMATILE:
                 return "Vào hành trang\n"
                         + "Chọn đủ 5 sao pha lê cấp 2 (có thể khác màu)\n"
-                        + "Chọn 'Tạo đá Hematite'\nHematite dùng nâng SPL và cường hóa ô 8\n"
+                        + "Chọn 'Tạo đá Hematite'\nHematite dùng nâng SPL và cường hóa ô 8–10\n"
                         + "Chỉ là nguyên liệu, không tự tăng chỉ số\nMua thêm nguyên liệu tại Santa";
             // END _ NEW PHA LÊ HÓA //
             default:

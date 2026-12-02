@@ -442,13 +442,14 @@ public abstract class Boss extends Player implements BossInterface {
                 this.chat("Xí hụt");
                 return 0;
             }
-            damage = this.nPoint.subDameInjureWithDeff(damage / 2);
+            damage = this.nPoint.subDameInjureWithDeff(damage / 2, plAtt);
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage = 1;
             }
+            if (plAtt != null && (piercing || !effectSkill.isShielding)) damage = plAtt.nPoint.applyFinalDamage(damage);
             damage = methodBeforeGetDamage(damage, plAtt);
             Injury injury = applyBossInjury(damage, plAtt);
             damage = injury.damage();

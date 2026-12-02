@@ -621,7 +621,7 @@ public class SecondGenDiscipleTest extends nro.support.ItemTestCase {
         p.pet.updatePower();
         assertEquals(-1, p.pet.playerSkill.skills.get(4).skillId);
         assertFalse(SummonDragon.canWishUpgradePetSkill5(p));
-        assertEquals(5, SummonDragon.getBlackShenronWishes(p).length);
+        assertEquals(7, SummonDragon.getBlackShenronWishes(p).length);
 
         // Gen2 pet at 60B unlocks skill 5 as SkillNotFocus
         p.pet.nPoint.power = 60_000_000_000L;
@@ -640,9 +640,10 @@ public class SecondGenDiscipleTest extends nro.support.ItemTestCase {
         assertEquals(2, p.pet.playerSkill.skills.get(3).point);
         assertEquals(1, p.pet.playerSkill.skills.get(4).point);
 
-        // Super Dragon offers wish 6 and upgrades 1 -> 2 -> 3, then hides wish
+        // Super Dragon offers wish 8 and upgrades 1 -> 2 -> 3, then hides wish.
         assertTrue(SummonDragon.canWishUpgradePetSkill5(p));
-        assertEquals(6, SummonDragon.getBlackShenronWishes(p).length);
+        assertEquals(8, SummonDragon.getBlackShenronWishes(p).length);
+        assertTrue(SummonDragon.getBlackShenronWishes(p)[7].contains("chiêu 5"));
         assertTrue(SkillUtil.upSkillPet5(p.pet.playerSkill.skills));
         assertTrue(p.pet.playerSkill.skills.get(4) instanceof SkillNotFocus);
         assertEquals(2, p.pet.playerSkill.skills.get(4).point);
@@ -650,7 +651,7 @@ public class SecondGenDiscipleTest extends nro.support.ItemTestCase {
         assertEquals(3, p.pet.playerSkill.skills.get(4).point);
         assertFalse(SkillUtil.upSkillPet5(p.pet.playerSkill.skills));
         assertFalse(SummonDragon.canWishUpgradePetSkill5(p));
-        assertEquals(5, SummonDragon.getBlackShenronWishes(p).length);
+        assertEquals(7, SummonDragon.getBlackShenronWishes(p).length);
 
         // Santa reroll item (3119): keeps stats WITHOUT re-multiplying x1.3, resets skills to lv 1
         int hpgBefore = p.pet.nPoint.hpg;

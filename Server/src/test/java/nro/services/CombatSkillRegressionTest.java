@@ -78,6 +78,7 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
         int damage = 100;
         FixedPoints(Player p) { super(p); owner = p; }
         @Override public int getDameAttack(boolean mob) { return damage; }
+        @Override public int getDameAttack(boolean mob, Player target) { return damage; }
         @Override public void calPoint() {
             hpMax = (int)Math.min(Integer.MAX_VALUE, (long)hpg * (100 + owner.effectSkill.tiLeHPHuytSao) / 100);
             hp = Math.min(hp, hpMax);
@@ -93,6 +94,55 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
         z.addPlayer(p);
     }
     private CombatPlayer player() { CombatPlayer p = new CombatPlayer(); initialize(p, arena); return p; }
+
+    @Test public void criticalDodgeCancelsTheBonusButKeepsTheNormalHitForFocusAndAreaSkills() {
+        Player attacker=player(), defender=player(); attacker.nPoint=new NPoint(attacker);
+        attacker.nPoint.dame=10000; attacker.nPoint.crit=100; attacker.playerIntrinsic.intrinsic=new nro.models.intrinsic.Intrinsic();
+        Skill skill=select(attacker,Skill.DRAGON,1); skill.damage=100;
+        defender.nPoint.neChiMang=100;
+        for(int i=0;i<10;i++) {
+            int damage=attacker.nPoint.getDameAttack(false,defender);
+            assertFalse(attacker.nPoint.isCrit); assertTrue(damage>=9500&&damage<=10500);
+        }
+        defender.nPoint.neChiMang=0;
+        int damage=attacker.nPoint.getDameAttack(false,defender); assertTrue(attacker.nPoint.isCrit);
+        assertTrue(damage>=19000&&damage<=21000);
+        defender.nPoint.neChiMang=100; skill.template.id=Skill.SUPER_KAME;
+        attacker.nPoint.getDameAttackSkillNotFocus(skill,defender); assertFalse(attacker.nPoint.isCrit);
+    }
+
+    @Test public void armorPenetrationUsesTheCorrectAttackTypeAndNeverProducesNegativeArmor() {
+        Player attacker=player(), defender=player(); defender.nPoint.def=100;
+        select(attacker,Skill.DRAGON,1); attacker.nPoint.xuyenGiapCanChien=25; attacker.nPoint.xuyenGiapChuong=50;
+        assertEquals(125,defender.nPoint.subDameInjureWithDeff(200,attacker));
+        select(attacker,Skill.KAMEJOKO,1);
+        assertEquals(150,defender.nPoint.subDameInjureWithDeff(200,attacker));
+        attacker.nPoint.xuyenGiapChuong=Integer.MAX_VALUE;
+        assertEquals(200,defender.nPoint.subDameInjureWithDeff(200,attacker));
+        assertEquals(100,defender.nPoint.subDameInjureWithDeff(200));
+    }
+
+    @Test public void finalDamageIsAppliedOnceAfterPlayerReductionWithoutBreakingShields() {
+        Player attacker=player(), defender=player(); attacker.nPoint.satThuongCuoi=20;
+        defender.nPoint.def=100; defender.nPoint.tlGiamst=50;
+        assertEquals(120,defender.injured(attacker,300,true,false));
+        defender.effectSkill.isShielding=true; attacker.nPoint.satThuongCuoi=Integer.MAX_VALUE;
+        assertEquals(1,defender.injured(attacker,300,false,false));
+        assertEquals(Integer.MAX_VALUE,attacker.nPoint.applyFinalDamage(Integer.MAX_VALUE));
+        assertEquals(0,attacker.nPoint.applyFinalDamage(0));
+    }
+
+    @Test public void equippedCrystalStatsRefreshAndDisappearWhenTheGearIsRemoved() throws Exception {
+        Player p=player(); p.isBoss=true; p.nPoint=new NPoint(p);
+        Item gear=new Item(); gear.template=Manager.ITEM_TEMPLATES.get(0); gear.quantity=1;
+        for(int[] stat : new int[][]{{98,4},{99,3},{272,2},{273,3}}) gear.itemOptions.add(new ItemOption(stat[0],stat[1]));
+        p.inventory.itemsBody.set(0,gear); p.nPoint.calPoint();
+        assertEquals(4,p.nPoint.xuyenGiapChuong); assertEquals(3,p.nPoint.xuyenGiapCanChien);
+        assertEquals(2,p.nPoint.neChiMang); assertEquals(3,p.nPoint.satThuongCuoi);
+        p.inventory.itemsBody.set(0,new Item()); p.nPoint.calPoint();
+        assertEquals(0,p.nPoint.neChiMang); assertEquals(0,p.nPoint.satThuongCuoi);
+        assertEquals(0,p.nPoint.xuyenGiapChuong); assertEquals(0,p.nPoint.xuyenGiapCanChien);
+    }
     private Pet pet(Player master) {
         Pet p = new Pet(master); initialize(p, arena); master.pet = p;
         select(p, Skill.DRAGON, 1);

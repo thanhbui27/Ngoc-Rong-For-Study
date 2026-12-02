@@ -33,6 +33,8 @@ public class Item {
     public String getInfo() {
         String strInfo = "";
         for (ItemOption itemOption : itemOptions) {
+            if (itemOption.optionTemplate.id >= ConstItem.OPTION_VIEN_O_10
+                    && itemOption.optionTemplate.id <= ConstItem.OPTION_CHI_MANG_KHAM) continue;
             strInfo += itemOption.getOptionString();
         }
         return strInfo;
@@ -41,6 +43,8 @@ public class Item {
     public String getInfoItem() {
         String strInfo = "|1|" + template.name + "\n|0|";
         for (ItemOption itemOption : itemOptions) {
+            if (itemOption.optionTemplate.id >= ConstItem.OPTION_VIEN_O_10
+                    && itemOption.optionTemplate.id <= ConstItem.OPTION_CHI_MANG_KHAM) continue;
             strInfo += itemOption.getOptionString() + "\n";
         }
         strInfo += "|2|" + template.description;
@@ -53,6 +57,8 @@ public class Item {
             list.add(OPTION_NULL);
         } else {
             for (ItemOption o : itemOptions) {
+                if (o.optionTemplate.id >= ConstItem.OPTION_VIEN_O_10
+                        && o.optionTemplate.id <= ConstItem.OPTION_CHI_MANG_KHAM) continue;
                 list.add(o.format());
             }
         }

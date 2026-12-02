@@ -3,6 +3,7 @@ package nro.services.func;
 import nro.consts.Cmd;
 import nro.consts.ConstNpc;
 import nro.consts.ConstPlayer;
+import nro.consts.ConstItem;
 import nro.models.item.Item;
 import nro.models.item.ItemOption;
 import nro.models.map.Zone;
@@ -64,6 +65,7 @@ public class SummonDragon {
     public static final String[] SHENRON_1_STAR_WISHES_2 = new String[]{"Đẹp trai\nnhất\nVũ trụ",
         "Giàu có\n+10K\nNgọc", "+200 Tr\nSức mạnh\nvà tiềm\nnăng",
         "Găng tay đệ\nđang mang\nlên 1 cấp",
+        "Sao pha lê\n(2 viên)",
         "Điều ước\nkhác"};
     public static final String[] SHENRON_2_STARS_WHISHES = new String[]{"Giàu có\n+2K\nNgọc",
         "+20 Tr\nSức mạnh\nvà tiềm năng", "Giàu có\n+200 Tr\nVàng"};
@@ -78,9 +80,9 @@ public class SummonDragon {
             + "\n 5) Pet Thỏ Mập (Chỉ số ngẫu nhiên 10 Ngày) ";
 
     public static final String[] BLACK_SHENRON_WISHES = new String[]{"Điều\nước 1", "Điều\nước 2", "Điều\nước 3",
-        "Điều\nước 4", "Điều\nước 5"};
+        "Điều\nước 4", "Điều\nước 5", "Rương\nSao pha lê", "Ngọc Rồng Xanh\nhoặc SPL Ánh Kim"};
     public static final String[] BLACK_SHENRON_WISHES_WITH_PET_SKILL5 = new String[]{"Điều\nước 1", "Điều\nước 2",
-        "Điều\nước 3", "Điều\nước 4", "Điều\nước 5", "Nâng cấp\nchiêu 5\nđệ tử"};
+        "Điều\nước 3", "Điều\nước 4", "Điều\nước 5", "Rương\nSao pha lê", "Ngọc Rồng Xanh\nhoặc SPL Ánh Kim", "Nâng cấp\nchiêu 5\nđệ tử"};
 
     public static boolean canWishUpgradePetSkill5(Player pl) {
         return pl != null && pl.pet != null && pl.pet.isGen2
@@ -96,9 +98,10 @@ public class SummonDragon {
 
     public static String getBlackShenronSay(Player pl) {
         if (canWishUpgradePetSkill5(pl)) {
-            return BLACK_SHENRON_SAY + "\n 6) Nâng cấp chiêu 5 đệ tử (+1 cấp, tối đa cấp 3)";
+            return BLACK_SHENRON_SAY + "\n 6) Rương Sao pha lê\n 7) Ngọc Rồng Xanh hoặc SPL Ánh Kim"
+                    + "\n 8) Nâng cấp chiêu 5 đệ tử (+1 cấp, tối đa cấp 3)";
         }
-        return BLACK_SHENRON_SAY;
+        return BLACK_SHENRON_SAY + "\n 6) Rương Sao pha lê\n 7) Ngọc Rồng Xanh hoặc SPL Ánh Kim";
     }
     // -----------------------------------------------------------------------------
     public static final String ICE_SHENRON_SAY = "Ta sẽ ban cho người 1 điều ước, ngươi có 5 phút, hãy suy nghĩ thật kỹ trước khi quyết định"
@@ -131,6 +134,10 @@ public class SummonDragon {
     private byte select;
 
     private SummonDragon() {
+        this(true);
+    }
+
+    SummonDragon(boolean startUpdater) {
         this.pl_dragonStar = new HashMap<>();
         this.update = new Thread(() -> {
             while (active) {
@@ -200,7 +207,7 @@ public class SummonDragon {
             }
         });
         this.update.setDaemon(true);
-        this.active();
+        if (startUpdater) this.active();
     }
 
     private void active() {
@@ -518,7 +525,9 @@ public class SummonDragon {
         }
     }
 
-    public void confirmWish() {
+    public synchronized void confirmWish() {
+        if (playerSummonShenron == null || (!isShenronAppear && !isBlackShenronAppear && !isIcecShenronAppear)) return;
+        boolean crystalWish = false;
         switch (this.menuShenron) {
             case ConstNpc.SHENRON_1_1:
                 switch (this.select) {
@@ -673,6 +682,12 @@ public class SummonDragon {
                             return;
                         }
                         break;
+                    case 4:
+                        if (!CrystalStarService.grant(playerSummonShenron, null, CrystalStarService.ordinaryWishRewards())) {
+                            reOpenShenronWishes(playerSummonShenron); return;
+                        }
+                        crystalWish = true;
+                        break;
                 }
                 break;
             case ConstNpc.SHENRON_2:
@@ -807,6 +822,19 @@ public class SummonDragon {
                         }
                         break;
                     case 5:
+                        if (!CrystalStarService.grant(playerSummonShenron, null,
+                                List.of(ItemService.gI().createLegacyItem((short)ConstItem.RUONG_SAO_PHA_LE)))) {
+                            reOpenShenronWishes(playerSummonShenron); return;
+                        }
+                        crystalWish = true;
+                        break;
+                    case 6:
+                        if (!CrystalStarService.grant(playerSummonShenron, null, List.of(CrystalStarService.randomEndgame()))) {
+                            reOpenShenronWishes(playerSummonShenron); return;
+                        }
+                        crystalWish = true;
+                        break;
+                    case 7:
                         if (canWishUpgradePetSkill5(playerSummonShenron)
                                 && nro.utils.SkillUtil.upSkillPet5(playerSummonShenron.pet.playerSkill.skills)) {
                             Service.getInstance().showInfoPet(playerSummonShenron);
@@ -876,7 +904,9 @@ public class SummonDragon {
                 }
                 break;
         }
-        shenronLeave(this.playerSummonShenron, WISHED);
+        Player recipient = this.playerSummonShenron;
+        try { shenronLeave(recipient, WISHED); }
+        finally { if (crystalWish) InventoryService.gI().sendItemBags(recipient); }
     }
 
     public void showConfirmShenron(Player pl, int menu, byte select) {
@@ -935,16 +965,8 @@ public class SummonDragon {
         }
     }
 
-    public void shenronLeave(Player pl, byte type) {
-
-        if (type == WISHED) {
-            NpcService.gI().createTutorial(pl, -1,
-                    "Điều ước của ngươi đã trở thành sự thật\nHẹn gặp ngươi lần sau, ta đi ngủ đây, bái bai");
-        } else {
-            NpcService.gI().createMenuRongThieng(pl, ConstNpc.IGNORE_MENU,
-                    "Ta buồn ngủ quá rồi\nHẹn gặp ngươi lần sau, ta đi đây, bái bai");
-        }
-        activeShenron(pl, false);
+    public synchronized void shenronLeave(Player pl, byte type) {
+        if (pl == null) return;
         this.isBlackShenronAppear = false;
         this.isShenronAppear = false;
         this.isIcecShenronAppear = false;
@@ -955,6 +977,15 @@ public class SummonDragon {
         this.shenronStar = -1;
         this.mapShenronAppear = null;
         lastTimeShenronAppeared = System.currentTimeMillis();
+
+        if (type == WISHED) {
+            NpcService.gI().createTutorial(pl, -1,
+                    "Điều ước của ngươi đã trở thành sự thật\nHẹn gặp ngươi lần sau, ta đi ngủ đây, bái bai");
+        } else {
+            NpcService.gI().createMenuRongThieng(pl, ConstNpc.IGNORE_MENU,
+                    "Ta buồn ngủ quá rồi\nHẹn gặp ngươi lần sau, ta đi đây, bái bai");
+        }
+        activeShenron(pl, false);
         if (pl.zone != null) {
             pl.zone.effDragon = -1;
         }

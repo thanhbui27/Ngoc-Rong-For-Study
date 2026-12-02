@@ -145,7 +145,10 @@ public class ItemService {
     }
 
     public Item createLegacyItem(short legacyId, int quantity) {
-        return createNewItem((short) nro.models.item.ItemIdAliases.fromLegacy(legacyId), quantity);
+        Item item = createNewItem((short) nro.models.item.ItemIdAliases.fromLegacy(legacyId), quantity);
+        // Current-ID creation also reconstructs persisted inventories: never reroll on load.
+        CrystalStarService.initialize(item);
+        return item;
     }
 
     public KiGuiItem createNewConsignmentItem(short tempId, int quantity) {
