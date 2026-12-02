@@ -36,6 +36,22 @@ existing images and advances the item cache version; no client rebuild is
 needed for the shop icons.
 
 
+## Beebyte build callback compatibility
+
+`beebyte-build-callbacks.patch` is applied to the local Unity client. For Unity
+2018.2 and newer, obfuscation now runs from the player-DLL callback before
+success validation, including script-only builds. The legacy scene hook is
+retained only for older versions, preventing a second obfuscation pass.
+Script assembly paths come from the build report, preserving Editor assemblies.
+Obfuscator errors still fail the build, and compiled-plugin restoration runs
+even when obfuscation throws. Obfuscation remains enabled.
+
+Validated on 2026-12-02 by compiling against Unity 2022.3.62f2 references and
+16 offline callback assertions; the unpatched hook reproduced the reported
+failure. A full Player build was not rerun, following the user's request to
+avoid launching Unity. Callback API reference:
+https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Build.IPostBuildPlayerScriptDLLs.OnPostBuildPlayerScriptDLLs.html
+
 ## Wearable titles and back effects (V30)
 
 Apply `wearable-titles.patch` after `reset-item-preview.patch`. This is also

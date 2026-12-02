@@ -1,0 +1,107 @@
+--- a/Assets/Editor/Beebyte/Obfuscator/PipelineHook.cs
++++ b/Assets/Editor/Beebyte/Obfuscator/PipelineHook.cs
+@@ -5,6 +5,7 @@
+ 
+ using System;
+ using System.IO;
++using System.Linq;
+ using System.Net;
+ using UnityEditor;
+ using UnityEngine;
+@@ -57,11 +58,18 @@
+ 		private static void PostBuildHook(BuildTarget buildTarget, string pathToBuildProject)
+ #endif
+ 		{
+-			if (_project.HasMonoBehaviourAssetsThatNeedReverting()) RestoreUtils.RestoreMonobehaviourSourceFiles();
+-			RestoreUtils.RestoreOriginalDlls();
+-			
+ 			try
+ 			{
++#if UNITY_2018_2_OR_NEWER
++				// Modern builds compile scripts before processing scenes, including script-only builds.
++#if UNITY_2022_1_OR_NEWER
++				var buildFiles = report.GetFiles();
++#else
++				var buildFiles = report.files;
++#endif
++				_project.ObfuscateIfNeeded(buildFiles.Select(file => file.path)
++					.Where(path => path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).ToArray());
++#endif
+ 				if (_project.IsSuccess()) return;
+ 				
+ 				if (_project.HasCSharpScripts())
+@@ -78,6 +86,8 @@
+ 			}
+ 			finally
+ 			{
++				if (_project.HasMonoBehaviourAssetsThatNeedReverting()) RestoreUtils.RestoreMonobehaviourSourceFiles();
++				RestoreUtils.RestoreOriginalDlls();
+ 				Clear();
+ 			}
+ 		}
+@@ -94,11 +104,13 @@
+ 		}
+ #endif
+ 		
++#if !UNITY_2018_2_OR_NEWER
+ 		[PostProcessScene(1)]
+ 		public static void Obfuscate()
+ 		{
+ 			_project.ObfuscateIfNeeded();
+ 		}
++#endif
+ 		
+ 		public static void ClearProjectViaUpdate()
+ 		{
+--- a/Assets/Editor/Beebyte/Obfuscator/Project.cs
++++ b/Assets/Editor/Beebyte/Obfuscator/Project.cs
+@@ -44,7 +44,7 @@
+ 			return _monoBehaviourAssetsNeedReverting;
+ 		}
+ 
+-		public void ObfuscateIfNeeded()
++		public void ObfuscateIfNeeded(IEnumerable<string> playerAssemblyPaths = null)
+ 		{
+ #if UNITY_3_1 || UNITY_3_2 || UNITY_3_3 || UNITY_3_4 || UNITY_3_5 || UNITY_4_0 || UNITY_4_1 || UNITY_4_2
+ 			if (!EditorApplication.isPlayingOrWillChangePlaymode && !_hasObfuscated && _hasError == false)
+@@ -58,7 +58,7 @@
+ 				try
+ 				{
+ 					EditorApplication.LockReloadAssemblies();
+-					ObfuscateWhileLocked();
++					ObfuscateWhileLocked(playerAssemblyPaths);
+ 				}
+ 				catch (Exception e)
+ 				{
+@@ -73,7 +73,7 @@
+ 			}
+ 		}
+ 
+-		private void ObfuscateWhileLocked()
++		private void ObfuscateWhileLocked(IEnumerable<string> playerAssemblyPaths)
+ 		{
+ 			if (_options == null) _options = OptionsManager.LoadOptions();
+ 
+@@ -92,6 +92,22 @@
+ 			FileBackup.Backup(backupMap);
+ 
+ 			ICollection<string> dlls = selector.GetAssemblyPaths();
++			if (playerAssemblyPaths != null)
++			{
++				string[] playerPaths = playerAssemblyPaths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
++				List<string> buildDlls = new List<string>();
++				foreach (string dll in dlls)
++				{
++					string path = playerPaths.SingleOrDefault(candidate => string.Equals(
++						Path.GetFileName(candidate), Path.GetFileName(dll), StringComparison.OrdinalIgnoreCase));
++					if (path == null) throw new FileNotFoundException("Assembly missing from player build report", dll);
++					buildDlls.Add(path);
++				}
++				dlls = buildDlls;
++#if UNITY_2017_3_OR_NEWER
++				Obfuscator.AppendReferenceAssemblies(playerPaths.Select(Path.GetDirectoryName).Distinct().ToArray());
++#endif
++			}
+ 
+ 			if (dlls.Count == 0 && compiledDlls.Count == 0)
+ 			{
