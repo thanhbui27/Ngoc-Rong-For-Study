@@ -120,10 +120,36 @@ Validation:
 
 Evidence summary: `map-session-lifecycle-verification.json`. Backups and detailed
 local logs are in `D:/Code/game nro/.codex-backups/client-lifecycle-review-20261202`.
-No distributed Player was rebuilt, and live gameplay/VPS behavior was not verified.
-A rebuilt client and the updated server are required to receive both sides of the
-fix. Review coverage focused on skills, map/capsule transition, network lifecycle,
-quit/pause and persistence; it is not a claim that every client feature is bug-free.
+The initial source review did not rebuild a distributed Player or verify live
+gameplay/VPS behavior. See the follow-up build below. The updated client and server
+are required to receive both sides of the fix. Review coverage focused on skills,
+map/capsule transition, network lifecycle, quit/pause and persistence; it is not a
+claim that every client feature is bug-free.
+
+### Windows Player rebuild and tests (2026-12-02)
+
+The existing `ReferenceLiveAuditBootstrap.BuildWindows` successfully rebuilt
+`D:/Code/game nro/NroHihi/build/Nro Bun.exe` with Windows x64 IL2CPP and obfuscation
+kept enabled. The native GameAssembly and metadata were regenerated. The batch
+Editor exited with return code 0. The initially open Editor and old Player were
+closed normally before building, so only one build owned the project.
+
+Revalidation passed 54 skill assertions and 80 network assertions per transport
+(160 total). `SkillShortcutRegressionCheck.Run` then passed all 122 assertions
+inside Unity itself; that batch Editor also exited successfully. No extra Docker
+services or databases were provisioned.
+
+The new Player launched and reached the TEST server. Its saved test account was
+rejected twice with “Đăng nhập thất bại, vui lòng đăng nhập lại!”; the preceding
+`build-skill-mana-fix` Player was tried separately and received the same rejection.
+The local Login source maps this message to the duplicate-session branch, but the
+running server's state/version was not inspected. Live casts, capsule travel and
+re-login position persistence therefore remain **unverified**, rather than passed.
+
+Both Players, both batch Editors, the native compiler processes and Unity Hub
+were closed after testing. Detailed build/test logs and artifact SHA-256 hashes
+are in `D:/Code/game nro/.codex-backups/client-lifecycle-build-20261202`.
+The test account's saved credentials were not modified.
 
 ## Earlier shortcut persistence fix
 

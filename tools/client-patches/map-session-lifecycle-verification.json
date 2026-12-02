@@ -31,7 +31,7 @@
     "unity_references": "2022.3.62f2",
     "assembly": "Assembly-CSharp",
     "errors": 0,
-    "player_rebuilt": false
+    "player_rebuilt": true
   },
   "patch_reapply_matches_sources": true,
   "scope": [
@@ -42,10 +42,37 @@
     "server persistence and logout concurrency"
   ],
   "limits": [
-    "No live Player/gameplay or VPS verification",
+    "Player startup verified; live gameplay and VPS behavior remain unverified",
     "3 opt-in MySQL tests skipped; 1 external catalog fixture test skipped",
     "Forced process termination and broken networks cannot guarantee final client queue delivery",
     "Other client features not exhaustively reviewed"
   ],
-  "local_evidence_directory": "D:\\Code\\game nro\\.codex-backups\\client-lifecycle-review-20261202"
+  "local_evidence_directory": "D:\\Code\\game nro\\.codex-backups\\client-lifecycle-review-20261202",
+  "windows_player_build": {
+    "path": "D:\\Code\\game nro\\NroHihi\\build\\Nro Bun.exe",
+    "obfuscation_succeeded": true,
+    "unity_native_shortcut_assertions": 122,
+    "live_gameplay": "Blocked by login rejection reproduced on both new and previous Players",
+    "artifacts": {
+      "Nro Bun.exe": {
+        "sha256": "787b04974c2bed99a2f01081254de05b6babd05f547f033374c92dca55eb59e7",
+        "bytes": 666624
+      },
+      "GameAssembly.dll": {
+        "sha256": "f0cd269e02243588d070647659d046776159db1d3f621119492352155345d2c3",
+        "bytes": 40397312
+      },
+      "Nro Bun_Data/il2cpp_data/Metadata/global-metadata.dat": {
+        "sha256": "ef3728aa7f8682f6305dfe9c2b844fdecec8d643b1eb25aa5ae6122b5c623344",
+        "bytes": 9716288
+      }
+    },
+    "cleanup": {
+      "unity_editor_closed": true,
+      "game_players_closed": true,
+      "unity_hub_closed": true,
+      "native_compilers_closed": true
+    },
+    "evidence_directory": "D:\\Code\\game nro\\.codex-backups\\client-lifecycle-build-20261202"
+  }
 }
