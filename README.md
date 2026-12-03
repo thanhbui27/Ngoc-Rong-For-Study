@@ -45,7 +45,10 @@ then rebuild/restart the server. Both appear in Kho admin under Khác/Tất cả
 and can be granted through the existing item/gift systems.
 
 Level 4 is in Thượng Đế's existing shared gold/gem wheel reward pool at 0.1%
-(this fork's configured rare-reward rate). Level 5 is admin-awarded only:
+(this fork's configured rare-reward rate). New wheel rewards roll 1–5% incoming
+damage reduction (option 94), active only while worn. Existing owned armor is
+unchanged; admins can explicitly add option `94-1` through `94-5` when granting it.
+Level 5 is admin-awarded only:
 use the existing `quanct1` form, enter the recipient's online character name,
 item ID `3130`, options `9-0`, and quantity `1`. No separate armor menu is added.
 

@@ -26,10 +26,13 @@ public class TrainingArmorMigrationTest {
                 armorCount++;
                 assertEquals(0.1, chance, 0.000001);
                 var options = (org.json.simple.JSONArray) reward.get("options");
-                assertEquals(1, options.size());
+                assertEquals(2, options.size());
                 var timer = (org.json.simple.JSONObject) options.get(0);
                 assertEquals(9, ((Number) timer.get("id")).intValue());
                 assertEquals("0", timer.get("param"));
+                var reduction = (org.json.simple.JSONObject) options.get(1);
+                assertEquals(94, ((Number) reduction.get("id")).intValue());
+                assertEquals("1-5", reduction.get("param"));
             }
         }
         assertEquals(1, armorCount);

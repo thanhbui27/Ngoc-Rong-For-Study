@@ -367,6 +367,37 @@ public class EquipmentBonusesTest extends nro.support.ItemTestCase {
         assertFalse(nro.services.ItemService.gI().isTrainArmor(null));
     }
 
+    @Test public void levelFourArmorReducesIncomingDamageOnlyWhileWorn() throws Exception {
+        var classes = new java.util.ArrayList<>(nro.server.Manager.NCLASS);
+        try {
+            while (nro.server.Manager.NCLASS.size() < 3) {
+                nro.server.Manager.NCLASS.add(new nro.models.skill.NClass());
+            }
+            Class.forName("nro.utils.SkillUtil");
+        } finally {
+            nro.server.Manager.NCLASS.clear();
+            nro.server.Manager.NCLASS.addAll(classes);
+        }
+        for (int reduction = 1; reduction <= 5; reduction++) {
+            Player player = player();
+            player.nPoint.hpg = 10000;
+            player.nPoint.dameg = 1000;
+            Item armor = item(ConstItem.GIAP_TAP_LUYEN_CAP_4, 32, 14260, 9, 10, 94, reduction);
+            player.inventory.itemsBody.set(6, armor);
+            player.nPoint.calPoint();
+            player.nPoint.hp = player.nPoint.hpMax;
+            assertEquals(reduction, player.nPoint.tlGiamst);
+            assertEquals(600, player.nPoint.dame);
+            assertEquals(1000 - reduction * 10, player.injured(null, 1000, true, true));
+            player.inventory.itemsBody.set(6, new Item());
+            player.inventory.itemsBag.add(armor);
+            player.nPoint.calPoint();
+            assertEquals(0, player.nPoint.tlGiamst);
+            assertEquals(1400, player.nPoint.dame);
+            assertEquals(1000, player.injured(null, 1000, true, true));
+        }
+    }
+
     @Test public void advancedTrainingArmorChargesCapsAndExpiresAcrossEmptyStorageSlots() throws Exception {
         var tick = EffectSkin.class.getDeclaredMethod("updateTrainArmor");
         tick.setAccessible(true);
