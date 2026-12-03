@@ -216,16 +216,31 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
     }
     @Test public void tenDrillingAttemptsNeedTenAttemptBudgetAndChargeTenFailures() {
         Player p=player(); p.inventory.itemsBag.set(0,item(100,1,47,100)); p.inventory.gold=50000000; p.inventory.gem=100;
-        ready(p,PHA_LE_HOA_TRANG_BI,0); assertTrue(menu.text.contains("19.75%")); assertTrue(menu.buttons[1].contains("10 ngọc"));
+        ready(p,PHA_LE_HOA_TRANG_BI,0); assertTrue(menu.text.contains("80.0%")); assertTrue(menu.buttons[1].contains("10 ngọc"));
         service.startCombine(p,1); assertEquals(10,service.calls); assertEquals(0,p.inventory.gold); assertEquals(0,p.inventory.gem); assertEquals(0,stat(p.inventory.itemsBag.get(0),107));
     }
     @Test public void batchStopsAtFirstSuccessAndChargesOnlyUsedAttempts() {
         Player p=player(); p.inventory.itemsBag.set(0,item(100,1,47,100)); ready(p,PHA_LE_HOA_TRANG_BI,0); service.success=true; service.successOn=3;
         service.startCombine(p,0); assertEquals(3,service.calls); assertEquals(19985000000L,p.inventory.gold); assertEquals(99970,p.inventory.gem); assertEquals(1,stat(p.inventory.itemsBag.get(0),107)); assertEquals(1,options(p.inventory.itemsBag.get(0),107));
     }
-    @Test public void singleDrillingUsesServerPriceAndPreservesExistingRate() {
+    @Test public void singleDrillingUsesServerPriceAndImprovedEarlyRate() {
         Player p=player(); p.inventory.itemsBag.set(0,item(100,1,47,100)); ready(p,PHA_LE_HOA_TRANG_BI,0); p.combineNew.goldCombine=0; p.combineNew.gemCombine=0; service.success=true;
-        service.startCombine(p,2); assertEquals(19995000000L,p.inventory.gold); assertEquals(99990,p.inventory.gem); assertEquals(79f,service.chance,0); assertEquals(400,service.total);
+        service.startCombine(p,2); assertEquals(19995000000L,p.inventory.gold); assertEquals(99990,p.inventory.gem); assertEquals(320f,service.chance,0); assertEquals(400,service.total);
+    }
+    @Test public void drillingMenuAndRollAgreeAtEveryLevelAndBatchSize() {
+        float[] percentages = {80, 60, 40, 20, 10, 0.25f, 0.25f, 0.125f, 0.125f, 0.125f};
+        for (int stars = 0; stars < percentages.length; stars++) {
+            for (int select = stars < 5 ? 0 : 2; select <= 2; select++) {
+                Player p = player(); p.inventory.itemsBag.set(0, item(100, 1, 107, stars));
+                ready(p, PHA_LE_HOA_TRANG_BI, 0);
+                assertTrue(menu.text, menu.text.contains(percentages[stars] + "%"));
+                p.combineNew.ratioCombine = 0; service.calls = 0;
+                service.startCombine(p, select);
+                assertEquals(select == 0 ? 100 : select == 1 ? 10 : 1, service.calls);
+                assertEquals(percentages[stars], service.chance * 100 / service.total, 0);
+                assertEquals(stars, stat(p.inventory.itemsBag.get(0), 107));
+            }
+        }
     }
     @Test public void maxDrillingAndBatchCancelCannotCharge() {
         Player p=player(); p.inventory.itemsBag.set(0,item(100,1,107,10)); preview(p,PHA_LE_HOA_TRANG_BI,0); service.startCombine(p,0); assertEquals(0,service.calls);

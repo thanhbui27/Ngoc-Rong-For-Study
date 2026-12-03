@@ -341,6 +341,104 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
         assertTrue(inventory.addItemList(bag, source, 99)); assertEquals(99, bag.get(0).quantity); assertEquals(2, bag.get(1).quantity); assertEquals(0, source.quantity);
         assertFalse(inventory.addItemList(bag, source, 99)); assertEquals(101, count(bag, 100));
     }
+    @Test public void stoneFragmentsMergeInBagAndBoxEvenBeyondOrdinaryStackLimits() {
+        Manager.ITEM_TEMPLATES.get(225).type = 15;
+        Player p = player();
+        p.inventory.itemsBag = new ArrayList<>(List.of(item(225, 9999, 73, 0)));
+        assertTrue(inventory.addItemBag(p, item(225, 3), 99));
+        assertEquals(10002, p.inventory.itemsBag.get(0).quantity);
+        inventory.itemBagToBox(p, 0);
+        assertTrue(inventory.addItemBox(p, item(225, 5, 73, 0), 99));
+        assertEquals(10007, count(p.inventory.itemsBox, 225));
+        assertEquals(1, p.inventory.itemsBox.stream().filter(Item::isNotNullItem).count());
+    }
+    @Test public void everyAngelEquipmentAndOtherWearableTypesStayInSingleItemSlots() {
+        for (int id = 1048; id <= 1062; id++) {
+            Manager.ITEM_TEMPLATES.get(id).type = (byte) ((id - 1048) / 3);
+            List<Item> bag = slots(3); bag.set(0, item(id, 1, 47, 100));
+            assertTrue(inventory.addItemList(bag, item(id, 2, 47, 100), 0));
+            for (Item gear : bag) assertEquals(1, gear.quantity);
+            assertFalse(inventory.addItemList(bag, item(id, 1, 47, 100), 0));
+        }
+        for (int type : new int[]{5, 11, 18, 21, 23, 24, 32, 35, 39, 72}) {
+            Manager.ITEM_TEMPLATES.get(100).type = (byte) type;
+            List<Item> bag = slots(2);
+            assertTrue(inventory.addItemList(bag, item(100, 2), 0));
+            assertEquals(1, bag.get(0).quantity); assertEquals(1, bag.get(1).quantity);
+        }
+    }
+    @Test public void separateRewardInsertionCannotBypassEquipmentCapacityOrShareOptions() {
+        Manager.ITEM_TEMPLATES.get(1048).type = 0;
+        Item reward = item(1048, 2, 47, 100);
+        List<Item> bag = slots(1);
+        assertFalse(inventory.addItemNotUpToUpQuantity(bag, reward));
+        assertFalse(bag.get(0).isNotNullItem()); assertEquals(2, reward.quantity);
+        bag.add(new Item());
+        assertTrue(inventory.addItemNotUpToUpQuantity(bag, reward));
+        assertEquals(1, bag.get(0).quantity); assertEquals(1, bag.get(1).quantity);
+        bag.get(0).itemOptions.get(0).param = 200;
+        assertEquals(100, bag.get(1).itemOptions.get(0).param);
+        assertEquals(100, reward.itemOptions.get(0).param);
+    }
+    @Test public void luckyRoundCurrencyRewardsRemainOneAmountInsteadOfEquipmentUnits() {
+        for (int type : new int[]{9, 10, 34}) {
+            Manager.ITEM_TEMPLATES.get(189).type = (byte) type;
+            List<Item> box = slots(2); Item reward = item(189, 50000);
+            assertTrue(inventory.addItemNotUpToUpQuantity(box, reward));
+            inventory.normalizeItemStacks(box);
+            assertEquals(50000, box.get(0).quantity); assertFalse(box.get(1).isNotNullItem());
+            assertEquals(50000, reward.quantity);
+        }
+    }
+    @Test public void stackedEquipmentCannotBeEquippedWhileWaitingForSpace() {
+        Manager.ITEM_TEMPLATES.get(1060).type = 4;
+        Player p = player(); Item gear = item(1060, 2, 14, 10);
+        p.inventory.itemsBag = new ArrayList<>(List.of(gear));
+        inventory.itemBagToBody(p, 0);
+        assertSame(gear, p.inventory.itemsBag.get(0)); assertEquals(2, gear.quantity);
+        assertFalse(p.inventory.itemsBody.get(4).isNotNullItem());
+    }
+    @Test public void refreshingInventoryRepairsOldFragmentsAndEquipmentWithoutLosingMetadata() {
+        Manager.ITEM_TEMPLATES.get(225).type = 15;
+        Manager.ITEM_TEMPLATES.get(1048).type = 0;
+        Player p = player(); Item gear = item(1048, 3, 47, 100, 93, 7); gear.createTime = 123;
+        p.inventory.itemsBag = new ArrayList<>(List.of(item(225, 1), item(225, 2, 73, 0), gear, new Item()));
+        inventory.sendItemBags(p);
+        assertEquals(3, count(p.inventory.itemsBag, 225));
+        assertEquals(3, count(p.inventory.itemsBag, 1048));
+        assertEquals(1, p.inventory.itemsBag.stream().filter(i -> i.getId() == 225).count());
+        for (Item it : p.inventory.itemsBag) if (it.getId() == 1048) {
+            assertEquals(1, it.quantity); assertEquals(123, it.createTime);
+            assertEquals(100, it.itemOptions.get(0).param); assertEquals(7, it.itemOptions.get(1).param);
+        }
+        inventory.sendItemBags(p);
+        assertEquals(3, count(p.inventory.itemsBag, 1048));
+        assertTrue(p.inventory.itemsBag.contains(gear));
+    }
+    @Test public void fullInventoryKeepsEquipmentOverflowUntilSlotsAreFreed() {
+        Manager.ITEM_TEMPLATES.get(1048).type = 0;
+        Player p = player(); Item gear = item(1048, 3, 47, 100);
+        p.inventory.itemsBox = new ArrayList<>(List.of(gear, item(100, 1)));
+        inventory.sendItemBox(p); assertEquals(3, gear.quantity);
+        p.inventory.itemsBox.set(1, new Item());
+        inventory.sendItemBox(p); assertEquals(2, gear.quantity);
+        assertEquals(1, p.inventory.itemsBox.get(1).quantity); assertEquals(3, count(p.inventory.itemsBox, 1048));
+        p.inventory.itemsBox.add(new Item()); inventory.sendItemBox(p);
+        assertEquals(1, gear.quantity); assertEquals(3, count(p.inventory.itemsBox, 1048));
+    }
+    @Test public void repairingFragmentsPreservesDistinctOptionsExpiryAndIntegerOverflow() {
+        Manager.ITEM_TEMPLATES.get(225).type = 15;
+        Item timed = item(225, 1, 93, 7), newer = item(225, 2, 93, 7);
+        timed.createTime = 1; newer.createTime = 2;
+        List<Item> bag = new ArrayList<>(List.of(item(225, Integer.MAX_VALUE), item(225, 2),
+                item(225, 3, 30, 1), timed, newer));
+        inventory.normalizeItemStacks(bag);
+        assertEquals(Integer.MAX_VALUE, bag.get(0).quantity); assertEquals(2, bag.get(1).quantity);
+        assertEquals(3, bag.get(2).quantity); assertEquals(1, timed.quantity); assertEquals(2, newer.quantity);
+        List<Item> charged = new ArrayList<>(List.of(item(933, 2, 31, 100), new Item()));
+        inventory.normalizeItemStacks(charged);
+        assertEquals(2, charged.get(0).quantity); assertFalse(charged.get(1).isNotNullItem());
+    }
     @Test public void insufficientStackCapacityDoesNotPartiallyGrantOrConsume() {
         List<Item> bag = slots(1); Item existing = item(100, 998), source = item(100, 2); bag.set(0, existing);
         assertFalse(inventory.addItemList(bag, source, 999)); assertEquals(998, existing.quantity); assertEquals(2, source.quantity);

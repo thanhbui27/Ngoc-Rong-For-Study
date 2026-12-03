@@ -13,6 +13,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LuckyGiftServiceTest extends nro.support.ItemTestCase {
+    @Test public void insufficientEquipmentSlotsCannotFallBackToAStackedReward() {
+        Item gift = item(3092, 27, 1), reward = item(1048, 0, 2);
+        List<Item> bag = new ArrayList<>(List.of(gift, new Item()));
+        assertFalse(LuckyGiftService.grant(bag, gift, reward));
+        assertEquals(1, gift.quantity); assertEquals(2, reward.quantity);
+        assertFalse(bag.get(1).isNotNullItem());
+    }
     private static Item item(int id, int type, int quantity) {
         Item result = new Item();
         result.template = new ItemTemplate();

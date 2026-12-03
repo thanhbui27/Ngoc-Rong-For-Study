@@ -226,13 +226,24 @@ public class InventoryService {
     }
 
     public boolean addItemNotUpToUpQuantity(List<Item> items, Item item) {
-        for (int i = 0; i < items.size(); i++) {
-            if (!items.get(i).isNotNullItem()) {
-                items.set(i, item);
-                return true;
+        if (items == null || item == null || !item.isNotNullItem() || item.quantity <= 0) return false;
+        synchronized (items) {
+            if (items.contains(item)) return false;
+            List<Item> emptySlots = new ArrayList<>();
+            for (Item existing : items) {
+                if (!existing.isNotNullItem()) emptySlots.add(ItemService.gI().createItemNull());
             }
+            // Keep separate reward rolls, but apply the normal per-item quantity rules.
+            if (isCurrency(item)) {
+                if (emptySlots.isEmpty()) return false;
+                emptySlots.set(0, ItemService.gI().copyItem(item));
+            } else if (!addItemList(emptySlots, ItemService.gI().copyItem(item), 0)) return false;
+            int next = 0;
+            for (int i = 0; i < items.size() && next < emptySlots.size(); i++) {
+                if (!items.get(i).isNotNullItem()) items.set(i, emptySlots.get(next++));
+            }
+            return true;
         }
-        return false;
     }
 
     public boolean addItemList(List<Item> items, Item item, int maxQuantity) {
@@ -292,6 +303,7 @@ public class InventoryService {
     private int stackLimit(Item item, int maxQuantity) {
         if (maxQuantity == 0 || item.template.type == 14) return Integer.MAX_VALUE;
         return switch (item.template.behaviorId()) {
+            case ConstItem.MANH_DA_VUN -> Integer.MAX_VALUE;
             case 457, 590, 462, 472, 903, 900, 2144, 2138, 1071, 1072, 1073, 934, 2130, 2013, 2014, 2015 -> Integer.MAX_VALUE;
             default -> maxQuantity;
         };
@@ -349,11 +361,16 @@ public class InventoryService {
                 }
             case 33: // mảnh rada
             case 14: // đá nâng cấp
+            case 15: // mảnh đá vụn
             case 50: // vé đổi đồ hủy diệt
                 return true;
             default:
                 return false;
         }
+    }
+
+    private boolean isCurrency(Item item) {
+        return item.template.type == 9 || item.template.type == 10 || item.template.type == 34;
     }
 
     private byte isItemIncrementalOption(Item item) { // trả về id option template
@@ -432,6 +449,37 @@ public class InventoryService {
         }
     }
 
+    /** Repair old stacks in existing slots, preserving any overflow until space is available. */
+    public void normalizeItemStacks(List<Item> items) {
+        synchronized (items) {
+            for (int i = 0; i < items.size(); i++) {
+                Item fragment = items.get(i);
+                if (!fragment.isNotNullItem() || fragment.quantity <= 0
+                        || fragment.template.behaviorId() != ConstItem.MANH_DA_VUN) continue;
+                for (int j = 0; j < i && fragment.quantity > 0; j++) {
+                    Item target = items.get(j);
+                    if (!target.isNotNullItem() || !canStack(target, fragment)) continue;
+                    int moved = (int) Math.min(fragment.quantity, Math.max(0L, (long) Integer.MAX_VALUE - target.quantity));
+                    target.quantity += moved;
+                    fragment.quantity -= moved;
+                }
+                if (fragment.quantity == 0) items.set(i, ItemService.gI().createItemNull());
+            }
+            for (Item item : items) {
+                if (!item.isNotNullItem() || item.quantity <= 1 || isCurrency(item) || isItemIncremental(item)
+                        || isItemIncrementalOption(item) != -1) continue;
+                for (int i = 0; i < items.size() && item.quantity > 1; i++) {
+                    if (!items.get(i).isNotNullItem()) {
+                        Item single = ItemService.gI().copyItem(item);
+                        single.quantity = 1;
+                        items.set(i, single);
+                        item.quantity--;
+                    }
+                }
+            }
+        }
+    }
+
     private Item putItemBag(Player player, Item item) {
         for (int i = 0; i < player.inventory.itemsBag.size(); i++) {
             if (!player.inventory.itemsBag.get(i).isNotNullItem()) {
@@ -481,6 +529,11 @@ public class InventoryService {
 
     private Item putItemBody(Player player, Item item) {
         Item sItem = item;
+        if (item.quantity != 1) {
+            Service.gI().sendThongBaoOK(player.isPet ? ((Pet) player).master : player,
+                    "Hãy chừa ô trống trong hành trang hoặc rương để tách trang bị trước khi mặc.");
+            return sItem;
+        }
         try {
             byte type = item.getType();
             if (item.isNotNullItem()) {
@@ -1138,6 +1191,7 @@ public class InventoryService {
 
     // --------------------------------------------------------------------------
     public void sendItemBags(Player player) {
+        normalizeItemStacks(player.inventory.itemsBag);
         arrangeItems(player.inventory.itemsBag);
         if (player.nPoint != null) player.nPoint.refreshEquipmentBonuses();
         Message msg;
@@ -1200,6 +1254,7 @@ public class InventoryService {
     }
 
     public void sendItemBox(Player player) {
+        normalizeItemStacks(player.inventory.itemsBox);
         if (player.nPoint != null) player.nPoint.refreshEquipmentBonuses();
         Message msg;
         try {

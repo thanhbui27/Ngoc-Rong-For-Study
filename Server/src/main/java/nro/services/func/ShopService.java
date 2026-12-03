@@ -534,6 +534,7 @@ public class ShopService {
 
     // item reward lucky round---------------------------------------------------
     public void openBoxItemLuckyRound(Player player) {
+        InventoryService.gI().normalizeItemStacks(player.inventory.itemsBoxCrackBall);
         player.iDMark.setShopId(ConstNpc.SIDE_BOX_LUCKY_ROUND);
         InventoryService.gI().arrangeItems(player.inventory.itemsBoxCrackBall);
         Message msg;

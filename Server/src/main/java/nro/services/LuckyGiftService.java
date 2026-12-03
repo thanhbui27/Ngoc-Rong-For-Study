@@ -107,13 +107,6 @@ public final class LuckyGiftService {
 
     static boolean addReward(List<Item> bag, Item reward) {
         if (InventoryService.gI().getCountEmptyListItem(bag) == 0) return false;
-        if (!InventoryService.gI().addItemList(bag, reward, 9999)) {
-            // The generic adder rejects the first full matching stack before
-            // considering empty slots. Still deliver this roll to an empty slot
-            // so players cannot reroll unwanted materials without spending a gift.
-            if (!InventoryService.gI().addItemNotUpToUpQuantity(bag, ItemService.gI().copyItem(reward))) return false;
-            reward.quantity = 0;
-        }
-        return true;
+        return InventoryService.gI().addItemList(bag, reward, 9999);
     }
 }

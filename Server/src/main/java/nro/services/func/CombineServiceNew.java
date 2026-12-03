@@ -2795,17 +2795,18 @@ public class CombineServiceNew {
     }
 
     private float getRatioPhaLeHoa(int star) {
+        // Roll weights out of 400; the menu displays these as percentages (/ 4).
         switch (star) {
             case 0:
-                return 79f;
+                return 320f; // 80%
             case 1:
-                return 49f;
+                return 240f; // 60%
             case 2:
-                return 19f;
+                return 160f; // 40%
             case 3:
-                return 4f;
+                return 80f; // 20%
             case 4:
-                return 1f;
+                return 40f; // 10%
             case 5:
                 return 1f;
             case 6:
