@@ -165,6 +165,7 @@ public final class QuestSimulationBridge {
         tournament=null;
         menus.clear();
         Manager.NPCS.clear();
+        NpcFactory.createNpcConMeo();
         for (DoanhTrai dungeon : DoanhTrai.DOANH_TRAIS) {
             dungeon.zones.clear(); dungeon.bosses.clear(); dungeon.isOpened=false; dungeon.clan=null;
         }
@@ -407,7 +408,7 @@ public final class QuestSimulationBridge {
                     int npc=message.reader().readShort();int choice=message.reader().readByte();
                     if(menus.containsKey(npc))menus.get(npc).confirmMenu(player,choice);
                     else if(npc==5 && player.playerTask.taskMain.id==30) MabuWar.gI().advanceFloor(player);
-                    else if(npc==5)PVPServcice.gI().sendInvitePVP(player,(byte)choice);
+                    else if(npc==5)nro.server.MenuController.getInstance().doSelectMenu(player,npc,choice);
                     else if(npc==23 && choice==0 && player.zone.map.mapId==52) {
                         if(tournament==null) {
                         tournamentClock=java.time.LocalDate.now().atTime(23,multi?29:10).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();

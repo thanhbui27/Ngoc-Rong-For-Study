@@ -1497,6 +1497,7 @@ class BotRunner:
                         and (self.task.get("task_id"), self.task.get("index")) == (16, 0)
                         and options and "vàng" in labels[0] and self.gold >= 1000000):
                     self._send(32, struct.pack(">hb", npc_id, 0))
+                    self.log(f"Thách đấu: chọn cược thấp nhất với ID {self._pvp_target}")
                     self._quest_request_due = time.monotonic() + 15
                     return
                 if (npc_id == 18 and self.map_id == 46 and self.task.get("task_id") == 10
@@ -1596,6 +1597,7 @@ class BotRunner:
                     if accepted and 0 <= gold <= 1000000 and self.gold >= gold:
                         self._pvp_target = challenger
                         self._send(-59, struct.pack(">BBi", 1, 0, challenger))
+                        self.log(f"Thách đấu: nhận lời mời từ ID {challenger}, cược {gold} vàng")
             elif command == 31:
                 owner, active = reader.i32(), reader.u8()
                 if owner == self.player_id:
@@ -1828,8 +1830,10 @@ class BotRunner:
                         self.power += amount
                     if kind in (1, 2):
                         self.potential += amount
-            elif command in (-25, -26):
+            elif command in (-25, -26, -70):
                 try:
+                    if command == -70:
+                        reader.i16()  # Announcement icon, including account activation errors.
                     notice = reader.utf()
                     self.log("Server: " + notice[:200])
                     lowered_notice = notice.casefold()
@@ -3007,6 +3011,7 @@ class BotRunner:
             if now >= self._coop_due:
                 self._pvp_target = order["opponent"]
                 self._send(-59, struct.pack(">BBi", 0, 0, self._pvp_target))
+                self.log(f"Thách đấu: yêu cầu menu cược với bot ID {self._pvp_target}")
                 self._coop_due = now + 15
             self.set_action("Mời bot đồng đội thách đấu nhiệm vụ")
             return True

@@ -2482,6 +2482,12 @@ class CooperationTests(unittest.TestCase):
         self.tick(helper,101)
         self.assertEqual(helper._coop_order["kind"], "pvp")
 
+    def test_pvp_activation_error_from_admin_announcement_is_visible_in_logs(self):
+        main = self.add_bot(16)
+        notice = "VUI LÒNG KÍCH HOẠT TÀI KHOẢN ĐỂ MỞ KHÓA TÍNH NĂNG THÁCH ĐẤU"
+        main._packet(-70,struct.pack(">h",1139)+java_utf(notice)+b"\x00")
+        self.assertIn("Server: " + notice, [line["message"] for line in main.logs])
+
     def test_paid_active_pvp_keeps_its_partner_when_gold_drops_below_the_next_wager(self):
         main=self.add_bot(16);helper=self.add_bot()
         self.tick(main)

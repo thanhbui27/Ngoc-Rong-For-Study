@@ -154,3 +154,18 @@ bot hỗ trợ vẫn ở 0.0, tự nhận 10 lời mời và hồi sinh giữa c
 bot/gói tin và PvP/TaskService Java thật trong thế giới mô phỏng đã mô tả phía trên.
 Kết quả: `D:/Code/game nro/.codex-backups/quest-audit/team-early-helper.json`;
 log tương ứng không có exception/error. Không thay code Java trong lượt sửa này.
+
+## Đối chiếu superkame qua API dashboard
+
+API chỉ đọc lúc 13:55 ngày 03/12 xác nhận `superkame` vẫn 16.0, count 0, ghép với
+`bot108`/`ngoc967`; hai bot map 7/khu 0, đủ vàng, nhưng dừng ở mời thách đấu. Sửa
+lọc nhiệm vụ trước đó chưa giải quyết ca live này. Bằng chứng local:
+`D:/Code/game nro/.codex-backups/quest-audit/superkame-live-api-20261203.json`.
+
+Bot bổ sung log các bước yêu cầu menu/chọn cược/nhận lời mời, đọc cả thông báo
+quản trị -70 (server dùng cho lỗi yêu cầu kích hoạt tài khoản). Fixture thách đấu
+đi qua `MenuController.doSelectMenu` và NPC Con Mèo thật thay vì gọi tắt hàm gửi
+lời mời. Lượt này Python 179 ca, không lỗi, 1 bỏ qua; mô phỏng đội 14/14 qua,
+JSON `D:/Code/game nro/.codex-backups/quest-audit/team-pvp-menu-controller.json`.
+Những bổ sung này phục vụ tìm chính xác điểm chặn live, chưa xác nhận bot đã đủ
+10 trận trên tài khoản thật.
