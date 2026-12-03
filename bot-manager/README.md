@@ -72,6 +72,34 @@ Log của từng bot được lưu trong `logs/bot-<id>.log`, quay vòng ở m�
 
 `MovementUtility` dùng waypoint trong `ngocrong-clean.sql` và các lựa chọn tàu từ NPC Dr. Brief, Cargo, Cui. Nếu thêm map hoặc đổi đường cổng trên server, cần cập nhật dữ liệu seed; tuyến tới khu riêng tư vẫn phụ thuộc điều kiện vào map của server. Hiện ứng dụng dùng định dạng gói của server trong repo này. Nếu thay giao thức hoặc dữ liệu map trên server, cần cập nhật bộ giải mã và dữ liệu đường đi. Giới hạn 50 bot mỗi ứng dụng để tránh chiếm tài nguyên máy chủ kiểm thử.
 
+## Bot tự hợp tác làm nhiệm vụ
+
+Các bot **đang chạy trong cùng Bot Manager, cùng host/cổng game server** tự hỗ trợ
+nhau khi có nhiệm vụ cần người. Bot ở chế độ nhiệm vụ hoặc AI làm nhiệm vụ yêu cầu
+đồng đội; bot cũ đã qua nhiệm vụ, kể cả bot đang chỉ đánh quái, có thể tạm đi hỗ trợ.
+Bot đang dừng không bị tự bật. Không cần thiết lập cặp bot bằng tay.
+
+- **Bang hội:** ưu tiên mời bot chưa có bang vào bang do bot cùng quản lý làm bang
+  chủ/phó; nếu chưa có thì chọn một bot đủ điều kiện tạo bang. Bot mới vào sau cũng
+  được mời. Các bước đánh quái cùng bang tự tập hợp đúng map/khu và cùng đánh.
+  Bot giữ các bang đã có, không tự rời bang hoặc gộp những bang khác nhau.
+- **Thách đấu:** tự chọn đồng đội, tới cùng map/khu, mời và nhận đấu với mức cược
+  thấp nhất. Bot hỗ trợ nhường thắng; khi bot kia xong thì đổi vai nếu còn bot cần
+  nhiệm vụ. Nếu chưa đủ vàng thì luyện kiếm vàng trước; trận đang diễn ra giữ nguyên
+  cặp dù có bot mới xuất hiện.
+- **Đại hội:** tập hợp bốn bot và đăng ký qua NPC, ưu tiên cùng hạng sức mạnh. Các
+  bot phối hợp vòng đấu để bot cần nhiệm vụ thắng hai vòng có đối thủ. Khi chưa mở
+  đăng ký, bot hỗ trợ được trả về làm việc khác và thử lại sau.
+- **Doanh trại:** mời đủ người vào bang, chờ điều kiện thành viên và tập hợp ít nhất
+  ba bot hợp lệ trước cổng. Đồng đội hỗ trợ dọn quái/boss chặn đường; các bot cùng
+  cần Trung Úy Trắng tập hợp trước khi hạ boss. Server ghi nhận cho đồng đội còn
+  sống, cùng bang và cùng khu khi boss bị hạ, mỗi lượt hạ chỉ một lần.
+
+Bot hỗ trợ giữ cấu hình/chế độ ban đầu và quay về map cũ khi hết việc. Hành động
+hiện tại hiển thị đang hỗ trợ, tập hợp hay chờ điều kiện. Điều kiện server về
+vàng, sức mạnh, giờ đại hội, bang tối thiểu 5 thành viên và tuổi thành viên doanh
+trại 2 ngày vẫn áp dụng; bang vừa tạo không thể vào doanh trại ngay.
+
 ## Lọc set kích hoạt mạnh nhất
 
 Chọn bot → **Nhân vật** → **Auto item** → **Lọc set kích hoạt**. Danh sách gom

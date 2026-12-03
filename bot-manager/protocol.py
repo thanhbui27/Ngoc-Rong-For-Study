@@ -377,6 +377,42 @@ def parse_actor(reader: Reader) -> dict:
     return actor
 
 
+def parse_clan(payload: bytes) -> dict:
+    reader = Reader(payload)
+    clan_id = reader.i32()
+    result = dict(id=clan_id, role=-1, name="", members={}, capacity=0, count=0)
+    if clan_id < 0 or reader.pos == len(payload):
+        return result
+    result["name"] = reader.utf()
+    reader.utf()  # slogan
+    reader.u8()
+    reader.utf()  # power
+    reader.utf()  # leader
+    result["count"], result["capacity"], result["role"] = reader.u8(), reader.u8(), reader.u8()
+    reader.raw(5)  # clan points and level
+    members_data = payload[reader.pos:]
+    # Versions above 220 include a head icon; older fixture/client packets do not.
+    for has_head_icon in (True, False):
+        members = {}
+        r = Reader(members_data)
+        try:
+            for _ in range(result["count"]):
+                player_id = r.i32()
+                r.raw(8 if has_head_icon else 6)
+                name, role = r.utf(), r.u8()
+                r.utf()  # power
+                r.raw(16)  # donations, received, clan points and member points
+                joined = r.i32()
+                if player_id <= 0 or role not in (0, 1, 2) or joined <= 0 or not name:
+                    raise ValueError("Invalid clan member")
+                members[player_id] = dict(name=name, role=role, joined=joined)
+            result["members"] = members
+            break
+        except (ValueError, UnicodeError, struct.error):
+            continue
+    return result
+
+
 def parse_task(payload: bytes) -> dict:
     reader = Reader(payload)
     task_id, index = reader.i16(), reader.u8()

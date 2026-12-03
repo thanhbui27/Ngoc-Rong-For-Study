@@ -20,11 +20,13 @@ import struct
 import subprocess
 import sys
 import tempfile
+import uuid
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bot
-from bot import BotConfig, BotRunner, ROUTES
+from bot import BotConfig, BotRunner, BotManager, ROUTES
+from storage import ConfigStore
 from movement import SHIP_DESTINATIONS, STATION_NPCS
 from protocol import ItemMap, java_utf
 
@@ -106,6 +108,19 @@ class JavaTasks:
         self.errors.close()
 
 
+def prepare_runner(r, gender, send):
+    r._send = send
+    r.gender = gender
+    r.hp = r.max_hp = r.mp = r.max_mp = 10000
+    r.damage = 2000000
+    r.base_damage = 10000
+    r.power = 2000000000
+    r.potential = 100000
+    r.stamina = r.max_stamina = 100
+    r.bag_capacity = 40
+    r.learned_skill_ids = {(0, 14, 28)[gender]}
+
+
 class Simulation:
     def __init__(self, java, gender, task=0, index=0, prerequisites=False, cooperative=False):
         self.java, self.maps = java, geometry()
@@ -116,16 +131,8 @@ class Simulation:
         self.karin_confirmed = False
         self.runner = BotRunner(BotConfig("Quest audit", "audit-only", "unused", gender=gender, stat="off"))
         r = self.runner
-        r._send = lambda command, payload=b"": self.queue.append((command, payload))
-        r.gender, r.player_id = gender, 1234
-        r.hp = r.max_hp = r.mp = r.max_mp = 10000
-        r.damage = 2000000
-        r.base_damage = 10000
-        r.power = 2000000000
-        r.potential = 100000
-        r.stamina = r.max_stamina = 100
-        r.bag_capacity = 40
-        r.learned_skill_ids = {(0, 14, 28)[gender]}
+        prepare_runner(r, gender, lambda command, payload=b"": self.queue.append((command, payload)))
+        r.player_id = 1234
         try:
             self.server = java.call(op="reset", gender=gender, task=task, index=index,
                                     map=39 + gender if task == 0 and index == 0 else 21 + gender,
@@ -226,7 +233,8 @@ class Simulation:
             elif id == 38:
                 self.menu(id,["Kể chuyện","Quay về quá khứ"] if r.map_id == 102
                           else ["Kể chuyện","Đi đến tương lai","Từ chối"])
-            elif id == 23 and self.server["task"] == 18 and self.server["index"] == 1:
+            elif id == 23 and ((self.server["task"],self.server["index"]) == (18,1)
+                               or r._coop_order and r._coop_order["kind"] == "tournament"):
                 self.menu(id,["Thông tin Chi tiết","Đăng kí","Giải Siêu Hạng"])
             elif id == 5:
                 pass
@@ -355,6 +363,128 @@ class Simulation:
         self.runner.close()
 
 
+class TeamBot(Simulation):
+    def __init__(self, team, player_id, gender, mode):
+        self.team = team
+        self.maps, self.now, self.karin_confirmed = geometry(), team.now, False
+        self.queue, self.trace, self.commands = deque(), deque(maxlen=25), Counter()
+        self.runner = team.manager.create(BotConfig("Team", f"fixture{player_id}", "fixture", gender=gender,
+                                                    mode=mode, stat="off", auto_register=False))
+        self.runner.player_id = player_id
+        prepare_runner(self.runner, gender, lambda command, payload=b"": self.queue.append((command, payload)))
+        node = self
+        class ActorTasks:
+            def call(self, **event):
+                response = team.java.call(actor=player_id, **event)
+                return team.route(response, node)
+        self.java = ActorTasks()
+
+    def event(self, **event):
+        super().event(**event)
+        if (self.server["map"],self.server["zone"]) != (self.runner.map_id,self.runner.zone):
+            self.map_packet(self.server["map"],self.server["x"],self.server["y"],self.server["zone"])
+
+    def handle(self, command, payload):
+        if command == -15:
+            self.commands[command] += 1
+            self.event(op="home")
+        else:
+            super().handle(command,payload)
+
+
+class TeamSimulation:
+    def __init__(self, java, directory, task, index, helpers):
+        self.java, self.now = java, 1000.0
+        self.manager = BotManager(ConfigStore(Path(directory)/f"team-{uuid.uuid4().hex}.dat"))
+        self.nodes = {}
+        try:
+            self.setup(task,index,helpers)
+        except BaseException:
+            self.close()
+            raise
+
+    def setup(self,task,index,helpers):
+        main = TeamBot(self,1234,0,"auto");self.nodes[1234]=main
+        main.deliver(self.route(self.java.call(op="reset",gender=0,task=task,index=index,map=21,
+                                          power=2000000000,multi=True),main))
+        main.map_packet(21,100,300)
+        for helper_task, helper_index in helpers:
+            self.add(helper_task,helper_index,"auto" if helper_task==16 else "farm")
+        for node in self.nodes.values():node.event(op="supplies")
+
+    def add(self,task,index,mode="auto"):
+        player_id=2000+len(self.nodes)-1
+        node=TeamBot(self,player_id,len(self.nodes)%3,mode);self.nodes[player_id]=node
+        response=self.java.call(actor=1234,op="adopt_peer",id=player_id,gender=node.runner.gender,
+                                task=task,index=index,map=21+node.runner.gender)
+        node.deliver(self.route(response,node));node.map_packet(21+node.runner.gender,100,300)
+        return node
+
+    def route(self,response,selected):
+        own=[]
+        for packet in response.get("packets",[]):
+            target=packet.get("player_id",selected.runner.player_id)
+            if target==selected.runner.player_id:own.append(packet)
+            elif target in self.nodes:
+                self.nodes[target].runner._packet(packet["command"],base64.b64decode(packet["payload"]))
+        return {**response,"packets":own}
+
+    def run(self,done,limit=5000):
+        for tick in range(limit):
+            self.now+=0.8
+            with patch("bot.time.monotonic",return_value=self.now):
+                for node in self.nodes.values():
+                    node.now=self.now;node.event(op="state");node.runner._tick()
+                for _ in range(100):
+                    queued=False
+                    for node in self.nodes.values():
+                        if node.queue:node.handle(*node.queue.popleft());queued=True
+                    if not queued:break
+                else:raise AssertionError("Team packet loop")
+                self.nodes[1234].event(op="world_tick",now=self.now)
+                for node in self.nodes.values():node.event(op="state")
+            if done():return tick+1
+        raise AssertionError(json.dumps([{k:getattr(n.runner,k) for k in ("player_id","action","map_id","zone","hp","gold","clan_id","task","_coop_order")}
+                                         for n in self.nodes.values()],ensure_ascii=False))
+
+    def close(self):
+        self.manager.close()
+
+
+def replay_teams(java,directory):
+    results=[]
+    cases=[("new_and_old",12,0,[(32,0)]),("clan_combat",13,0,[(32,0)]),
+           ("clan_both_directions",13,0,[(13,0)]),
+           *[(f"clan_{t}_{i}",t,i,[(32,0)]) for t,i in ((13,1),(13,2),(15,1),(15,2),(15,3),(24,4))],
+           ("pvp_both_directions",16,0,[(16,0)]),("tournament",18,1,[(32,0)]*3),
+           ("dungeon",19,1,[(32,0)]*4),("dungeon_both_directions",19,1,[(19,1),(32,0),(32,0),(32,0)])]
+    for name,task,index,helpers in cases:
+        team=TeamSimulation(java,directory,task,index,helpers)
+        try:
+            main=team.nodes[1234]
+            if name=="tournament":
+                for node in team.nodes.values():node.map_packet(52,536,336)
+            if name=="new_and_old":
+                ticks=team.run(lambda:main.runner.clan_id>=0 and main.runner.task.get("task_id")>=13)
+                late=team.add(12,0)
+                ticks+=team.run(lambda:late.runner.clan_id==main.runner.clan_id and late.runner.task.get("task_id")>=13)
+            elif name in ("pvp_both_directions","clan_both_directions"):
+                ticks=team.run(lambda:all((n.server['task'],n.server['index'])!=(task,index) for n in team.nodes.values()))
+            elif name.startswith("dungeon"):
+                ticks=team.run(lambda:len({n.runner.clan_id for n in team.nodes.values()})==1 and main.runner.clan_id>=0)
+                assert not any(n.commands[33] for n in team.nodes.values()),"Entered dungeon before membership age"
+                main.event(op="establish_clan_age")
+                ticks+=team.run(lambda:all((n.server['task'],n.server['index'])!=(19,1) for n in team.nodes.values()))
+            else:
+                ticks=team.run(lambda:(main.server['task'],main.server['index'])!=(task,index))
+            row=dict(scenario=name,status="progressed",ticks=ticks,bots=len(team.nodes),
+                     final=[dict(player=n.runner.player_id,task=n.server['task'],index=n.server['index'],
+                                 clan=n.runner.clan_id,commands=dict(n.commands)) for n in team.nodes.values()])
+            results.append(row);print(json.dumps(row),flush=True)
+        finally:team.close()
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--classpath", required=True, help="Compiled Server test/runtime dependencies")
@@ -362,8 +492,16 @@ def main():
     parser.add_argument("--tasks", help="Comma-separated task IDs; default is every seeded task")
     parser.add_argument("--cooperative", action="store_true", help="Start in an established clan with four fixture teammates")
     parser.add_argument("--continuous-only", action="store_true")
+    parser.add_argument("--team", action="store_true", help="Run multiple real BotRunners through managed cooperation")
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    if args.team:
+        with tempfile.TemporaryDirectory() as logs,patch.object(bot,"LOG_DIR",Path(logs)):
+            java=JavaTasks(args.classpath,args.output.with_suffix('.server.log'))
+            try:results=replay_teams(java,logs)
+            finally:java.close()
+        args.output.write_text(json.dumps(results,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        return
     tasks = templates()
     selected = {int(id) for id in args.tasks.split(",")} if args.tasks else set(tasks)
     if args.continuous_only:

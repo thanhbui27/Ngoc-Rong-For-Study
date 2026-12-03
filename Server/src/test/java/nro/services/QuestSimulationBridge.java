@@ -53,6 +53,8 @@ public final class QuestSimulationBridge {
     private static long tournamentClock;
     private static final java.util.Map<Integer,Npc> menus = new HashMap<>();
     private static JsonArray worldMaps;
+    private static boolean multi;
+    private static final java.util.Map<Long,SimPlayer> controlled = new LinkedHashMap<>();
 
     private static class SimPlayer extends Player {
         @Override public int version() { return 218; }
@@ -61,7 +63,7 @@ public final class QuestSimulationBridge {
         @Override public void sendMessage(Message msg) {
             // The driver supplies seed geometry after each production transport.
             if(msg.command == -24) return;
-            if(this != player) {
+            if(this != player && !controlled.containsKey(this.id)) {
                 if(msg.command == -59 && msg.getData()[0] == 3) {
                     try {
                         var data = new ByteArrayOutputStream();var out = new DataOutputStream(data);
@@ -72,6 +74,7 @@ public final class QuestSimulationBridge {
                 return;
             }
             JsonObject packet = new JsonObject();
+            packet.addProperty("player_id",id);
             packet.addProperty("command", msg.command);
             packet.addProperty("payload", Base64.getEncoder().encodeToString(msg.getData()));
             packets.add(packet);
@@ -81,6 +84,11 @@ public final class QuestSimulationBridge {
     private static int number(JsonObject o, String field) { return o.get(field).getAsInt(); }
 
     private static void load(JsonObject input) {
+        try {
+            var ctor=nro.server.Client.class.getDeclaredConstructor(boolean.class);ctor.setAccessible(true);
+            var singleton=nro.server.Client.class.getDeclaredField("i");singleton.setAccessible(true);
+            singleton.set(null,ctor.newInstance(false));
+        } catch(Exception e) {throw new IllegalStateException(e);}
         worldMaps=input.getAsJsonArray("world_maps");
         try(var listener = new ServerSocket(0,1,java.net.InetAddress.getLoopbackAddress())) {
             sessionPeer = new Socket(java.net.InetAddress.getLoopbackAddress(),listener.getLocalPort());
@@ -150,6 +158,7 @@ public final class QuestSimulationBridge {
     }
 
     private static void reset(JsonObject input) {
+        multi=false;controlled.clear();
         BossManager.BOSSES_IN_GAME.clear();
         worldBosses.clear();
         peers.clear();respawnAt.clear();spawnZones.clear();worldNow=0;ringReady=0;
@@ -165,6 +174,7 @@ public final class QuestSimulationBridge {
         war.initBoss=true;war.clearBoss=false;war.bosses.clear();
         maps.clear(); Manager.MAPS.clear();
         player = new SimPlayer(); player.id = 1234; player.name = "QuestAudit"; player.loaded = true;
+        controlled.put(player.id,player);
         player.gender = (byte) number(input, "gender"); player.setRewardLimit(new byte[1]);
         player.nPoint = new NPoint(player) {
             @Override public void calPoint() {}
@@ -218,16 +228,7 @@ public final class QuestSimulationBridge {
                 peer.clan=player.clan;player.clan.addClanMember(peer,(byte)2);
                 peer.clanMember.joinTime=player.clanMember.joinTime;
             }
-            for(int id=53;id<=62;id++) {
-                location(id,100,300,false);DoanhTrai.DOANH_TRAIS.get(0).zones.add(player.zone);
-                for(JsonElement entry:worldMaps) if(number(entry.getAsJsonObject(),"id")==id) {
-                    for(JsonElement row:entry.getAsJsonObject().getAsJsonArray("mobs")) {
-                        JsonArray data=row.getAsJsonArray();Mob mob=new Mob();
-                        mob.id=player.zone.mobs.size();mob.tempId=data.get(0).getAsInt();mob.zone=player.zone;
-                        mob.point.setHP(1000);mob.point.setHpFull(1000);player.zone.mobs.add(mob);
-                    }
-                }
-            }
+            initDungeonMaps();
         }
         try {
             var mapField = Boss.class.getDeclaredField("mapJoin"); mapField.setAccessible(true);
@@ -278,6 +279,21 @@ public final class QuestSimulationBridge {
         } catch (Exception e) { throw new IllegalStateException(e); }
     }
 
+    private static void initDungeonMaps() {
+        int oldMap=player.zone.map.mapId,oldX=player.location.x,oldY=player.location.y;
+        for(int id=53;id<=62;id++) {
+            location(id,100,300,false);DoanhTrai.DOANH_TRAIS.get(0).zones.add(player.zone);
+            for(JsonElement entry:worldMaps) if(number(entry.getAsJsonObject(),"id")==id) {
+                for(JsonElement row:entry.getAsJsonObject().getAsJsonArray("mobs")) {
+                    JsonArray data=row.getAsJsonArray();Mob mob=new Mob();
+                    mob.id=player.zone.mobs.size();mob.tempId=data.get(0).getAsInt();mob.zone=player.zone;
+                    mob.point.setHP(1000);mob.point.setHpFull(1000);player.zone.mobs.add(mob);
+                }
+            }
+        }
+        location(oldMap,oldX,oldY,false);
+    }
+
     private static void location(int id, int x, int y, boolean progress) {
         nro.models.map.Map map = maps.computeIfAbsent(id, key -> {
             var created = new nro.models.map.Map(key, "audit", (byte) 0, (byte) 0, (byte) 0,
@@ -302,10 +318,60 @@ public final class QuestSimulationBridge {
 
     private static JsonObject run(JsonObject input) throws Exception {
         packets.clear();
+        if(input.has("actor")) player=controlled.get(input.get("actor").getAsLong());
         String op = input.get("op").getAsString();
         switch (op) {
             case "load" -> load(input);
             case "reset" -> reset(input);
+            case "adopt_peer" -> {
+                multi=true;controlled.put(player.id,player);
+                if(DoanhTrai.DOANH_TRAIS.get(0).zones.isEmpty()) initDungeonMaps();
+                SimPlayer peer=peers.stream().filter(p->p.id==input.get("id").getAsLong()).findFirst().orElseThrow();
+                peer.loaded=true;peer.gender=(byte)number(input,"gender");peer.setRewardLimit(new byte[1]);
+                peer.nPoint=new NPoint(peer) {
+                    @Override public void calPoint() {}
+                    @Override public void refreshEquipmentBonuses() {}
+                    @Override public void powerUp(long n) {power+=n;}
+                    @Override public void tiemNangUp(long n) {tiemNang+=n;}
+                };
+                peer.nPoint.hp=peer.nPoint.hpMax=10000;peer.nPoint.mp=peer.nPoint.mpMax=10000;
+                peer.nPoint.power=2000000000L;peer.nPoint.dameg=10000;peer.inventory.gold=1000000000;
+                peer.clan=null;peer.clanMember=null;
+                for(int i=0;i<40;i++)peer.inventory.itemsBag.add(new Item());
+                for(int i=0;i<10;i++)peer.inventory.itemsBox.add(new Item());
+                int[][] gear={{0,6,21,27,12},{1,7,22,28,12},{2,8,23,29,12}};
+                for(int i=0;i<5;i++)peer.inventory.itemsBody.set(i,ItemService.gI().createNewItem((short)gear[peer.gender][i]));
+                peer.playerSkill.skills.add(nro.utils.SkillUtil.createSkill(new int[]{0,2,4}[peer.gender],1));
+                peer.playerSkill.skillSelect=peer.playerSkill.skills.get(0);
+                peer.playerTask.taskMain=TASKS.getTaskMainById(peer,number(input,"task"));
+                peer.playerTask.taskMain.index=number(input,"index");
+                controlled.put(peer.id,peer);
+                var registry=nro.server.Client.class.getDeclaredField("players_id");registry.setAccessible(true);
+                @SuppressWarnings("unchecked") var online=(java.util.Map<Long,Player>)registry.get(nro.server.Client.gI());
+                online.putAll(controlled);
+                player=peer;location(number(input,"map"),100,300,false);
+                TASKS.sendTaskMain(peer);InventoryService.gI().sendItemBody(peer);
+                InventoryService.gI().sendItemBags(peer);Service.gI().sendMoney(peer);
+            }
+            case "supplies" -> {
+                give(65,50);
+                Item pea=player.inventory.itemsBag.stream().filter(i->i.isNotNullItem()&&i.template.behaviorId()==65).findFirst().orElseThrow();
+                pea.itemOptions.add(new ItemOption(48,10000));
+                InventoryService.gI().sendItemBags(player);
+            }
+            case "state" -> { }
+            case "home" -> {
+                nro.services.func.PVPServcice.gI().finishPVP(player,nro.models.pvp.PVP.TYPE_LEAVE_MAP);
+                if(player.isDie())Service.gI().hsChar(player,1,1);
+                location(21+player.gender,200,336,true);
+            }
+            case "establish_clan_age" -> {
+                // Explicit world prerequisite for the dungeon scenario, not quest completion.
+                if(player.clan!=null) {
+                    for(var member:player.clan.members)member.joinTime=(int)(System.currentTimeMillis()/1000-3*86400);
+                    player.clan.sendMyClanForAllMember();
+                }
+            }
             case "location" -> location(number(input, "map"), number(input, "x"), number(input, "y"), true);
             case "dungeon_waypoint" -> {
                 int target=number(input,"map");
@@ -342,20 +408,24 @@ public final class QuestSimulationBridge {
                     if(menus.containsKey(npc))menus.get(npc).confirmMenu(player,choice);
                     else if(npc==5 && player.playerTask.taskMain.id==30) MabuWar.gI().advanceFloor(player);
                     else if(npc==5)PVPServcice.gI().sendInvitePVP(player,(byte)choice);
-                    else if(npc==23 && choice==0 && player.zone.map.mapId==52 && tournament==null) {
-                        tournamentClock=java.time.LocalDate.now().atTime(23,10).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+                    else if(npc==23 && choice==0 && player.zone.map.mapId==52) {
+                        if(tournament==null) {
+                        tournamentClock=java.time.LocalDate.now().atTime(23,multi?29:10).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
                         tournament=new nro.models.map.DaiHoiVoThuat.QuestTournamentSimulation();
                         var lobby=player.zone;location(51,100,300,false);location(52,252,336,false);
                         tournament.add(player);
-                        for(SimPlayer peer:peers.subList(0,3)) {
+                        if(!multi) for(SimPlayer peer:peers.subList(0,3)) {
                             if(peer.zone!=null)peer.zone.removePlayer(peer);
                             peer.zone=lobby;lobby.addPlayer(peer);peer.nPoint.hp=1000;
                             tournament.add(peer);tournament.registerAt(peer,tournamentClock);
                         }
+                        }
+                        tournament.add(player);
                         tournament.registerAt(player,tournamentClock);
                     }
                 }
                 else if(command == -43) {
+                    if(multi) {nro.services.func.UseItem.gI().doItem(player,message);break;}
                     if(message.reader().readByte() == 0 && message.reader().readByte() == 1) {
                         int slot=message.reader().readUnsignedByte();Item item=player.inventory.itemsBag.get(slot);
                         if(item.isNotNullItem() && item.template.behaviorId() == 992) {
@@ -386,17 +456,17 @@ public final class QuestSimulationBridge {
                 if(player.isgotoPrimaryForest && worldNow>=ringReady) {
                     location(161,169,312,true);player.isgotoPrimaryForest=false;
                 }
-                if(player.playerTask.taskMain.id==16) for(SimPlayer peer:peers) {
+                if(!multi && player.playerTask.taskMain.id==16) for(SimPlayer peer:peers) {
                     if(peer.zone!=player.zone && !peer.isDie()) {
                         if(peer.zone!=null)peer.zone.removePlayer(peer);
                         peer.zone=player.zone;peer.zone.addPlayer(peer);
                     }
                 }
                 if(tournament!=null) {
-                    tournamentClock+=player.zone.map.mapId==51?800:60000;
+                    tournamentClock+=multi || player.zone.map.mapId==51?800:60000;
                     tournament.update(tournamentClock);
                 }
-                if(player.playerTask.taskMain.id==19 && player.zone.map.mapId==27
+                if(!multi && player.playerTask.taskMain.id==19 && player.zone.map.mapId==27
                         && player.clan!=null && player.clan.members.size()>=5) {
                     for(SimPlayer peer:peers.subList(0,2)) {
                         if(peer.zone!=null)peer.zone.removePlayer(peer);
@@ -423,7 +493,7 @@ public final class QuestSimulationBridge {
             }
             case "pvp_attack" -> {
                 long id=input.get("id").getAsLong();
-                SimPlayer peer=peers.stream().filter(p->p.id==id).findFirst().orElse(null);
+                SimPlayer peer=multi?controlled.get(id):peers.stream().filter(p->p.id==id).findFirst().orElse(null);
                 if(peer!=null && peer.zone==player.zone && player.typePk==3 && peer.typePk==3
                         && Util.getDistance(player,peer)<=50 && !peer.isDie()) peer.setDie(player);
             }
@@ -494,6 +564,7 @@ public final class QuestSimulationBridge {
             result.addProperty("map",player.zone.map.mapId);
             result.addProperty("x",player.location.x);result.addProperty("y",player.location.y);
             result.addProperty("zone",player.zone.zoneId);
+            result.addProperty("hp",player.nPoint.hp);result.addProperty("mp",player.nPoint.mp);
             result.addProperty("flag",player.cFlag);
             List<JsonObject> actors = new ArrayList<>();
             for(Boss boss:worldBosses) if(boss.zone == player.zone && !boss.isDie()) {
@@ -504,7 +575,7 @@ public final class QuestSimulationBridge {
             }
             result.add("bosses",JSON.toJsonTree(actors));
             List<JsonObject> players = new ArrayList<>();
-            for(SimPlayer peer:peers) if(peer.zone==player.zone && !peer.isDie()) {
+            for(SimPlayer peer:multi?controlled.values():peers) if(peer!=player && peer.zone==player.zone && !peer.isDie()) {
                 JsonObject actor = new JsonObject();actor.addProperty("id",peer.id);actor.addProperty("name",peer.name);
                 actor.addProperty("x",peer.location.x);actor.addProperty("y",peer.location.y);
                 actor.addProperty("hp",peer.nPoint.hp);actor.addProperty("max_hp",peer.nPoint.hpMax);actor.addProperty("pk",peer.typePk);

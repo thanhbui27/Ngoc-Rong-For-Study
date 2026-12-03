@@ -446,6 +446,11 @@ public class TaskService {
             switch (boss.bossType != 0 ? boss.bossType : (int) boss.id) {
                 case BossFactory.TRUNG_UY_TRANG:
                     doneTask(player, ConstTask.TASK_19_1);
+                    if (player.clan != null && player.zone == boss.zone && boss.zone != null) {
+                        for (Player teammate : new ArrayList<>(boss.zone.getPlayersSameClan(player.clan.id))) {
+                            if (teammate != player && !teammate.isDie()) doneTask(teammate, ConstTask.TASK_19_1);
+                        }
+                    }
                     break;
                 case BossFactory.KUKU:
                     doneTask(player, ConstTask.TASK_21_0);

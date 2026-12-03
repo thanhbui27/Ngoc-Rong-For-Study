@@ -95,3 +95,45 @@ python -X utf8 bot-manager/tests/quest_simulation.py --classpath $taskClasspath 
 ```
 
 `--tasks 19,30` giới hạn kiểm tra độc lập. Lượt liên tục vẫn chạy từ nhiệm vụ 0; `--continuous-only` bỏ phần độc lập. Bridge/driver lỗi trả exit code lỗi; bước không tiến được vẫn ghi `blocked`, không tự coi là thành công.
+
+## Bot tự hợp tác
+
+Bot Manager có bộ điều phối chung cho các bot đang chạy trên cùng host/cổng.
+Bot mới và bot cũ tự mời vào bang, tập hợp đánh quái cùng bang, thay phiên thắng
+thách đấu, đăng ký đại hội và hỗ trợ doanh trại. Bot chế độ chỉ đánh quái cũng
+có thể hỗ trợ rồi quay về map/chế độ cũ. Bot dừng không tự chạy; bang đã có được
+giữ nguyên, không tự rời hoặc gộp bang. Cặp thách đấu đang trả tiền không bị đổi
+khi có bot mới vào. Khi đại hội chưa mở, đồng đội được trả về công việc khác.
+
+Server bổ sung ghi nhận Trung Úy Trắng cho đồng đội còn sống cùng bang/cùng khu,
+qua callback hạ boss hiện có và chỉ một lần mỗi lượt hạ. Những nhiệm vụ boss khác
+giữ quy tắc hiện tại.
+
+Lượt `--team` chạy **13/13 kịch bản thành công** qua nhiều `BotRunner` độc lập:
+
+| Kịch bản | Kết quả |
+|---|---|
+| Bot mới + bot cũ, thêm bot mới vào sau | Cùng bang, cả hai bot mới qua 12.0 |
+| Bang 13.0, 13.1, 13.2, 15.1, 15.2, 15.3, 24.4 | Cùng map/khu, tiến độ qua từng bước |
+| Hai bot cùng cần bang 13.0 | Cả hai qua bước nhờ đánh cùng nhau |
+| Hai bot cùng cần thách đấu | Mỗi bot thắng đủ 10 trận rồi qua 16.0 |
+| Đại hội bốn bot | Tự đăng ký, bot chính thắng hai vòng có đối thủ và qua 18.1 |
+| Doanh trại năm bot | Tự lập bang; chặn khi tuổi chưa đủ; qua 19.1 sau khi cấp điều kiện tuổi trong fixture |
+| Hai bot cùng cần Trung Úy Trắng | Cả hai qua 19.1 trong cùng lượt doanh trại |
+
+Kết quả: `D:/Code/game nro/.codex-backups/quest-audit/team-final.json`.
+Log `.server.log` tương ứng không có exception/error. Lượt này dùng ClanService,
+PvP, ghép cặp/vòng đại hội và điều kiện vào doanh trại thật trong Java; lời mời,
+đăng ký, di chuyển và tấn công đến từ chính các bot, không được đối thủ fixture
+tự nhận hộ. H2 chạy trong RAM; thế giới/sát thương/hồi quái và đồng hồ vẫn được
+mô phỏng. Có mô hình chết/hồi sinh trong thách đấu; tài nguyên vẫn được cấp rộng.
+Tuổi bang được cấp riêng sau khi kiểm tra chặn cửa. Không dùng tài khoản thật và
+không truy cập VPS. Đây là kiểm chứng luồng phối hợp, chưa phải chạy ngoài game.
+
+Kiểm thử cuối bản phối hợp: **Python 176 ca, 0 lỗi, 1 bỏ qua**;
+**Java 708 ca, 0 lỗi/thất bại, 4 bỏ qua**. Con số phía trên ghi nhận lượt sửa
+nhiệm vụ trước đó. Chạy lại sau bước build/classpath ở trên:
+
+```powershell
+python -X utf8 bot-manager/tests/quest_simulation.py --classpath $taskClasspath --team --output ../.codex-backups/quest-audit/team-replay.json
+```

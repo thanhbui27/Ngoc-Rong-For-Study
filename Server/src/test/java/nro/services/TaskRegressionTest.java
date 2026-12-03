@@ -30,6 +30,7 @@ public class TaskRegressionTest extends nro.support.ItemTestCase {
     private List<MobTemplate> mobs;
     private List<nro.models.map.Map> maps;
     private List<Boss> bosses;
+    private List<nro.models.skill.NClass> classes;
     private long nextId;
     private final TaskService service=TaskService.gI();
     private static class TestPlayer extends Player {
@@ -45,6 +46,8 @@ public class TaskRegressionTest extends nro.support.ItemTestCase {
         templates=new ArrayList<>(Manager.ITEM_TEMPLATES);options=new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);npcs=new ArrayList<>(Manager.NPCS);
         maps=new ArrayList<>(Manager.MAPS);
         bosses=new ArrayList<>(BossManager.BOSSES_IN_GAME);
+        classes=new ArrayList<>(Manager.NCLASS);
+        while(Manager.NCLASS.size()<3)Manager.NCLASS.add(new nro.models.skill.NClass());
         mobs=new ArrayList<>(Manager.MOB_TEMPLATES);
         Manager.TASKS.clear();Manager.SIDE_TASKS_TEMPLATE.clear();Manager.ITEM_TEMPLATES.clear();Manager.ITEM_OPTION_TEMPLATES.clear();
         for(int id=0;id<3200;id++){ItemTemplate t=new ItemTemplate();t.id=(short)id;t.type=27;t.name="fixture"+id;t.description="";Manager.ITEM_TEMPLATES.add(t);}
@@ -59,6 +62,7 @@ public class TaskRegressionTest extends nro.support.ItemTestCase {
         Manager.MAPS.clear();Manager.MAPS.addAll(maps);
         Manager.MOB_TEMPLATES.clear();Manager.MOB_TEMPLATES.addAll(mobs);
         BossManager.BOSSES_IN_GAME.clear();BossManager.BOSSES_IN_GAME.addAll(bosses);
+        Manager.NCLASS.clear();Manager.NCLASS.addAll(classes);
     }
     private TestPlayer player() {
         TestPlayer p=new TestPlayer();p.id=++nextId;p.loaded=true;p.name="fixture";
@@ -124,6 +128,21 @@ public class TaskRegressionTest extends nro.support.ItemTestCase {
             int accepted=0;for(var claim:claims)if(claim.get(2,TimeUnit.SECONDS))accepted++;
             assertEquals(1,accepted);
         } finally {workers.shutdownNow();}
+    }
+
+    @Test public void barracksVictoryCreditsLivingClanTeammatesInTheSameZoneOnlyOnce() {
+        Player killer=player(),ally=player(),outsider=player(),far=player(),dead=player();
+        assign(killer,19,3,2,1);
+        Clan clan=new Clan();killer.clan=ally.clan=far.clan=dead.clan=clan;outsider.clan=new Clan();
+        for(Player p:List.of(ally,outsider,far,dead))p.playerTask.taskMain=new TaskMain(killer.playerTask.taskMain);
+        for(Player p:List.of(killer,ally,outsider,dead)) {p.zone=killer.zone;killer.zone.addPlayer(p);}
+        dead.nPoint.hp=0;
+        Boss boss=questBoss(killer);boss.bossType=BossFactory.TRUNG_UY_TRANG;
+        boss.injured(killer,1000000,true,false);
+        service.checkDoneTaskKillBoss(killer,boss);
+        assertEquals(1,killer.playerTask.taskMain.subTasks.get(1).count);
+        assertEquals(1,ally.playerTask.taskMain.subTasks.get(1).count);
+        for(Player p:List.of(outsider,far,dead))assertEquals(0,p.playerTask.taskMain.subTasks.get(1).count);
     }
 
     @Test public void plantPlanetArrivalRequiresActualTimeRingTravel() {

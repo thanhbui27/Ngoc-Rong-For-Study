@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, field
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from protocol import ItemMap, Reader, Wire, java_utf, parse_actor, parse_item_update, parse_map, parse_part_update, parse_player, parse_shop, parse_stats, parse_task, read_items
+from protocol import ItemMap, Reader, Wire, java_utf, parse_actor, parse_clan, parse_item_update, parse_map, parse_part_update, parse_player, parse_shop, parse_stats, parse_task, read_items
 from movement import MovementUtility
 from routes import Routes
 from storage import ConfigStore
@@ -243,6 +243,11 @@ class BotRunner:
         self._quest_step_done = ""
         self._quest_request_due = 0.0
         self.clan_id = -1
+        self.clan = dict(role=-1, name="", members={}, count=0, capacity=0)
+        self._cooperation = None
+        self._coop_order = None
+        self._coop_origin_map = -1
+        self._coop_due = 0.0
         self._clan_flags: list[dict] = []
         self._quest_search = 0
         self._pvp_target: int | None = None
@@ -363,6 +368,7 @@ class BotRunner:
                 "bag_capacity": self.bag_capacity, "box_capacity": self.box_capacity,
                 "reconnect_attempt": self._reconnect_attempt,
                 "status": self.status, "action": self.action,
+                "cooperation": self._coop_order,
                 "error": self.error, "player_id": self.player_id, "character": self.character,
                 "map_id": self.map_id, "map_name": self.map_name, "zone": self.zone,
                 "x": self.x, "y": self.y,
@@ -649,6 +655,8 @@ class BotRunner:
 
     def stop(self) -> None:
         self._stop.set()
+        if self._cooperation:
+            self._cooperation.invalidate()
         if self._ai_future is not None:
             self._ai_future.cancel()
             self._ai_future = None
@@ -1236,6 +1244,10 @@ class BotRunner:
         self.damage = self.defense = 0
         self.home_map = self.map_id = -1
         self.clan_id = -1
+        self.clan = dict(role=-1, name="", members={}, count=0, capacity=0)
+        self._coop_order = None
+        self._coop_origin_map = -1
+        self._coop_due = 0
         self._clan_flags.clear()
         self._pvp_target = None
         self._pvp_ready = False
@@ -1363,7 +1375,8 @@ class BotRunner:
                     self._transport_ack_due = time.monotonic() + max(1, seconds)
                     self._travel_next = self._transport_ack_due + 10
             elif command == -53:
-                self.clan_id = reader.i32()
+                self.clan = parse_clan(payload)
+                self.clan_id = self.clan["id"]
             elif command == -61:
                 if reader.i32() == self.player_id:
                     self.clan_id = reader.i32()
@@ -1371,10 +1384,13 @@ class BotRunner:
                 self._clan_flags = [dict(id=reader.u8(), name=reader.utf(), gold=reader.i32(), gems=reader.i32())
                                     for _ in range(reader.u8())]
                 self._quest_request_due = 0
-            elif command == -57 and (self.task.get("task_id"), self.task.get("index")) == (12, 0):
+            elif command == -57:
                 reader.utf()
-                self._send(-57, b"\x01" + struct.pack(">i", reader.i32()))
-                self._quest_request_due = time.monotonic() + 10
+                clan_id = reader.i32()
+                if ((self._cooperation and self._cooperation.accepts_clan(self, clan_id))
+                        or (not self._cooperation and (self.task.get("task_id"), self.task.get("index")) == (12, 0))):
+                    self._send(-57, b"\x01" + struct.pack(">i", clan_id))
+                    self._quest_request_due = time.monotonic() + 10
             elif command == 2 and self._auth_phase == "login":
                 self._character_name = character_nickname(self.config)
                 self._send(-28, bytes([2]) + java_utf(self._character_name) + bytes([self.config.gender, (64, 9, 6)[self.config.gender]]))
@@ -1465,12 +1481,15 @@ class BotRunner:
                     self._mabu_points = 0
                     self._quest_request_due = 0
                     return
-                if npc_id == 23 and (self.task.get("task_id"), self.task.get("index")) == (18, 1):
+                if npc_id == 23 and ((self.task.get("task_id"), self.task.get("index")) == (18, 1)
+                                     or self._coop_order and self._coop_order["kind"] == "tournament"):
                     selected = next((i for i, label in enumerate(labels) if label in ("đăng kí", "đăng ký")), None)
                     if selected is None:
                         selected = next((i for i, label in enumerate(labels) if label.startswith("giải ") and "(" in label), None)
                     if selected is not None:
                         self._send(32, struct.pack(">hb", npc_id, selected))
+                    elif self._cooperation and self._coop_order and self._coop_order["kind"] == "tournament":
+                        self._cooperation.defer(self._coop_order["leader"], time.monotonic() + 60)
                     self._quest_request_due = time.monotonic() + 60
                     self.set_action("Chờ giải đại hội bắt đầu hoặc mở đăng ký phù hợp sức mạnh")
                     return
@@ -1502,7 +1521,7 @@ class BotRunner:
                 if (step and step[2] == "spaceship" and self._travel_phase == "menu"
                         and npc_id == self._travel_npc):
                     route = MOVEMENT.next_step(self.map_id, self._travel_goal, set(self._travel_blocked), self.gender,
-                                               task_id=self.task.get("task_id", -1))
+                                               task_id=self._travel_task_id())
                     if route and route.get("labels"):
                         self._travel_menu = next((index for index, label in enumerate(labels)
                                                   if all(word in label for word in route["labels"])), -1)
@@ -1570,9 +1589,11 @@ class BotRunner:
                 if actor:
                     actor["hp"] = 0
             elif command == -59:
-                if reader.u8() == 3 and (self.task.get("task_id"), self.task.get("index")) == (16, 0):
+                if reader.u8() == 3:
                     challenger, gold = reader.i32(), reader.i32()
-                    if 0 <= gold <= 1000000 and self.gold >= gold:
+                    accepted = (self._cooperation.accepts_pvp(self, challenger) if self._cooperation else
+                                (self.task.get("task_id"), self.task.get("index")) == (16, 0))
+                    if accepted and 0 <= gold <= 1000000 and self.gold >= gold:
                         self._pvp_target = challenger
                         self._send(-59, struct.pack(">BBi", 1, 0, challenger))
             elif command == 31:
@@ -2061,7 +2082,9 @@ class BotRunner:
         if self.max_stamina > 0 and self.stamina <= 0 and self.hp * 100 > self.max_hp * 35:
             if self._restore_stamina(now):
                 return
-        if self._recover(now):
+        sparring_helper = (self._coop_order and self._coop_order["kind"] == "pvp"
+                           and self._coop_order["leader"] != self.id)
+        if not sparring_helper and self._recover(now):
             return
         if self._restore_stamina(now):
             return
@@ -2074,13 +2097,18 @@ class BotRunner:
             return
         if self._supply(now):
             return
-        if self.config.mode == "ai" and self._ai_tick(now):
+        cooperation = self._cooperate(now)
+        if cooperation is True:
             return
-        self._quest_target_templates.clear()
-        doing_quest = self.config.mode != "farm" and not (self.config.mode == "ai" and self._ai_goal == "farm")
+        if cooperation is None and self.config.mode == "ai" and self._ai_tick(now):
+            return
+        if cooperation is None:
+            self._quest_target_templates.clear()
+        doing_quest = (cooperation is None and self.config.mode != "farm"
+                       and not (self.config.mode == "ai" and self._ai_goal == "farm"))
         if doing_quest and self._quest(now):
             return
-        fixed_farm_map = self.config.farm_map if self.config.mode == "farm" else -1
+        fixed_farm_map = self.config.farm_map if self.config.mode == "farm" and cooperation is None else -1
         if fixed_farm_map >= 0 and self.map_id != fixed_farm_map:
             self._travel_to(fixed_farm_map, now)
             return
@@ -2867,6 +2895,131 @@ class BotRunner:
             return True
         return True
 
+    def _clear_quest_dungeon(self, now: float, helper: bool = False) -> bool | None:
+        living = [mob for mob in self.mobs.values() if mob.hp > 0 and mob.status not in (0, 1)]
+        if living:
+            self._quest_target_templates = {mob.template_id for mob in living}
+            return False
+        guards = [actor for actor in self._actors.values()
+                  if actor["id"] in (*range(-10009, -10002), *range(-100016, -100009))
+                  and actor["hp"] > 0 and not actor.get("pet")
+                  and (not helper or actor["id"] != -10003)]
+        if guards:
+            return self._quest_attack_actor(guards[0], now)
+        return None
+
+    def _cooperate(self, now: float) -> bool | None:
+        if not self._cooperation:
+            return None
+        order = self._cooperation.order_for(self, now)
+        if order != self._coop_order:
+            old = self._coop_order
+            self._coop_order = order
+            if not old or not order or (old["kind"], old["leader"]) != (order["kind"], order["leader"]):
+                self._coop_due = self._quest_request_due = 0
+                if not self._pvp_ready:
+                    self._pvp_target = None
+            if order and order["leader"] != self.id and self._coop_origin_map < 0:
+                self._coop_origin_map = self.map_id
+        if not order:
+            if self._coop_origin_map >= 0:
+                if self.map_id != self._coop_origin_map:
+                    return self._travel_to(self._coop_origin_map, now)
+                self._coop_origin_map = -1
+            return None
+        kind = order["kind"]
+        self._quest_target_templates.clear()
+        if kind == "wait":
+            self.set_action(order["message"])
+            return True
+        if kind == "fund":
+            self.set_action("Kiếm vàng cho mức cược thách đấu tối thiểu" if self.id != order["leader"]
+                            else "Chờ bot đồng đội đủ vàng thách đấu")
+            return True if self.id == order["leader"] else False
+        if kind == "clan":
+            if self.id == order["leader"]:
+                if self.clan_id < 0:
+                    return self._quest_join_clan(now)
+                if now >= self._coop_due and order["invite"]:
+                    self._send(-57, b"\x00" + struct.pack(">i", order["invite"][0]))
+                    self._coop_due = now + 5
+                self.set_action("Mời các bot cùng vào bang để làm nhiệm vụ")
+            else:
+                self.set_action("Chờ bot đồng đội mời vào bang")
+            return True
+        if kind == "tournament" and self.map_id == 51:
+            opponents = [a for a in self._actors.values() if a["id"] > 0 and a["hp"] > 0 and a.get("pk") == 3]
+            if self._pvp_ready and opponents:
+                opponent = opponents[0]
+                if (self.id == order["leader"] or opponent["id"] != order["winner"]
+                        and self.player_id < opponent["id"]):
+                    return self._quest_attack_actor(opponent, now)
+            self.set_action("Phối hợp vòng đại hội; chờ trận hoặc nhường bot đang cần nhiệm vụ")
+            return True
+        if kind == "dungeon" and 53 <= self.map_id <= 62:
+            if self.id == order["leader"]:
+                if self.map_id == 59 and not order["assembled"]:
+                    self.set_action("Chờ các bot nhận nhiệm vụ cùng tới Trung Úy Trắng")
+                    return True
+                return None
+            clearing = self._clear_quest_dungeon(now, helper=True)
+            if clearing is not None:
+                return clearing
+            if self.map_id != order["map"]:
+                return self._travel_to(order["map"], now)
+            self.set_action("Hỗ trợ doanh trại; để bot nhận nhiệm vụ hạ Trung Úy Trắng")
+            return True
+        if self.map_id != order["map"]:
+            return self._travel_to(order["map"], now)
+        if self.zone != order["zone"]:
+            if now >= self._coop_due:
+                self._send(21, bytes([order["zone"]]))
+                self._coop_due = now + 12
+            self.set_action("Tập hợp cùng khu với bot đồng đội")
+            return True
+        if kind == "dungeon":
+            if not 1285 <= self.x <= 1645 or abs(self.y - order["y"]) > 40:
+                self._move_towards(1450, order["y"])
+                return True
+            if self.id == order["leader"] and order["assembled"]:
+                return None
+            if order["entered"]:
+                return self._travel_to(53, now)
+            self.set_action("Tập hợp đồng đội trước cổng doanh trại")
+            return True
+        if kind == "tournament":
+            if now >= self._quest_request_due:
+                return self._quest_talk_to(52, 23, now)
+            self.set_action("Đã tập hợp đại hội; chờ giờ đăng ký/thi đấu")
+            return True
+        if kind == "pvp":
+            if self.id != order["leader"]:
+                if (self.x - order["x"]) ** 2 + (self.y - order["y"]) ** 2 > 35 ** 2:
+                    self._move_towards(order["x"], order["y"])
+                self.set_action("Hỗ trợ thách đấu cho bot đồng đội")
+                return True
+            if not order["assembled"]:
+                self.set_action("Chờ bot đồng đội tới nhận thách đấu")
+                return True
+            target = self._actors.get(order["opponent"])
+            if target and target["hp"] > 0 and self._pvp_ready and target.get("pk") == 3:
+                return self._quest_attack_actor(target, now)
+            if now >= self._coop_due:
+                self._pvp_target = order["opponent"]
+                self._send(-59, struct.pack(">BBi", 0, 0, self._pvp_target))
+                self._coop_due = now + 15
+            self.set_action("Mời bot đồng đội thách đấu nhiệm vụ")
+            return True
+        if not order["assembled"]:
+            self.set_action("Chờ đủ bot cùng bang ở map/khu nhiệm vụ")
+            return True
+        self._quest_target_templates = set(order["mobs"])
+        self.set_action("Cùng bot đồng đội đánh quái nhiệm vụ bang hội")
+        return False
+
+    def _travel_task_id(self) -> int:
+        return 19 if self._coop_order and self._coop_order["kind"] == "dungeon" else self.task.get("task_id", -1)
+
     def _quest(self, now: float) -> bool:
         task = self.task
         task_id = task.get("task_id", -1)
@@ -2881,15 +3034,9 @@ class BotRunner:
             self.set_action("Bị Babiđây thôi miên; chờ Ôsin giải trừ để tiếp tục nhiệm vụ")
             return True
         if task_id == 19 and 53 <= self.map_id <= 62:
-            living = [mob for mob in self.mobs.values() if mob.hp > 0 and mob.status not in (0, 1)]
-            if living:
-                self._quest_target_templates = {mob.template_id for mob in living}
-                return False
-            guards = [actor for actor in self._actors.values()
-                      if actor["id"] in (*range(-10009, -10002), *range(-100016, -100009)) and actor["hp"] > 0
-                      and not actor.get("pet")]
-            if guards:
-                return self._quest_attack_actor(guards[0], now)
+            clearing = self._clear_quest_dungeon(now)
+            if clearing is not None:
+                return clearing
         if task_id == 30 and 114 <= self.map_id <= 119:
             floor_rules = [rule for (tid, _), rule in QUEST_BOSS_RULES.items()
                            if tid == 30 and self.map_id in rule[2]]
@@ -3250,7 +3397,7 @@ class BotRunner:
                         if template in target_templates]
             if not matching:
                 continue
-            path = MOVEMENT.plan(self.map_id, map_id, blocked, gender=self.gender, task_id=self.task.get("task_id", -1))
+            path = MOVEMENT.plan(self.map_id, map_id, blocked, gender=self.gender, task_id=self._travel_task_id())
             if path is None and 156 <= map_id <= 166 and self.bag.get(992,0) > 0:
                 path = MOVEMENT.plan(161,map_id,blocked,gender=self.gender,task_id=self.task.get("task_id",-1))
                 if path is not None:
@@ -3329,7 +3476,7 @@ class BotRunner:
                                 if expiry > now}
         blocked = set(self._travel_blocked)
         step = MOVEMENT.next_step(self.map_id, goal, blocked, self.gender, allow_spaceships,
-                                  task_id=self.task.get("task_id", -1))
+                                  task_id=self._travel_task_id())
         if step is None:
             self.set_action(f"Chưa có tuyến hợp lệ từ {self._map_label(self.map_id)} tới {self._map_label(goal)}; đang chờ thử lại")
             self._travel_next = now + 10
@@ -3423,6 +3570,216 @@ class BotRunner:
         return True
 
 
+class BotCooperation:
+    """Plan shared objectives; each client executes only its own protocol actions."""
+
+    GROUP_KILLS = {(13, 0), (13, 1), (13, 2), (15, 1), (15, 2), (15, 3), (24, 4)}
+
+    def __init__(self, manager):
+        self.manager = manager
+        self._lock = threading.RLock()
+        self._next_plan = 0.0
+        self._seen = {}
+        self._orders = {}
+        self._deferred = {}
+
+    def _bots(self):
+        with self.manager._lock:
+            return list(self.manager._bots.values())
+
+    def invalidate(self):
+        with self._lock:
+            self._next_plan = 0
+
+    def defer(self, bot_id, until):
+        with self._lock:
+            self._deferred[bot_id] = until
+            self._next_plan = 0
+
+    @staticmethod
+    def _available(bot):
+        return (bot.status == "running" and bot._ready and bot.player_id > 0
+                and not bot._stop.is_set()
+                and not bot._discarding and not bot._trade_phase and bot._skip_quest_id is None)
+
+    def accepts_clan(self, bot, clan_id):
+        return (bot.clan_id < 0 and bot.task.get("task_id", -1) >= 10
+                and any(self._available(peer) and peer.clan_id == clan_id and peer.clan.get("role") in (0, 1)
+                        and self._server(peer) == self._server(bot) for peer in self._bots()))
+
+    def accepts_pvp(self, bot, player_id):
+        order = self.order_for(bot, time.monotonic())
+        return bool(order and order["kind"] == "pvp" and order["winner"] == player_id
+                    and order["leader"] != bot.id)
+
+    @staticmethod
+    def _server(bot):
+        return bot.config.host.casefold(), bot.config.port
+
+    @staticmethod
+    def _key(bot):
+        task = bot.task
+        return task.get("task_id", -1), task.get("index", -1)
+
+    @classmethod
+    def _request(cls, bot):
+        return (bot.config.mode != "farm" and not (bot.config.mode == "ai" and bot._ai_goal == "farm")
+                and (cls._key(bot) in cls.GROUP_KILLS or cls._key(bot) in ((12, 0), (16, 0), (18, 1), (19, 1))))
+
+    @staticmethod
+    def _orders_for(kind, leader, members, **data):
+        order = dict(kind=kind, leader=leader.id, members=[b.player_id for b in members], **data)
+        return {b.id: dict(order) for b in members}
+
+    def _clan_orders(self, need, group, size):
+        if need.clan_id < 0:
+            leaders = [b for b in group if b.clan_id >= 0 and b.clan.get("role") in (0, 1)
+                       and b.clan.get("count", 0) < b.clan.get("capacity", 0)]
+            leader = max(leaders, key=lambda b: (b.clan.get("count", 0), -b.player_id), default=None)
+            if not leader:
+                creators = [b for b in group if b.clan_id < 0 and b.task.get("task_id", -1) >= 12]
+                leader = max(creators, key=lambda b: (b.gold, b.task.get("task_id", -1), -b.player_id), default=None)
+            if not leader:
+                return None
+            targets = [b for b in group if b.clan_id < 0 and b.task.get("task_id", -1) >= 10]
+            if need not in targets:
+                targets.insert(0, need)
+            targets = [b for b in [need, *targets] if b != leader]
+            targets = list(dict.fromkeys(targets))
+            room = leader.clan["capacity"] - leader.clan["count"] if leader.clan_id >= 0 else 14
+            targets = targets[:room]
+            members = [leader, *targets]
+            invite = [b.player_id for b in targets if b != leader and b.clan_id < 0]
+            return self._orders_for("clan", leader, members, invite=invite)
+        same = [b for b in group if b.clan_id == need.clan_id]
+        missing = max(0, size - len(same))
+        leader = next((b for b in same if b.clan.get("role") in (0, 1)), None)
+        candidates = [b for b in group if b.clan_id < 0 and b.task.get("task_id", -1) >= 10]
+        if missing and leader and candidates and leader.clan.get("count", 0) < leader.clan.get("capacity", 0):
+            targets = candidates[:min(missing, leader.clan["capacity"] - leader.clan["count"])]
+            return self._orders_for("clan", leader, [*same, *targets], invite=[b.player_id for b in targets])
+        return None
+
+    def _plan_request(self, need, group):
+        task = need.task
+        key = task.get("task_id", -1), task.get("index", -1)
+        peers = [b for b in group if b != need and b.task.get("task_id", -1) >= 10]
+        if key == (12, 0):
+            return self._clan_orders(need, group, 3) if need.clan_id < 0 else {}
+        if key == (16, 0):
+            if need.gold < 1000000 and not need._pvp_ready:
+                return {}  # Existing quest logic farms the minimum wager.
+            previous = self._orders.get(need.id, {})
+            partner = previous.get("opponent") if previous.get("kind") == "pvp" else need._pvp_target
+            opponent = next((b for b in peers if b.player_id == partner
+                             and (b.gold >= 1000000 or b._pvp_ready or need._pvp_ready)), None)
+            if not opponent:
+                opponent = min((b for b in peers if b.gold >= 1000000 or need._pvp_ready
+                                and b._pvp_target == need.player_id),
+                               key=lambda b: (b.hp <= 0, b.hp, b.player_id), default=None)
+            if opponent:
+                members = [need, opponent]
+                # Keep the supporting bot near its own revival point between rounds.
+                goal = PLANET_VILLAGE_MAPS[opponent.gender]
+                zone = need.zone if need.map_id == goal else opponent.zone if opponent.map_id == goal else 0
+                return self._orders_for("pvp", need, members, map=goal, zone=zone,
+                                        winner=need.player_id, opponent=opponent.player_id,
+                                        x=need.x, y=need.y, assembled=all(
+                                            b.map_id == goal and b.zone == zone and b.hp > 0 for b in members))
+            if peers:
+                return self._orders_for("fund", need, [need, max(peers, key=lambda b: b.gold)])
+            return None
+        if key == (18, 1):
+            # Prefer entrants in the same power bracket; elite hours accept every bracket.
+            bracket = lambda b: sum(b.power >= limit for limit in (1500000, 15000000, 150000000, 1500000000))
+            helpers = sorted(peers, key=lambda b: (bracket(b) != bracket(need), b.player_id))[:3]
+            if len(helpers) == 3:
+                return self._orders_for("tournament", need, [need, *helpers], map=52,
+                                        zone=need.zone if need.map_id == 52 else 0, winner=need.player_id)
+            return None
+        dungeon = key == (19, 1)
+        size = 5 if dungeon and need.clan.get("count", 0) < 5 else 3 if dungeon else 2
+        formation = self._clan_orders(need, group, size)
+        if formation:
+            return formation
+        if need.clan_id < 0:
+            return None
+        same = [b for b in peers if b.clan_id == need.clan_id]
+        if dungeon:
+            joined = need.clan.get("members", {}).get(need.player_id, {}).get("joined", 0)
+            if not joined or time.time() - joined < 2 * 86400 or need.clan.get("count", 0) < 5:
+                return None
+            eligible = [b for b in same if time.time() - b.clan.get("members", {}).get(
+                b.player_id, {}).get("joined", time.time()) >= 2 * 86400]
+            helpers = [b for b in eligible if self._key(b) == (19, 1)]
+            helpers += [b for b in eligible if b not in helpers][:max(0, 2-len(helpers))]
+            if len(helpers) < 2:
+                return None
+            members = [need, *helpers]
+            entered = 53 <= need.map_id <= 62
+            goal = need.map_id if entered else 27
+            zone = need.zone if need.map_id == goal else 0
+            return self._orders_for("dungeon", need, members, map=goal, zone=zone, entered=entered,
+                                    y=need.npcs.get(25, (1520, 336))[1] if goal == 27 else need.y,
+                                    assembled=all(b.map_id == goal and b.zone == zone and b.hp > 0
+                                                  and (entered or 1285 <= b.x <= 1645) for b in members))
+        if not same:
+            return None
+        title = task["steps"][key[1]]["title"]
+        mobs = need._match_quest_mobs(title)
+        goal = need._best_quest_map(mobs) if mobs else None
+        if goal is None:
+            return None
+        helper = next((b for b in same if MOVEMENT.plan(b.map_id, goal, gender=b.gender,
+                                                       task_id=b.task.get("task_id", -1)) is not None), None)
+        if helper:
+            zone = need.zone if need.map_id == goal else helper.zone if helper.map_id == goal else 0
+            members = [need, helper]
+            return self._orders_for("farm", need, members, map=goal, zone=zone, mobs=sorted(mobs),
+                                    assembled=all(b.map_id == goal and b.zone == zone and b.hp > 0 for b in members))
+        return None
+
+    def order_for(self, bot, now):
+        registered = self._bots()
+        with self._lock:
+            if now >= self._next_plan:
+                self._next_plan = now + 0.5
+                bots = [b for b in registered if self._available(b)]
+                requests = [(b, self._key(b)) for b in bots if self._request(b) and not (
+                    (b._pvp_ready or b.map_id == 51) and self._orders.get(b.id, {}).get("leader", b.id) != b.id)]
+                live = {(b.id, *key) for b, key in requests}
+                self._seen = {k: v for k, v in self._seen.items() if k in live}
+                for b, key in requests:
+                    self._seen.setdefault((b.id, *key), now)
+                requests.sort(key=lambda entry: (not entry[0]._pvp_ready, entry[1] != (12, 0),
+                                                 self._seen[(entry[0].id, *entry[1])], entry[0].player_id))
+                orders, occupied = {}, set()
+                for need, key in requests:
+                    if need.id in occupied or self._key(need) != key:
+                        continue
+                    if self._deferred.get(need.id, 0) > now:
+                        orders[need.id] = dict(kind="wait", leader=need.id, message="Chờ đợt đăng ký đại hội; đồng đội tiếp tục công việc khác")
+                        continue
+                    group = [b for b in bots if self._server(b) == self._server(need) and b.id not in occupied
+                             and (not (b._pvp_ready or b.map_id == 51)
+                                  or self._orders.get(b.id, {}).get("leader", b.id) == need.id)]
+                    busy_clan_leader = (key == (12, 0) and need.clan_id < 0 and any(
+                        b not in group and self._server(b) == self._server(need) and b.clan_id >= 0
+                        and b.clan.get("role") in (0, 1) and b.clan.get("count", 0) < b.clan.get("capacity", 0)
+                        for b in bots))
+                    plan = None if busy_clan_leader else self._plan_request(need, group)
+                    if plan:
+                        orders.update(plan)
+                        occupied.update(plan)
+                    elif plan is None:
+                        message = ("Chờ bang đủ 5 thành viên, tuổi thành viên 2 ngày và 2 bot đồng đội" if self._key(need) == (19, 1)
+                                   else "Chờ 3 bot đồng đội cùng đăng ký đại hội" if self._key(need) == (18, 1)
+                                   else "Chờ bot đồng đội sẵn sàng cùng làm nhiệm vụ")
+                        orders[need.id] = dict(kind="wait", leader=need.id, message=message)
+                self._orders = orders
+            return self._orders.get(bot.id) if self._available(bot) else None
+
+
 class BotManager:
     MAX_BOTS = 50
 
@@ -3431,12 +3788,14 @@ class BotManager:
         self._bots: dict[str, BotRunner] = {}
         self._store = store or ConfigStore()
         self._closing = False
+        self._cooperation = BotCooperation(self)
         for record in self._store.load():
             bot_id = record["id"]
             if not isinstance(bot_id, str) or not re.fullmatch(r"[0-9a-f]{10}", bot_id):
                 raise ValueError("ID bot đã lưu không hợp lệ")
             config = BotConfig(**record["config"])
             bot = BotRunner(config, bot_id)
+            bot._cooperation = self._cooperation
             self._bots[bot_id] = bot
 
     def _save(self) -> None:
@@ -3457,6 +3816,7 @@ class BotManager:
                 existing.add(key)
             created = [BotRunner(config) for config in configs]
             for bot in created:
+                bot._cooperation = self._cooperation
                 self._bots[bot.id] = bot
             try:
                 self._save()

@@ -2358,6 +2358,224 @@ class InventoryTests(unittest.TestCase):
         self.runner._send.assert_not_called()
 
 
+class CooperationTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        logs = patch.object(bot, "LOG_DIR", self.root)
+        logs.start(); self.addCleanup(logs.stop)
+        self.manager = BotManager(ConfigStore(self.root / "team.dat"))
+        self.addCleanup(self.manager.close)
+        self.sent = {}
+
+    def add_bot(self, task=32, index=0, mode="auto", host="sim"):
+        n = len(self.sent) + 1
+        runner = self.manager.create(BotConfig("Team", f"team{n}", "fixture", host=host, mode=mode, stat="off"))
+        runner.player_id = n + 1000
+        runner._ready, runner.status = True, "running"
+        runner.hp = runner.max_hp = runner.mp = runner.max_mp = 10000
+        runner.gold, runner.power, runner.damage = 100000000, 2000000000, 100
+        runner.gender, runner.map_id, runner.zone, runner.x, runner.y = 0, 0, 0, 300, 336
+        runner.learned_skill_ids = {0}
+        runner.task = dict(task_id=task, index=index, count=0, steps=[
+            dict(title="fixture", npc_id=-1, map_id=-1) for _ in range(max(10, index+1))])
+        self.sent[runner.id] = []
+        runner._send = lambda command, payload=b"": self.sent[runner.id].append((command,payload))
+        return runner
+
+    def tick(self, runner, now=100):
+        with patch("bot.time.monotonic", return_value=now):
+            return runner._cooperate(now)
+
+    def clan(self, members, clan_id=7, days=3, count=None):
+        for index, runner in enumerate(members):
+            runner.clan_id = clan_id
+            runner.clan = dict(id=clan_id, role=0 if index==0 else 2, name="Guild", capacity=10,
+                               count=count or len(members), members={b.player_id:dict(
+                                   joined=int(time.time()-days*86400), role=0 if i==0 else 2, name=b.config.name)
+                                   for i,b in enumerate(members)})
+
+    def test_old_farming_bot_invites_new_quest_bot_without_new_clan_creation(self):
+        old = self.add_bot(mode="farm"); new = self.add_bot(12)
+        self.clan([old])
+        self.tick(old)
+        self.assertEqual(self.sent[old.id], [(-57,b"\x00"+struct.pack(">i",new.player_id))])
+        self.tick(new)
+        new._packet(-57,java_utf("Invite")+struct.pack(">i",7))
+        self.assertEqual(self.sent[new.id], [(-57,b"\x01"+struct.pack(">i",7))])
+        self.assertEqual(old.config.mode,"farm")
+
+    def test_old_bot_without_a_clan_can_create_one_to_help_new_bot(self):
+        old = self.add_bot(mode="farm"); new = self.add_bot(12)
+        old._clan_flags = [dict(id=1, gold=1000000, gems=-1)]
+        self.tick(old)
+        self.assertEqual(self.sent[old.id][0][0], -46)
+        self.assertEqual(self.sent[old.id][0][1][:2], b"\x02\x01")
+        self.tick(new)
+        self.assertEqual(self.sent[new.id], [])
+
+    def test_clan_mob_helpers_rally_to_the_same_zone_before_combat(self):
+        main = self.add_bot(13); helper = self.add_bot(mode="farm")
+        main.task["steps"][0]["title"] = "Tiêu diệt Heo rừng"
+        self.clan([main, helper])
+        goal = main._best_quest_map(main._match_quest_mobs("Tiêu diệt Heo rừng"))
+        main.map_id = helper.map_id = goal
+        main.zone, helper.zone = 3, 1
+        self.assertTrue(self.tick(helper))
+        self.assertEqual(self.sent[helper.id], [(21,b"\x03")])
+        helper.zone = 3
+        self.assertFalse(self.tick(helper,101))
+        self.assertEqual(helper._quest_target_templates, main._match_quest_mobs("Tiêu diệt Heo rừng"))
+
+    def test_late_new_bot_joins_existing_busy_party_instead_of_creating_separate_clan(self):
+        leader=self.add_bot(mode="farm");main=self.add_bot(13)
+        main.task["steps"][0]["title"]="Tiêu diệt Heo rừng"
+        self.clan([leader,main]);self.tick(main)
+        late=self.add_bot(12)
+        self.tick(leader,101)
+        self.assertEqual(leader._coop_order["kind"],"clan")
+        self.assertEqual(self.sent[leader.id][-1],(-57,b"\x00"+struct.pack(">i",late.player_id)))
+        self.tick(late,101)
+        self.assertFalse(any(c==-46 for c,_ in self.sent[late.id]))
+
+    def test_managed_pvp_helper_accepts_after_passing_quest_and_never_attacks_winner(self):
+        main = self.add_bot(16); helper = self.add_bot(mode="farm")
+        self.tick(main); self.tick(helper)
+        self.assertEqual(self.sent[main.id], [(-59,struct.pack(">BBi",0,0,helper.player_id))])
+        with patch("bot.time.monotonic", return_value=100):
+            helper._packet(-59,bytes([3])+struct.pack(">ii",main.player_id,1000000))
+        self.assertEqual(self.sent[helper.id][-1],(-59,struct.pack(">BBi",1,0,main.player_id)))
+        helper._pvp_ready = True
+        helper._actors[main.player_id] = dict(id=main.player_id,hp=100,pk=3,x=300,y=336,name="Main")
+        self.tick(helper,101)
+        self.assertFalse(any(c==-60 for c,_ in self.sent[helper.id]))
+
+    def test_managed_pvp_can_repeat_with_same_partner_and_then_reverse_roles(self):
+        first = self.add_bot(16); second = self.add_bot(16)
+        self.tick(first); self.tick(second)
+        first._packet(43,struct.pack(">h",1))
+        self.assertIn(second.player_id,first._pvp_won)
+        self.tick(first,116)
+        self.assertEqual(self.sent[first.id][-1],(-59,struct.pack(">BBi",0,0,second.player_id)))
+        first.task["index"] = 1
+        self.tick(second,117)
+        self.assertEqual(second._coop_order["leader"],second.id)
+        self.assertEqual(second._coop_order["opponent"],first.player_id)
+
+    def test_paid_active_pvp_keeps_its_partner_when_gold_drops_below_the_next_wager(self):
+        main=self.add_bot(16);helper=self.add_bot()
+        self.tick(main)
+        main._pvp_ready=helper._pvp_ready=True
+        main.gold=helper.gold=0
+        third=self.add_bot();third.hp=1
+        self.tick(main,101)
+        self.assertEqual(main._coop_order["kind"],"pvp")
+        self.assertEqual(main._coop_order["opponent"],helper.player_id)
+
+    def test_pvp_partner_is_stable_while_another_weak_bot_comes_online(self):
+        main=self.add_bot(16);helper=self.add_bot()
+        self.tick(main)
+        third=self.add_bot();third.hp=1
+        self.tick(main,101)
+        self.assertEqual(main._coop_order["opponent"],helper.player_id)
+
+    def test_new_clan_request_waits_for_active_match_instead_of_interrupting_it(self):
+        main=self.add_bot(16);helper=self.add_bot()
+        self.clan([main,helper]);self.tick(main)
+        main._pvp_ready=helper._pvp_ready=True
+        late=self.add_bot(12)
+        self.tick(late,101)
+        self.assertEqual(late._coop_order["kind"],"wait")
+        self.assertEqual(self.sent[late.id],[])
+        self.assertEqual(self.manager._cooperation.order_for(main,101)["kind"],"pvp")
+        main._pvp_ready=helper._pvp_ready=False
+        self.tick(main,102)
+        self.assertEqual(main._coop_order["kind"],"clan")
+        self.assertEqual(self.sent[main.id][-1],(-57,b"\x00"+struct.pack(">i",late.player_id)))
+
+    def test_external_invites_and_other_servers_are_not_cooperation_partners(self):
+        main = self.add_bot(16); other = self.add_bot(host="other")
+        self.tick(main)
+        with patch("bot.time.monotonic",return_value=100):
+            main._packet(-59,bytes([3])+struct.pack(">ii",other.player_id,1000000))
+        main._packet(-57,java_utf("Unknown")+struct.pack(">i",123))
+        self.assertEqual(self.sent[main.id],[])
+        self.assertEqual(main._coop_order["kind"],"wait")
+
+    def test_stopped_partner_is_released_immediately(self):
+        main = self.add_bot(16); helper = self.add_bot()
+        self.tick(main);helper.stop()
+        self.sent[main.id].clear()
+        self.tick(main,100.1)
+        self.assertEqual(main._coop_order["kind"],"wait")
+        self.assertEqual(self.sent[main.id],[])
+
+    def test_underfunded_old_helper_farms_while_requester_waits(self):
+        main = self.add_bot(16); helper = self.add_bot()
+        helper.gold = 0
+        self.assertFalse(self.tick(helper))
+        self.assertTrue(self.tick(main))
+        self.assertEqual(main._coop_order["kind"],"fund")
+
+    def test_helpers_return_to_original_map_after_objective_finishes(self):
+        main = self.add_bot(16); helper = self.add_bot(mode="farm")
+        self.tick(helper)
+        helper.map_id = 7;main.task["index"] = 1
+        helper._travel_to = Mock(return_value=True)
+        self.tick(helper,101)
+        helper._travel_to.assert_called_once_with(0,101)
+        self.assertEqual(helper.config.mode,"farm")
+
+    def test_tournament_needs_four_bots_and_helpers_register_even_after_quest(self):
+        main = self.add_bot(18,1)
+        self.tick(main);self.assertEqual(main._coop_order["kind"],"wait")
+        helpers = [self.add_bot() for _ in range(3)]
+        helper = helpers[0]
+        self.tick(helper,101)
+        self.assertEqual(helper._coop_order["kind"],"tournament")
+        helper._packet(32,struct.pack(">h",23)+java_utf("Register")+b"\x02"+java_utf("Thông tin")+java_utf("Đăng kí"))
+        self.assertEqual(self.sent[helper.id][-1],(32,struct.pack(">hb",23,1)))
+
+    def test_closed_tournament_releases_helpers_for_other_objectives(self):
+        main=self.add_bot(18,1);helpers=[self.add_bot() for _ in range(3)]
+        self.tick(main)
+        with patch("bot.time.monotonic",return_value=100):
+            main._packet(32,struct.pack(">h",23)+java_utf("Đã hết hạn đăng ký")+b"\x01"+java_utf("Đóng"))
+        self.tick(main,101)
+        self.assertEqual(main._coop_order["kind"],"wait")
+        self.assertIsNone(self.manager._cooperation.order_for(helpers[0],101))
+
+    def test_dungeon_keeps_all_eligible_requesters_together_for_shared_victory(self):
+        members=[self.add_bot(19,1) for _ in range(4)]
+        self.clan(members,count=5)
+        self.tick(members[0])
+        self.assertEqual(set(members[0]._coop_order["members"]),{b.player_id for b in members})
+
+    def test_dungeon_waits_for_membership_age_without_diverting_helpers(self):
+        main = self.add_bot(19,1);helpers=[self.add_bot() for _ in range(2)]
+        self.clan([main,*helpers],days=1,count=5)
+        self.tick(main)
+        self.assertEqual(main._coop_order["kind"],"wait")
+        self.assertIsNone(self.manager._cooperation.order_for(helpers[0],100))
+        self.clan([main,*helpers],days=3,count=5)
+        self.tick(main,101)
+        self.assertEqual(main._coop_order["kind"],"dungeon")
+        self.tick(helpers[0],101)
+        self.assertEqual(helpers[0]._travel_task_id(),19)
+
+    def test_clan_packet_parses_roles_and_membership_age_on_old_and_current_versions(self):
+        for icons in (False,True):
+            joined=int(time.time()-3*86400)
+            data=struct.pack(">i",7)+java_utf("Guild")+java_utf("")+b"\x00"+java_utf("100")+java_utf("Leader")
+            data+=bytes([1,10,0])+struct.pack(">iB",0,1)+struct.pack(">ih",1001,0)
+            if icons:data+=b"\x00\x00"
+            data+=struct.pack(">hh",0,0)+java_utf("Leader")+b"\x00"+java_utf("100")+bytes(16)+struct.pack(">i",joined)
+            clan=bot.parse_clan(data)
+            self.assertEqual(clan["role"],0)
+            self.assertEqual(clan["members"][1001]["joined"],joined)
+
+
 class CombatTests(unittest.TestCase):
     def test_preview_reads_live_mount_frame_counts_once_per_server(self):
         with patch.dict(self.runner._item_catalog, {"named": {}, "items": {3093:{"type":24, "part":44}}}):
