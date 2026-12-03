@@ -46,6 +46,11 @@ class MovementUtility:
                 {**waypoint, "kind": "waypoint", "from_map": current}
                 for waypoint in self.routes.maps.get(current, ())
             ]
+            # Zone.changeMapWaypoint allows falling down from these towers.
+            # This exit is handled in Java and is absent from the map's waypoint packet.
+            if current in (45, 46):
+                edges.append({"kind": "drop", "from_map": current, "go_map": current + 1,
+                              "bounds": (35, 550, 685, 560)})
             if allow_spaceships and current in SHIP_DESTINATIONS:
                 edges.extend({
                     "kind": "spaceship", "from_map": current, "go_map": destination,

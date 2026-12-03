@@ -113,6 +113,13 @@ python -m unittest discover -s tests -v
 
 Bộ kiểm tra giả lập server để xác nhận bắt tay phiên, đăng nhập, đăng ký tài khoản, tạo nhân vật, tải map và gửi lệnh đánh quái. Không cần chạy database hay game server thật để chạy kiểm tra này.
 
+Mô phỏng toàn chuỗi nhiệm vụ dùng vòng tick/gói tin bot và `TaskService` Java thật:
+xem [báo cáo 03/12/2026 và cách chạy lại](../handoff/quest-audit-20261203.md).
+Đã rà đủ 137 bước cho 3 hệ. Bot còn thiếu luật cho nhiều bước bang hội, PvP,
+boss và vận chuyển đặc biệt; kết quả từng bước được ghi riêng, không đồng nghĩa
+bot đã tự chơi hết game. Luồng NPC dùng khoảng cách tròn như server, tiếp tục
+áp sát khi vị trí bị sửa, và biết lối đi xuống Thần Điện/Tháp Karin.
+
 ## Giao diện NRO
 
 Tab **Preview** hiển thị vị trí bot, địa hình map, quái và thanh HP, mục tiêu có vòng vàng, NPC và đồ rơi. Mặc định camera theo bot; bỏ chọn **Theo bot** để xem toàn map. **Tạm dừng hình** chỉ dừng preview, bot vẫn hoạt động. Dữ liệu cập nhật khoảng 3 lần/giây khi mở tab; chuyển tab hoặc ẩn cửa sổ sẽ ngừng lấy dữ liệu preview. Hình nhân vật, quái và tile dùng tài nguyên sẵn có của server trong repo; map thiếu địa hình dùng sơ đồ tọa độ. HP lấy từ gói server; vệt đánh biểu diễn lệnh đánh bot gửi, số sát thương nổi là chênh lệch HP quan sát giữa hai lần cập nhật. Preview dùng bảng 33 tư thế và hiệu ứng skill của client cho đứng, chạy, bay và ra đòn, làm mượt di chuyển/camera giữa các gói cập nhật. Hiển thị NPC, người chơi/boss dạng nhân vật, đệ tử và mini pet từ các gói xuất hiện/di chuyển/rời map; pet bay đọc gói 31, đồ sau lưng đọc -64/-63, áo quần/cải trang lấy part hiện tại. Thú cưỡi hiện khi bay ngoài động tác đánh; số frame của thú cưỡi và hiệu ứng lấy từ server bằng gói 66. Thanh HP/KI nằm trên cảnh; có nút toàn màn hình và tùy chọn bật tên tất cả quái. Hình vẽ khoảng 25 FPS, dữ liệu socket vẫn là nguồn trạng thái; đây là preview quan sát, không có điều khiển nhân vật.

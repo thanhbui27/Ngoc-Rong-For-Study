@@ -1,0 +1,333 @@
+"""Run the production bot tick/packet loop against the real Java TaskService.
+
+World geometry/NPCs/mobs/tasks come from the clean SQL seed. The driver models
+travel, respawns, quest drops and resource-rich combat, not the full game server.
+No task completion is inferred from bot.action, and no skip-task packet is allowed.
+Each independent step probe is explicitly labelled; the continuous run stops at
+its first blocked objective. Results are evidence about this model, not live play.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+from collections import Counter, deque
+import csv
+from functools import lru_cache
+import json
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import bot
+from bot import BotConfig, BotRunner, ROUTES
+from movement import SHIP_DESTINATIONS, STATION_NPCS
+from protocol import ItemMap, java_utf
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@lru_cache(maxsize=1)
+def seed_text():
+    return (ROOT / "ngocrong-clean.sql").read_text(encoding="utf-8")
+
+
+def seed_rows(table):
+    source = seed_text()
+    for block in re.finditer(r"INSERT INTO `" + table + r"`[^\n]*\n(.*?);\n", source, re.S):
+        for row in re.finditer(r"(?ms)^\((.*?)\)(?:,|;)?(?=\s*(?:\n\(|\Z))", block[1]):
+            yield next(csv.reader([row[1]], quotechar="'", skipinitialspace=True, escapechar="\\"))
+
+
+@lru_cache(maxsize=1)
+def templates():
+    tasks = {int(row[0]): dict(id=int(row[0]), name=row[1], steps=[])
+             for row in seed_rows("task_main_template")}
+    for row in seed_rows("task_sub_template"):
+        tasks[int(row[0])]["steps"].append(dict(title=row[1], max_count=int(row[2]),
+                                             npc_id=int(row[4]), map_id=int(row[5])))
+    return tasks
+
+
+@lru_cache(maxsize=1)
+def geometry():
+    result = {}
+    for row in seed_rows("map_template"):
+        # Same nested-array repair used by Manager when loading the SQL template.
+        arrays = [json.loads(row[5].replace('["[', '[[').replace(']"]', ']]').replace('","', ','))]
+        arrays.extend([[int(n) for n in entry.split(",")]
+                       for entry in re.findall(r"\[(-?\d+(?:\s*,\s*-?\d+)+)\]", row[i])]
+                      for i in (6, 7))
+        result[int(row[0])] = dict(name=row[1], waypoints=arrays[0], mobs=arrays[1], npcs=arrays[2])
+    return result
+
+
+class JavaTasks:
+    def __init__(self, classpath, log):
+        self.errors = log.open("w", encoding="utf-8")
+        self.process = subprocess.Popen(["java", "-Xmx256m", "-cp", classpath,
+                                         "nro.services.QuestSimulationBridge"],
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=self.errors, text=True, encoding="utf-8", cwd=ROOT / "Server")
+        self.call(op="load", tasks=list(templates().values()), skills=list(ROUTES.skills_by_id.values()), items=[
+            dict(id=id, name=name, type=ROUTES.item_types[id])
+            for id, name in ROUTES.item_names.items() if id < 3200])
+
+    def call(self, **event):
+        self.process.stdin.write(json.dumps(event, ensure_ascii=True) + "\n")
+        self.process.stdin.flush()
+        line = self.process.stdout.readline()
+        if not line:
+            raise RuntimeError("Java simulation exited; inspect the server log")
+        response = json.loads(line)
+        if "error" in response:
+            raise RuntimeError(response["error"])
+        return response
+
+    def close(self):
+        self.process.stdin.close()
+        try:
+            self.process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+        self.process.stdout.close()
+        self.errors.close()
+
+
+class Simulation:
+    def __init__(self, java, gender, task=0, index=0, prerequisites=False):
+        self.java, self.maps = java, geometry()
+        self.now = 1000.0
+        self.queue = deque()
+        self.trace = deque(maxlen=25)
+        self.commands = Counter()
+        self.karin_confirmed = False
+        self.runner = BotRunner(BotConfig("Quest audit", "audit-only", "unused", gender=gender, stat="off"))
+        r = self.runner
+        r._send = lambda command, payload=b"": self.queue.append((command, payload))
+        r.gender, r.player_id = gender, 1234
+        r.hp = r.max_hp = r.mp = r.max_mp = 10000
+        r.damage = 2000000
+        r.power = 2000000000
+        r.potential = 100000
+        r.stamina = r.max_stamina = 100
+        r.bag_capacity = 40
+        r.learned_skill_ids = {(0, 14, 28)[gender]}
+        try:
+            self.server = java.call(op="reset", gender=gender, task=task, index=index,
+                                    map=39 + gender if task == 0 and index == 0 else 21 + gender,
+                                    power=r.power, prerequisites=prerequisites)
+        except BaseException:
+            r.close()
+            raise
+        self.deliver(self.server)
+        title = r.task["steps"][index]["title"]
+        self.map_packet(39 + gender if task == 0 and index == 0 else 21 + gender, 100, 300)
+        self.entry_progress = (task, index, title) if (self.server["task"], self.server["index"]) != (task, index) else None
+
+    def deliver(self, response):
+        self.server = response
+        for packet in response.get("packets", []):
+            self.runner._packet(packet["command"], base64.b64decode(packet["payload"]))
+        if "power" in response:
+            self.runner.power = response["power"]
+        if "drops" in response:
+            self.runner.items = {row["map_id"]: ItemMap(**row) for row in response["drops"]}
+
+    def event(self, **event):
+        self.deliver(self.java.call(**event))
+
+    def map_packet(self, id, x, y):
+        r, data = self.runner, self.maps[id]
+        payload = bytes([id, 0, 0, 0, 0]) + java_utf(data["name"]) + b"\x00" + struct.pack(">hh", x, y)
+        payload += bytes([len(data["waypoints"])])
+        for wp in data["waypoints"]:
+            payload += struct.pack(">hhhhBB", *wp[1:7]) + java_utf(wp[0])
+        payload += bytes([len(data["mobs"])])
+        for template, level, hp, mx, my in data["mobs"]:
+            payload += bytes(5) + bytes([template, 0]) + struct.pack(">iBi", hp, level, hp)
+            payload += struct.pack(">hhBBB", mx, my, 5, 0, 0)
+        payload += b"\x00" + bytes([len(data["npcs"])])
+        for npc, nx, ny, avatar in data["npcs"]:
+            payload += struct.pack(">BhhBh", 1, nx, ny, npc, avatar)
+        payload += b"\x00"
+        r._packet(-24, payload)
+        self.event(op="location", map=id, x=x, y=y)
+
+    def menu(self, npc, options):
+        self.runner._packet(32, struct.pack(">h", npc) + java_utf("Menu")
+                            + bytes([len(options)]) + b"".join(java_utf(x) for x in options))
+
+    def handle(self, command, payload):
+        r = self.runner
+        self.commands[command] += 1
+        self.trace.append(dict(at=round(self.now, 1), command=command, payload=payload.hex(),
+                               map=r.map_id, x=r.x, y=r.y))
+        if command == 126:
+            raise AssertionError("Quest simulation must never skip a mission")
+        if command == -7:
+            x, y = struct.unpack(">hh", payload[1:5])
+            self.event(op="location", map=r.map_id, x=x, y=y)
+        elif command == -23:
+            if r.map_id in (45, 46) and 35 <= r.x <= 685 and 550 <= r.y <= 560:
+                self.map_packet(r.map_id + 1, 420 if r.map_id == 45 else 636, 150)
+                return
+            wp = next((wp for wp in self.maps[r.map_id]["waypoints"]
+                       if wp[1] - 12 <= r.x <= wp[3] + 12 and wp[2] - 12 <= r.y <= wp[4] + 12), None)
+            if wp:
+                self.map_packet(wp[7], wp[8], wp[9])
+        elif command == -15:
+            r.hp = r.max_hp
+            self.map_packet(21 + r.gender, 200, 336)
+        elif command == 33:
+            id = struct.unpack(">h", payload)[0]
+            npc = r.npcs.get(id)
+            if not npc:
+                return
+            self.event(op="npc", id=id, x=npc[0], y=npc[1])
+            if (r.x - npc[0]) ** 2 + (r.y - npc[1]) ** 2 > 60 ** 2:
+                return
+            if id in STATION_NPCS.values():
+                self.menu(id, ["Tàu", "Tàu", "Tàu"])
+            elif id == 3:
+                self.event(op="open_box")
+            elif id == 18 and self.server["task"] == 10 and self.server["index"] == 0:
+                self.menu(18, ["Thách đấu Thần Mèo"])
+        elif command == 32:
+            id, choice = struct.unpack(">hb", payload)
+            if id == STATION_NPCS.get(r.map_id):
+                destinations = SHIP_DESTINATIONS[r.map_id]
+                destination = next((dest for dest, menu in destinations if menu == choice), None)
+                if destination is not None and self.server["task"] != 7:
+                    self.map_packet(destination, 200, 300)
+            elif id == 18 and r.map_id == 46:
+                if not self.karin_confirmed:
+                    self.karin_confirmed = True
+                    self.menu(18, ["Đồng ý giao đấu"])
+        elif command == -40:
+            if payload[0] == 0 and r.map_id == 21 + r.gender:
+                self.event(op="box")
+        elif command == -34:
+            r._packet(-34, b"\x01" + java_utf("Thu hoạch"))
+        elif command == 22:
+            self.event(op="harvest")
+        elif command == -30 and payload[:1] == b"\x10":
+            self.event(op="potential")
+        elif command == 54:
+            mob = r.mobs.get(payload[0])
+            if mob and mob.hp > 0 and (mob.x - r.x) ** 2 + (mob.y - r.y) ** 2 <= 80 ** 2:
+                self.event(op="kill", id=mob.template_id)
+                mob.hp = 0
+                # A normal server respawn; do not alter the bot's target selection.
+                mob.hp = mob.max_hp
+        elif command == -20:
+            id = struct.unpack(">H", payload)[0]
+            item = r.items.get(id)
+            if item and (item.x - r.x) ** 2 + (item.y - r.y) ** 2 <= 80 ** 2:
+                self.event(op="pickup", map_item_id=id)
+                r.items.pop(id, None)
+                r._packet(-20, payload)
+        elif command == -60:
+            id = struct.unpack(">i", payload)[0]
+            expected = (-351003 - ((r.player_id + 128) % 256 - 128) if r.map_id == 46
+                        else -10251003 - r.player_id)
+            if id == expected and (self.server["task"], self.server["index"]) in ((10, 0), (10, 1)):
+                self.event(op="duel")
+
+    def run_step(self, limit=1400):
+        if self.entry_progress:
+            task, index, title = self.entry_progress
+            self.entry_progress = None
+            return dict(task=task, index=index, title=title, status="progressed", ticks=0,
+                        seconds=0, next=[self.server["task"], self.server["index"]])
+        initial = (self.server["task"], self.server["index"])
+        title = self.runner.task["steps"][initial[1]]["title"]
+        self.trace.clear()
+        start, progress_at, previous = self.now, self.now, None
+        for tick in range(limit):
+            self.now += 0.8
+            with patch("bot.time.monotonic", return_value=self.now):
+                self.runner._tick()
+                for _ in range(100):
+                    if not self.queue:
+                        break
+                    self.handle(*self.queue.popleft())
+                else:
+                    raise AssertionError("More than 100 packets in one tick: protocol response loop")
+                # The private Tau encounter triggers from a server-world callback.
+                if (self.server["task"], self.server["index"]) == (9, 1) and self.runner.map_id == 47:
+                    self.event(op="encounter")
+            current = (self.server["task"], self.server["index"])
+            if current != initial:
+                return dict(task=initial[0], index=initial[1], title=title, status="progressed",
+                            ticks=tick + 1, seconds=round(self.now - start, 1), next=list(current))
+            r = self.runner
+            signature = (current, self.server["count"], r.map_id, r.x, r.y)
+            if signature != previous:
+                progress_at, previous = self.now, signature
+            if self.now - progress_at >= 45:
+                break
+        return dict(task=initial[0], index=initial[1], title=title, status="blocked",
+                    map=self.runner.map_id, position=[self.runner.x, self.runner.y],
+                    count=self.server["count"], action=self.runner.action, trace=list(self.trace))
+
+    def close(self):
+        self.runner.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--classpath", required=True, help="Compiled Server test/runtime dependencies")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--tasks", help="Comma-separated task IDs; default is every seeded task")
+    args = parser.parse_args()
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    tasks = templates()
+    selected = {int(id) for id in args.tasks.split(",")} if args.tasks else set(tasks)
+    report = dict(model="real BotRunner tick/packets + real Java TaskService; simulated world/combat",
+                  seed_tasks=len(tasks), seed_steps=sum(len(t["steps"]) for t in tasks.values()),
+                  assumptions=["resource-rich character, basic skill, no latency or combat deaths",
+                               "real Java quest drops and immediate simulated mob respawns",
+                               "NPC proximity and quest acceptance use server Java code",
+                               "NPC menus/combat damage are fixtures; Karin/Tau reward callbacks are real Java",
+                               "independent probes after task 12 have a prerequisite clan; continuous runs do not",
+                               "no PvP partners, dungeons or event transport are invented"],
+                  continuous=[], independent=[])
+    with tempfile.TemporaryDirectory() as logs, patch.object(bot, "LOG_DIR", Path(logs)):
+        java = JavaTasks(args.classpath, args.output.with_suffix(".server.log"))
+        try:
+            for gender in range(3):
+                sim = Simulation(java, gender)
+                try:
+                    for _ in range(report["seed_steps"]):
+                        result = sim.run_step()
+                        report["continuous"].append(dict(gender=gender, **result))
+                        if result["status"] != "progressed":
+                            break
+                finally:
+                    sim.close()
+                for id in sorted(selected):
+                    for index in range(len(tasks[id]["steps"])):
+                        sim = Simulation(java, gender, id, index, prerequisites=True)
+                        try:
+                            result = sim.run_step()
+                            report["independent"].append(dict(gender=gender, **result))
+                        finally:
+                            sim.close()
+                    print(f"gender={gender} task={id}: " + ", ".join(
+                        f"{r['index']}={r['status']}" for r in report["independent"]
+                        if r["gender"] == gender and r["task"] == id), flush=True)
+        finally:
+            java.close()
+    report["totals"] = dict(Counter(row["status"] for row in report["independent"]))
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report["totals"]), flush=True)
+
+
+if __name__ == "__main__":
+    main()

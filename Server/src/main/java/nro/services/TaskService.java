@@ -63,8 +63,18 @@ public class TaskService {
             if (tm.id == id) {
                 TaskMain newTaskMain = new TaskMain(tm);
                 newTaskMain.detail = transformName(player, newTaskMain.detail);
-                for (SubTaskMain stm : newTaskMain.subTasks) {
+                for (int index = 0; index < newTaskMain.subTasks.size(); index++) {
+                    SubTaskMain stm = newTaskMain.subTasks.get(index);
                     stm.mapId = (short) transformMapId(player, stm.mapId);
+                    // Old seeds used map 0 as an unset value for these quests.
+                    // NPC turn-ins enforce mapId, so resolve it before sending or checking the task.
+                    if (stm.mapId == 0) {
+                        if (tm.id == 9 && index < 4) stm.mapId = (short) (index < 2 ? 47 : 46);
+                        else if (tm.id == 10 && index < 4)
+                            stm.mapId = (short) (index == 0 ? 46 : index < 3 ? 47 : 21 + player.gender);
+                        else if ((tm.id == 18 || tm.id == 19) && index == 2)
+                            stm.mapId = (short) transformMapId(player, ConstTask.MAP_QUY_LAO);
+                    }
                     stm.npcId = (byte) transformNpcId(player, stm.npcId);
                     stm.notify = transformName(player, stm.notify);
                     stm.name = transformName(player, stm.name);

@@ -54,6 +54,16 @@ XAYDA_ENERGY_SKILL_IDS = frozenset(range(56, 63))
 SKILL_BOOK_BASES = {66: 0, 79: 2, 87: 4, 94: 1, 101: 3,
                     108: 5, 115: 6, 122: 7, 129: 8}
 HOME_NPC_IDS = (0, 2, 1)  # Gohan, Moori, Paragus
+QUEST_HOME_REPORTS = frozenset(((3, 2), (8, 2), (10, 3), (11, 1), (24, 0)))
+QUEST_MENTOR_REPORTS = frozenset(((11, 0), (12, 1), (13, 3), (14, 2), (15, 4),
+                                  (16, 1), (17, 4), (18, 2), (19, 2), (20, 6),
+                                  (21, 3), (22, 4), (23, 3)))
+QUEST_NPC_TARGETS = {(9, 0): (47, 17), (9, 3): (46, 18), (10, 2): (47, 17),
+                     (24, 2): (5, 13), (24, 3): (102, 37),
+                     (24, 5): (102, 37), (25, 4): (102, 37), (26, 4): (102, 37),
+                     (27, 5): (102, 37), (28, 5): (102, 37), (29, 5): (102, 37)}
+QUEST_MAP_TARGETS = {(25, 0): 93, (26, 0): 104, (27, 0): 97,
+                     (28, 0): 100, (29, 2): 103, (30, 0): 114}
 PLANET_MAPS = (
     frozenset((*range(0, 7), 21, 24, 39, 42)),
     frozenset((*range(7, 14), 22, 25, 40, 43)),
@@ -866,7 +876,7 @@ class BotRunner:
             if npc is None:
                 self.set_action("Chờ rương đồ trong nhà")
                 return
-            if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
+            if not self._near_npc(npc):
                 self._move_towards(*npc)
                 return
             if not state["box_ready"]:
@@ -985,7 +995,7 @@ class BotRunner:
             if npc is None:
                 self.set_action("Chờ rương đồ trong nhà")
                 return True
-            if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
+            if not self._near_npc(npc):
                 self._move_towards(*npc)
                 self.set_action("Đi tới rương để cất trang bị set/sao")
                 return True
@@ -1096,7 +1106,7 @@ class BotRunner:
         if self.map_id != home:
             raise ValueError(f"Rương chỉ mở được ở {self._map_label(home)}; bot đang ở {self._map_label(self.map_id)}")
         npc = self.npcs.get(3)
-        if npc is None or (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
+        if npc is None or not self._near_npc(npc):
             raise ValueError("Bot cần đứng gần rương đồ trong nhà")
         self._send(33, struct.pack(">h", 3))
         self.log("Mở rương đồ để tải vật phẩm")
@@ -1609,19 +1619,19 @@ class BotRunner:
                     task["steps"][task["index"]]["map_id"] = 42 + self._planet_index()
                 # The server DB stores map 0 for this race-specific flying-mob
                 # step, so route directly to each planet's intended hunting map.
-                if task["task_id"] == 7 and task["index"] < len(task["steps"]):
+                if task["task_id"] == 7:
                     gender = self.gender if self.gender in (0, 1, 2) else self.config.gender
-                    step = task["steps"][task["index"]]
-                    if task["index"] == 0:
-                        step["map_id"] = -1
-                    elif task["index"] == 1:
-                        step["map_id"] = (3, 11, 17)[gender]
-                    elif task["index"] == 2:
-                        step["map_id"] = (0, 7, 14)[gender]
-                        step["npc_id"] = 7 + gender
-                    elif task["index"] == 3:
-                        step["map_id"] = 21 + gender
-                        step["npc_id"] = HOME_NPC_IDS[gender]
+                    for step_index, step in enumerate(task["steps"]):
+                        if step_index == 0:
+                            step["map_id"] = -1
+                        elif step_index == 1:
+                            step["map_id"] = (3, 11, 17)[gender]
+                        elif step_index == 2:
+                            step["map_id"] = (0, 7, 14)[gender]
+                            step["npc_id"] = 7 + gender
+                        elif step_index == 3:
+                            step["map_id"] = 21 + gender
+                            step["npc_id"] = HOME_NPC_IDS[gender]
                 with self._lock:
                     self.task = task
                     self._quest_step_done = ""
@@ -1630,6 +1640,7 @@ class BotRunner:
             elif command == 41:
                 with self._lock:
                     self.task["index"] = self.task.get("index", 0) + 1
+                    self.task["count"] = 0
                     self._quest_step_done = ""
                     self._quest_request_due = 0
                 self.log("Nhiệm vụ sang bước " + str(self.task["index"]))
@@ -2208,7 +2219,7 @@ class BotRunner:
         if npc is None:
             self.set_action(f"AI chờ {self._npc_label(npc_id)} ở {self._map_label(map_id)}")
             return True
-        if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
+        if not self._near_npc(npc):
             self._move_towards(*npc)
             self.set_action(f"AI đi tới {self._npc_label(npc_id)}")
             return True
@@ -2514,7 +2525,7 @@ class BotRunner:
         if npc is None:
             self.set_action(f"Chờ NPC cửa hàng ở làng (NPC {npc_id})")
             return True
-        if abs(npc[0] - self.x) > 55 or abs(npc[1] - self.y) > 55:
+        if not self._near_npc(npc):
             self._move_towards(*npc)
             self.set_action(f"Đi tới cửa hàng ở làng (NPC {npc_id})")
             return True
@@ -2581,6 +2592,10 @@ class BotRunner:
         self._send(-7, bytes([0]) + struct.pack(">hh", x, y))
         self.x, self.y = x, y
         self._next_action = time.monotonic() + 0.12
+
+    def _near_npc(self, npc: tuple[int, int]) -> bool:
+        # Npc.canOpenNpc checks Euclidean distance <= 60, not just the X axis.
+        return (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 <= 55 ** 2
 
     def _upgrade_stat(self, force: bool = False, mode: str | None = None) -> None:
         choices = {"balanced": (0, 1, 2, 3), "hp": (0,), "mp": (1,), "attack": (2,), "def": (3,)}.get(mode or self.config.stat, ())
@@ -2653,7 +2668,7 @@ class BotRunner:
                 self._next_shop = now + 60
                 return False
             return True
-        if abs(npc[0] - self.x) > 55:
+        if not self._near_npc(npc):
             self._move_towards(*npc)
             self.set_action(f"Đi tới NPC shop {shop_npc}")
             return True
@@ -2709,6 +2724,26 @@ class BotRunner:
             return False
         step = steps[index]
         task_planet = min(max(self.gender, 0), 2)
+        key = (task_id, index)
+        target = QUEST_NPC_TARGETS.get(key)
+        if key in QUEST_HOME_REPORTS:
+            target = (21 + task_planet, HOME_NPC_IDS[task_planet])
+        elif key in QUEST_MENTOR_REPORTS:
+            target = ((5, 13, 20)[task_planet], 13 + task_planet)
+        if target:
+            return self._quest_talk_to(*target, now)
+        if key == (24, 1):
+            # Ca Lich moves between these three maps whenever someone opens his menu.
+            if self.map_id in (27, 28, 29) and 38 in self.npcs:
+                return self._quest_talk_to(self.map_id, 38, now)
+            target_map = 27 if self.map_id not in (27, 28, 29) else 27 + (self.map_id - 26) % 3
+            return self._travel_to(target_map, now)
+        if key in QUEST_MAP_TARGETS:
+            target_map = QUEST_MAP_TARGETS[key]
+            if self.map_id != target_map:
+                return self._travel_to(target_map, now)
+            self.set_action("Đã tới map nhiệm vụ; chờ server xác nhận: " + step.get("title", ""))
+            return True
         if (task_id == 7
                 and (self.map_id in (24, 25, 26)
                      or self.map_id not in PLANET_MAPS[task_planet])):
@@ -2739,28 +2774,6 @@ class BotRunner:
                 return False  # Let the common item handler approach and pick it up.
             self.set_action(f"Chờ vật thể lạ xuất hiện trên hành tinh của mình ở {self._map_label(quest_map)}")
             return True
-        if task_id == 3 and index == 2:
-            home_map = 21 + self.gender
-            if self.map_id != home_map:
-                return self._travel_to(home_map, now)
-            npc_id = HOME_NPC_IDS[self.gender]
-            key = f"{task_id}:{index}"
-            if self._quest_step_done == key and now < self._quest_request_due:
-                self.set_action("Chờ server xác nhận đã báo cáo nhiệm vụ sao băng")
-                return True
-            npc = self.npcs.get(npc_id)
-            if npc is None:
-                self.set_action(f"Chờ {self._npc_label(npc_id)} ở nhà để báo cáo nhiệm vụ sao băng")
-                return True
-            if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
-                self._move_towards(*npc)
-                self.set_action(f"Về gặp {self._npc_label(npc_id)} báo cáo nhiệm vụ sao băng")
-                return True
-            self._send(33, struct.pack(">h", npc_id))
-            self._quest_step_done = key
-            self._quest_request_due = now + 5
-            self.set_action(f"Báo cáo nhiệm vụ sao băng với {self._npc_label(npc_id)}")
-            return True
         hunt_rule = QUEST_ITEM_HUNT_RULES.get((task_id, index))
         if hunt_rule:
             planet = min(max(self.gender, 0), 2)
@@ -2773,58 +2786,12 @@ class BotRunner:
                 return self._travel_to(target_map, now)
             self.set_action(f"Nhiệm vụ: săn {mob_name} để nhặt {hunt_rule['name']}")
             return False  # Farm only the mob verified to drop this quest item.
-        if task_id == 8 and index == 2:
-            home_map = 21 + self.gender
-            if self.map_id != home_map:
-                return self._travel_to(home_map, now)
-            npc_id = HOME_NPC_IDS[self.gender]
-            key = f"{task_id}:{index}"
-            if self._quest_step_done == key and now < self._quest_request_due:
-                self.set_action("Chờ server xác nhận đã đem Ngọc Rồng 7 sao về nhà")
-                return True
-            npc = self.npcs.get(npc_id)
-            if npc is None:
-                self.set_action(f"Chờ {self._npc_label(npc_id)} để giao Ngọc Rồng 7 sao")
-                return True
-            if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
-                self._move_towards(*npc)
-                self.set_action(f"Đem Ngọc Rồng 7 sao về cho {self._npc_label(npc_id)}")
-                return True
-            self._send(33, struct.pack(">h", npc_id))
-            self._quest_step_done = key
-            self._quest_request_due = now + 5
-            self.set_action(f"Báo cáo Ngọc Rồng 7 sao với {self._npc_label(npc_id)}")
-            return True
         if task_id == 8 and index == 3:
             karin_forest_map = 47
             if self.map_id != karin_forest_map:
                 return self._travel_to(karin_forest_map, now)
             self.set_action("Đã tới Rừng Karin; chờ server cập nhật nhiệm vụ")
             return True
-        if task_id == 14 and index == 2:
-            planet = min(max(self.gender, 0), 2)
-            npc_id = 13 + planet  # Quy Lão, Trưởng lão Guru, or Vua Vegeta
-            target_map = (5, 13, 20)[planet]
-            if self.map_id != target_map:
-                return self._travel_to(target_map, now)
-            npc = self.npcs.get(npc_id)
-            if npc is None:
-                self.set_action(f"Chờ {self._npc_label(npc_id)} để giao Truyện Doremon tập 2")
-                return True
-            if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
-                self._move_towards(*npc)
-                self.set_action(f"Đem Truyện Doremon tập 2 về cho {self._npc_label(npc_id)}")
-                return True
-            key = f"{task_id}:{index}"
-            if self._quest_step_done == key and now < self._quest_request_due:
-                self.set_action("Chờ server xác nhận đã giao Truyện Doremon tập 2")
-                return True
-            self._send(33, struct.pack(">h", npc_id))
-            self._quest_step_done = key
-            self._quest_request_due = now + 5
-            self.set_action(f"Báo cáo Truyện Doremon tập 2 với {self._npc_label(npc_id)}")
-            return True
-        mentor_map = (5, 13, 20)[task_planet]
         if task_id == 9:
             if index in (0, 1) and self.map_id != 47:
                 return self._travel_to(47, now)
@@ -2854,7 +2821,7 @@ class BotRunner:
             if npc is None:
                 self.set_action("Chờ Thần Mèo Karin xuất hiện trên Tháp Karin")
                 return True
-            if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
+            if not self._near_npc(npc):
                 self._move_towards(*npc)
                 self.set_action("Đến gặp Thần Mèo Karin để thách đấu")
                 return True
@@ -2884,18 +2851,6 @@ class BotRunner:
                 self._send(-60, struct.pack(">i", boss_id))
                 self.set_action("Đang đánh Tàu Pảy Pảy")
             return True
-        if task_id == 10 and index == 2 and self.map_id != 47:
-            return self._travel_to(47, now)
-        if task_id == 11 and index == 0 and self.map_id != mentor_map:
-            return self._travel_to(mentor_map, now)
-        if task_id == 11 and index == 1 and self.map_id != 21 + task_planet:
-            return self._travel_to(21 + task_planet, now)
-        if task_id == 12 and index == 1 and self.map_id != mentor_map:
-            return self._travel_to(mentor_map, now)
-        if (task_id in (13, 15, 16, 17, 20, 21, 22, 23)
-                and step.get("title", "").casefold().startswith("báo cáo với")
-                and self.map_id != mentor_map):
-            return self._travel_to(mentor_map, now)
         if step["map_id"] >= 0 and step["map_id"] != self.map_id:
             return self._travel_to(step["map_id"], now)
         if task_id == 0 and index == 3:
@@ -2903,7 +2858,7 @@ class BotRunner:
             if npc is None:
                 self.set_action(f"Nhiệm vụ 0: chờ {self._npc_label(3)}")
                 return True
-            if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
+            if not self._near_npc(npc):
                 self._move_towards(*npc)
                 self.set_action(f"Nhiệm vụ 0: đi tới {self._npc_label(3)}")
                 return True
@@ -2934,77 +2889,51 @@ class BotRunner:
             if self._quest_planet(target=index, now=now):
                 return True
         npc_id = step["npc_id"]
-        if npc_id < 0:
-            title = step.get("title", "").casefold()
-            if task_id == 11 and index == 0:
-                npc_id = 13 + self.gender
-            elif (task_id == 9 and index == 0) or (task_id == 10 and index == 2):
-                npc_id = 17  # Bò Mộng ở Rừng Karin.
-            elif task_id == 9 and index == 3:
-                npc_id = 18  # Thần Mèo trên Tháp Karin.
-            elif task_id == 11 and index == 1:
-                npc_id = HOME_NPC_IDS[self.gender]
-            elif task_id == 7 and index == 2:
-                npc_id = 7 + self.gender
-            elif task_id == 7 and index == 3:
-                npc_id = HOME_NPC_IDS[self.gender]
-            elif task_id == 12 and index == 0:
-                self.set_action("Chờ được mời vào bang hội để tiếp tục nhiệm vụ")
-                return True
-            elif task_id == 12 and index == 1:
-                npc_id = 13 + self.gender
-            elif (task_id in (13, 15, 16, 17, 20, 21, 22, 23)
-                  and title.startswith("báo cáo với")):
-                npc_id = 13 + self.gender
-            elif task_id == 16:
-                self.set_action("Nhiệm vụ cần thắng thách đấu PvP với người chơi khác")
-                return True
-            if npc_id >= 0:
-                key = f"{task_id}:{index}"
-                if self._quest_step_done == key and now < self._quest_request_due:
-                    self.set_action(f"Chờ server xác nhận nhiệm vụ NPC {npc_id}")
-                    return True
-                npc = self.npcs.get(npc_id)
-                if npc is None:
-                    self.set_action(f"Chờ {self._npc_label(npc_id)} nhiệm vụ")
-                    return True
-                if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
-                    self._move_towards(*npc)
-                    self.set_action(f"Đi tới {self._npc_label(npc_id)} nhiệm vụ")
-                    return True
-                self._send(33, struct.pack(">h", npc_id))
-                self._quest_step_done = key
-                self._quest_request_due = now + 5
-                self.set_action(f"Nói chuyện với {self._npc_label(npc_id)}")
-                return True
-            if title.startswith(("tiêu diệt", "diệt ", "đánh ", "đánh bại ", "hạ ", "giết ")):
-                matches = self._match_quest_mobs(title)
-                if matches:
-                    self._quest_target_templates = matches
-                    goal = self._best_quest_map(matches)
-                    if goal is None:
-                        self.set_action(f"Chưa tìm được tuyến tới map có quái nhiệm vụ: {title[:80]}")
-                        return True
-                    if goal != self.map_id:
-                        return self._travel_to(goal, now)
-                else:
-                    self.set_action(f"Chưa nhận diện được loại quái trong nhiệm vụ: {title[:80]}")
-                    return True
-            elif title.startswith(("tìm ", "thu thập ")):
-                self.set_action(f"Nhiệm vụ tìm kiếm chưa có luật tự động: {title[:80]}")
-                return True
-            return False
-        key = f"{task['task_id']}:{index}"
-        if self._quest_step_done == key and now < self._quest_request_due:
-            self.set_action(f"Chờ server xác nhận nhiệm vụ NPC {npc_id}")
+        if npc_id >= 0:
+            return self._quest_talk_to(self.map_id, npc_id, now)
+        title = step.get("title", "").casefold()
+        if task_id == 12 and index == 0:
+            self.set_action("Chờ được mời vào bang hội để tiếp tục nhiệm vụ")
             return True
+        if task_id == 16:
+            self.set_action("Nhiệm vụ cần thắng thách đấu PvP với người chơi khác")
+            return True
+        if title.startswith(("tiêu diệt", "diệt ", "đánh ", "đánh bại ", "hạ ", "giết ")):
+            matches = self._match_quest_mobs(title)
+            if not matches:
+                self.set_action(f"Chưa nhận diện được loại quái trong nhiệm vụ: {title[:80]}")
+                return True
+            self._quest_target_templates = matches
+            goal = self._best_quest_map(matches)
+            if goal is None:
+                self.set_action(f"Chưa tìm được tuyến tới map có quái nhiệm vụ: {title[:80]}")
+                return True
+            if goal != self.map_id:
+                return self._travel_to(goal, now)
+            return False
+        if title.startswith(("tìm ", "thu thập ")):
+            self.set_action(f"Nhiệm vụ tìm kiếm chưa có luật tự động: {title[:80]}")
+            return True
+        if (title.startswith("đạt ") and "sức mạnh" in title) or (task_id, index) == (3, 0):
+            return False  # Gain power/potential through the common farming loop.
+        self.set_action("Chưa có luật tự động cho bước nhiệm vụ: " + step.get("title", "")[:100])
+        return True
+
+    def _quest_talk_to(self, map_id: int, npc_id: int, now: float) -> bool:
+        if self.map_id != map_id:
+            return self._travel_to(map_id, now)
         npc = self.npcs.get(npc_id)
         if npc is None:
-            self.set_action(f"Chờ {self._npc_label(npc_id)} nhiệm vụ")
+            self.set_action(f"Chờ {self._npc_label(npc_id)} nhiệm vụ ở {self._map_label(map_id)}")
             return True
-        if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
+        # Recheck range before the response cooldown: the server may correct our position.
+        if not self._near_npc(npc):
             self._move_towards(*npc)
             self.set_action(f"Đi tới {self._npc_label(npc_id)} nhiệm vụ")
+            return True
+        key = f"{self.task['task_id']}:{self.task['index']}"
+        if self._quest_step_done == key and now < self._quest_request_due:
+            self.set_action(f"Chờ server xác nhận nhiệm vụ NPC {npc_id}")
             return True
         self._send(33, struct.pack(">h", npc_id))
         self._quest_step_done = key
@@ -3034,9 +2963,10 @@ class BotRunner:
 
     @staticmethod
     def _match_quest_mobs(title: str) -> set[int]:
-        normalized_title = title.casefold()
-        matches = [(template, name.casefold()) for template, name in ROUTES.mob_names.items()
-                   if name and name.casefold() in normalized_title]
+        # The task seed spells Tambourine as Tamborine; some mob names have double spaces.
+        normalized_title = " ".join(title.casefold().split()).replace("tamborine", "tambourine")
+        matches = [(template, " ".join(name.casefold().split())) for template, name in ROUTES.mob_names.items()
+                   if name and " ".join(name.casefold().split()) in normalized_title]
         return {template for template, name in matches
                 if not any(name != other and name in other and other in normalized_title
                            for _, other in matches)}
@@ -3109,7 +3039,7 @@ class BotRunner:
             if npc is None:
                 self.set_action(f"Chờ {self._npc_label(npc_id)} tại trạm tàu {self._map_label(self.map_id)}")
                 return True
-            if (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 > 55 ** 2:
+            if not self._near_npc(npc):
                 self._move_towards(*npc)
                 self.set_action(f"Đi tới {self._npc_label(npc_id)} để sang {self._map_label(step['go_map'])}")
                 return True
@@ -3133,8 +3063,9 @@ class BotRunner:
             self.set_action(f"Xin menu tàu từ {self._map_label(self.map_id)} tới {self._map_label(step['go_map'])}")
             return True
 
-        live = next((wp for wp in self.waypoints
-                     if tuple(wp["bounds"]) == tuple(step["bounds"])), None)
+        live = (step if step["kind"] == "drop" else
+                next((wp for wp in self.waypoints
+                      if tuple(wp["bounds"]) == tuple(step["bounds"])), None))
         if live is None:
             self._travel_blocked[edge] = now + 30
             self._travel_step = None
@@ -3147,7 +3078,9 @@ class BotRunner:
             self._travel_next = 0
         x1, y1, x2, y2 = live["bounds"]
         x, y = (x1 + x2) // 2, (y1 + y2) // 2
-        if abs(x - self.x) > 12 or abs(y - self.y) > 12:
+        inside_exit = (x1 <= self.x <= x2 and y1 <= self.y <= y2 if step["kind"] == "drop"
+                       else abs(x - self.x) <= 12 and abs(y - self.y) <= 12)
+        if not inside_exit:
             distance = (x - self.x) ** 2 + (y - self.y) ** 2
             if distance < self._travel_last_distance:
                 self._travel_last_distance = distance

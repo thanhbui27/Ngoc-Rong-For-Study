@@ -86,6 +86,38 @@ public class TaskRegressionTest extends nro.support.ItemTestCase {
     private Item item(int id,int qty){return ItemService.gI().createLegacyItem((short)id,qty);}
     private Mob mob(int id,Zone zone){Mob m=new Mob();m.tempId=id;m.zone=zone;return m;}
 
+    @Test public void legacyNpcTaskMapsResolveForEveryRaceWithoutChangingTheSharedSeed() {
+        for (int gender=0;gender<3;gender++) {
+            Player p=player();p.gender=(byte)gender;
+            for(int id:new int[]{9,10,18,19}) {
+                TaskMain raw=task(id,id<18?4:3,1);
+                for(SubTaskMain s:raw.subTasks)s.mapId=0;
+                TaskMain resolved=service.getTaskMainById(p,id);
+                int[] expected=id==9?new int[]{47,47,46,46}:id==10?new int[]{46,47,47,21+gender}:new int[]{0,0,new int[]{5,13,20}[gender]};
+                for(int i=0;i<expected.length;i++) {
+                    assertEquals(expected[i],resolved.subTasks.get(i).mapId);
+                    assertEquals(0,raw.subTasks.get(i).mapId);
+                }
+                Manager.TASKS.remove(raw);
+            }
+        }
+    }
+
+    @Test public void boMongAndHomeAcceptRealTurnInsWithLegacyMapZeroTemplates() {
+        for(int gender=0;gender<3;gender++) {
+            Manager.TASKS.clear();Player p=player();p.gender=(byte)gender;
+            TaskMain raw=task(10,4,1);for(SubTaskMain s:raw.subTasks)s.mapId=0;
+            task(11,2,1);p.playerTask.taskMain=service.getTaskMainById(p,10);p.playerTask.taskMain.index=2;
+            p.zone.map.mapId=47;
+            Npc bo=new Npc(47,15,0,0,ConstNpc.BO_MONG,0){@Override public void openBaseMenu(Player p){} @Override public void confirmMenu(Player p,int s){}};
+            assertTrue(service.checkDoneTaskTalkNpc(p,bo));assertEquals(3,p.playerTask.taskMain.index);
+            p.zone.map.mapId=21+gender;
+            int npcId=new int[]{ConstNpc.ONG_GOHAN,ConstNpc.ONG_MOORI,ConstNpc.ONG_PARAGUS}[gender];
+            Npc home=new Npc(21+gender,15,0,0,npcId,0){@Override public void openBaseMenu(Player p){} @Override public void confirmMenu(Player p,int s){}};
+            assertTrue(service.checkDoneTaskTalkNpc(p,home));assertEquals(11,p.playerTask.taskMain.id);
+        }
+    }
+
     @Test public void normalChatCannotSkipAQuest(){Player p=player();assign(p,0,1,1,0);task(1,2,5);Service.gI().chat(p,"nnvquanct");assertEquals(0,p.playerTask.taskMain.id);assertEquals(1000,p.nPoint.power);}
     @Test public void reportAfterThreeMothersDoesNotSkipTwoWoodenDummyQuests(){Player p=player();assign(p,4,4,1,3);task(5,1,50);task(6,1,100);task(7,4,1);service.doneTask(p,ConstTask.TASK_4_3);assertEquals(5,p.playerTask.taskMain.id);assertEquals(0,p.playerTask.taskMain.subTasks.get(0).count);}
     @Test public void talkingToTeacherDoesNotSkipTheReportHome(){Player p=player();assign(p,11,2,1,0);task(12,2,1);service.doneTask(p,ConstTask.TASK_11_0);assertEquals(11,p.playerTask.taskMain.id);assertEquals(1,p.playerTask.taskMain.index);}

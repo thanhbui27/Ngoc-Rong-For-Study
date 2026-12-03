@@ -323,6 +323,106 @@ class ProtocolTests(unittest.TestCase):
             finally:
                 runner.close()
 
+    def test_tower_descent_uses_server_floor_exit_without_a_live_waypoint(self):
+        for source, initial_y in ((45, 408), (46, 408), (45, 399), (46, 399)):
+            with self.subTest(source=source, initial_y=initial_y), tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
+                runner = BotRunner(BotConfig("Tower exit", "testuser", "testpass"))
+                try:
+                    runner.map_id, runner.x, runner.y = source, 420, initial_y
+                    runner.waypoints = []
+                    runner._send = Mock()
+                    for tick in range(12):
+                        runner._travel_to(source + 1, 100 + tick)
+                        if runner._send.call_args.args[0] == -23:
+                            self.assertTrue(35 <= runner.x <= 685 and 550 <= runner.y <= 560)
+                            break
+                    else:
+                        self.fail("Bot could not use the tower's hidden floor exit")
+                finally:
+                    runner.close()
+
+    def test_quest_npc_approach_ignores_legacy_zero_map_and_reaches_server_range(self):
+        for gender in range(3):
+            for task_id, index, target_map, npc_id in ((9, 3, 46, 18), (10, 2, 47, 17),
+                    (10, 3, 21 + gender, bot.HOME_NPC_IDS[gender]),
+                    (18, 2, (5, 13, 20)[gender], 13 + gender),
+                    (19, 2, (5, 13, 20)[gender], 13 + gender)):
+                with self.subTest(gender=gender, task=task_id, index=index), tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
+                    runner = BotRunner(BotConfig("NPC range", "testuser", "testpass", stat="off", gender=gender))
+                    try:
+                        runner.gender, runner.map_id = gender, target_map
+                        runner.status, runner._ready = "running", True
+                        runner.hp = runner.max_hp = runner.mp = runner.max_mp = 100
+                        runner.x, runner.y = 200, 100
+                        runner.npcs = {npc_id: (250, 280)}
+                        runner.task = {"task_id": task_id, "index": index,
+                            "steps": [{"map_id": 0, "npc_id": -1, "title": "Nói chuyện"}] * (index + 1)}
+                        runner._send = Mock()
+                        for tick in range(12):
+                            with patch("bot.time.monotonic", return_value=100 + tick):
+                                runner._tick()
+                            calls = [call for call in runner._send.call_args_list if call.args[0] == 33]
+                            if calls:
+                                self.assertLessEqual((runner.x - 250) ** 2 + (runner.y - 280) ** 2, 60 ** 2)
+                                self.assertEqual(calls[0].args[1], struct.pack(">h", npc_id))
+                                break
+                        else:
+                            self.fail("Bot never reached and opened its quest NPC")
+                        self.assertEqual(runner.map_id, target_map)
+                    finally:
+                        runner.close()
+
+    def test_npc_shop_and_grapes_approach_vertical_and_diagonal_offsets(self):
+        for method in ("_supply", "_restore_stamina"):
+            for offset in ((0, 180), (54, 54)):
+                with self.subTest(method=method, offset=offset), tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
+                    runner = BotRunner(BotConfig("Shop range", "testuser", "testpass"))
+                    try:
+                        runner.map_id, runner.gender, runner.gold = 0, 0, 10000
+                        runner.x = runner.y = 100
+                        runner.npcs = {7: (100 + offset[0], 100 + offset[1])}
+                        runner.max_stamina, runner.stamina = 100, 0
+                        runner._send = Mock()
+                        for tick in range(12):
+                            self.assertTrue(getattr(runner, method)(100 + tick))
+                            if any(call.args[0] == 33 for call in runner._send.call_args_list):
+                                nx, ny = runner.npcs[7]
+                                self.assertLessEqual((runner.x - nx) ** 2 + (runner.y - ny) ** 2, 60 ** 2)
+                                break
+                        else:
+                            self.fail("Shop interaction stalled outside the server's NPC radius")
+                    finally:
+                        runner.close()
+
+    def test_server_position_correction_resumes_npc_approach_during_reply_cooldown(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
+            runner = BotRunner(BotConfig("NPC correction", "testuser", "testpass"))
+            try:
+                runner.map_id = 5; runner.npcs = {13: (300, 300)}; runner.x = runner.y = 300
+                runner.task = {"task_id": 11, "index": 0, "steps": [{"map_id": -1, "npc_id": -1}]}
+                runner._send = Mock()
+                runner._quest(100)
+                runner._send.assert_called_once_with(33, struct.pack(">h", 13))
+                runner._packet(46, struct.pack(">hh", 300, 100))
+                runner._quest(101)
+                self.assertEqual(runner._send.call_args.args[0], -7)
+                self.assertGreater(runner.y, 100)
+            finally:
+                runner.close()
+
+    def test_unimplemented_objective_waits_instead_of_farming_unrelated_mobs(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
+            runner = BotRunner(BotConfig("Unsupported", "testuser", "testpass"))
+            try:
+                runner.task = {"task_id": 31, "index": 1, "steps": [{"map_id": -1, "npc_id": -1, "title": ""},
+                    {"map_id": -1, "npc_id": -1, "title": "Sử dụng nhẫn thời không"}]}
+                self.assertTrue(runner._quest(100))
+                self.assertIn("Chưa có luật", runner.action)
+                self.assertEqual(runner._match_quest_mobs("Tiêu diệt Tamborine"), {25})
+                self.assertEqual(runner._match_quest_mobs("Diệt Xên con cấp 5"), {62})
+            finally:
+                runner.close()
+
     def test_quest_bot_collects_drops_and_resumes_target_mob(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
             runner = BotRunner(BotConfig("Quest", "testuser", "testpass", stat="off"))
