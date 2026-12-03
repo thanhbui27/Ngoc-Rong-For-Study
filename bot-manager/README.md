@@ -85,7 +85,9 @@ Bot đang dừng không bị tự bật. Không cần thiết lập cặp bot b�
   Bot giữ các bang đã có, không tự rời bang hoặc gộp những bang khác nhau.
 - **Thách đấu:** tự chọn đồng đội, tới cùng map/khu, mời và nhận đấu với mức cược
   thấp nhất. Bot hỗ trợ nhường thắng; khi bot kia xong thì đổi vai nếu còn bot cần
-  nhiệm vụ. Nếu chưa đủ vàng thì luyện kiếm vàng trước; trận đang diễn ra giữ nguyên
+  nhiệm vụ. Bot đang up vẫn hỗ trợ được kể cả chưa tới nhiệm vụ 10; tiến độ nhiệm
+  vụ của bot hỗ trợ không phải điều kiện thách đấu. Nếu chưa đủ vàng thì luyện
+  kiếm vàng trước; trận đang diễn ra giữ nguyên
   cặp dù có bot mới xuất hiện.
 - **Đại hội:** tập hợp bốn bot và đăng ký qua NPC, ưu tiên cùng hạng sức mạnh. Các
   bot phối hợp vòng đấu để bot cần nhiệm vụ thắng hai vòng có đối thủ. Khi chưa mở

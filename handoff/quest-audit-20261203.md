@@ -137,3 +137,20 @@ nhiệm vụ trước đó. Chạy lại sau bước build/classpath ở trên:
 ```powershell
 python -X utf8 bot-manager/tests/quest_simulation.py --classpath $taskClasspath --team --output ../.codex-backups/quest-audit/team-replay.json
 ```
+
+## Thách đấu với bot hỗ trợ chưa tới nhiệm vụ 10
+
+Sau phản ánh `superkame` ở nhiệm vụ thắng thách đấu 10 người, phát hiện bộ chọn
+đồng đội đang dùng chung điều kiện nhiệm vụ >= 10 cho cả thách đấu. Điều này loại
+những bot chỉ up nhưng vẫn còn ở nhiệm vụ đầu, dù server cho phép chúng đấu.
+Bỏ giới hạn tiến độ riêng ở nhánh thách đấu; các điều kiện vàng/online/server và
+quy tắc chọn đồng đội của nhiệm vụ khác giữ nguyên. Chưa có log live để xác nhận
+đây là nguyên nhân duy nhất của tài khoản được báo.
+
+Thêm hai kiểm thử chọn/nhận đấu và kiếm tiền cược với bot farm ở nhiệm vụ 0.
+Python **178 ca, 0 lỗi, 1 bỏ qua**. Chạy lại toàn bộ mô phỏng đội **14/14 ca qua**,
+gồm ca mới `pvp_early_quest_helper`: bot chính từ 16.0 qua 16.1 sau 10 trận thắng,
+bot hỗ trợ vẫn ở 0.0, tự nhận 10 lời mời và hồi sinh giữa các trận. Đây là luồng
+bot/gói tin và PvP/TaskService Java thật trong thế giới mô phỏng đã mô tả phía trên.
+Kết quả: `D:/Code/game nro/.codex-backups/quest-audit/team-early-helper.json`;
+log tương ứng không có exception/error. Không thay code Java trong lượt sửa này.

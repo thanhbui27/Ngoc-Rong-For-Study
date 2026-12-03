@@ -456,7 +456,8 @@ def replay_teams(java,directory):
     cases=[("new_and_old",12,0,[(32,0)]),("clan_combat",13,0,[(32,0)]),
            ("clan_both_directions",13,0,[(13,0)]),
            *[(f"clan_{t}_{i}",t,i,[(32,0)]) for t,i in ((13,1),(13,2),(15,1),(15,2),(15,3),(24,4))],
-           ("pvp_both_directions",16,0,[(16,0)]),("tournament",18,1,[(32,0)]*3),
+           ("pvp_both_directions",16,0,[(16,0)]),("pvp_early_quest_helper",16,0,[(0,0)]),
+           ("tournament",18,1,[(32,0)]*3),
            ("dungeon",19,1,[(32,0)]*4),("dungeon_both_directions",19,1,[(19,1),(32,0),(32,0),(32,0)])]
     for name,task,index,helpers in cases:
         team=TeamSimulation(java,directory,task,index,helpers)

@@ -2463,6 +2463,25 @@ class CooperationTests(unittest.TestCase):
         self.assertEqual(second._coop_order["leader"],second.id)
         self.assertEqual(second._coop_order["opponent"],first.player_id)
 
+    def test_early_quest_farming_bot_can_accept_and_support_pvp(self):
+        main = self.add_bot(16); helper = self.add_bot(0, mode="farm")
+        self.tick(main); self.tick(helper)
+        self.assertEqual(main._coop_order["opponent"], helper.player_id)
+        self.assertEqual(self.sent[main.id], [(-59,struct.pack(">BBi",0,0,helper.player_id))])
+        with patch("bot.time.monotonic", return_value=100):
+            helper._packet(-59,bytes([3])+struct.pack(">ii",main.player_id,1000000))
+        self.assertEqual(self.sent[helper.id][-1],(-59,struct.pack(">BBi",1,0,main.player_id)))
+        self.assertEqual(helper.config.mode,"farm")
+
+    def test_early_quest_farming_bot_can_fund_the_minimum_pvp_wager(self):
+        main = self.add_bot(16); helper = self.add_bot(0, mode="farm")
+        helper.gold = 0
+        self.assertFalse(self.tick(helper))
+        self.assertEqual(helper._coop_order["kind"], "fund")
+        helper.gold = 1000000
+        self.tick(helper,101)
+        self.assertEqual(helper._coop_order["kind"], "pvp")
+
     def test_paid_active_pvp_keeps_its_partner_when_gold_drops_below_the_next_wager(self):
         main=self.add_bot(16);helper=self.add_bot()
         self.tick(main)

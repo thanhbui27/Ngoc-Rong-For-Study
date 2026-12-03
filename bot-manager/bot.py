@@ -3663,7 +3663,8 @@ class BotCooperation:
     def _plan_request(self, need, group):
         task = need.task
         key = task.get("task_id", -1), task.get("index", -1)
-        peers = [b for b in group if b != need and b.task.get("task_id", -1) >= 10]
+        peers = [b for b in group if b != need
+                 and (key == (16, 0) or b.task.get("task_id", -1) >= 10)]
         if key == (12, 0):
             return self._clan_orders(need, group, 3) if need.clan_id < 0 else {}
         if key == (16, 0):
