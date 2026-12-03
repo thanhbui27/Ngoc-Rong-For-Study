@@ -789,7 +789,8 @@ class BotRunner:
         with self._lock:
             if self.status != "running" or not self._ready or self.hp <= 0 or self.map_id < 0:
                 raise ValueError("Bot phải vào game và còn sống trước khi bỏ đồ")
-            if self._bag_storage or self._discarding or self._filtering or self._pending_item_action or self._pending_loot or self._trade_phase:
+            if ((self._bag_storage and self._bag_storage["pending"]) or self._discarding
+                    or self._filtering or self._pending_item_action or self._pending_loot or self._trade_phase):
                 raise ValueError("Bot đang xử lý vật phẩm hoặc giao dịch; hãy chờ xong")
             if not isinstance(selections, list) or not 1 <= len(selections) <= 120:
                 raise ValueError("Chọn từ 1 đến 120 món kích hoạt yếu hơn")
@@ -803,9 +804,13 @@ class BotRunner:
                     raise ValueError("Danh sách đã thay đổi hoặc món không còn yếu hơn; hãy tải lại")
                 seen.add(key)
                 queue.append(dict(current))
+            # A full chest leaves auto-storage waiting at home. Let cleanup take
+            # over only after any in-flight transfer has been confirmed.
+            return_map = self._bag_storage["return_map"] if self._bag_storage else self.map_id
+            self._bag_storage = None
             self._discard_queue = deque(sorted(queue, key=lambda item: (item["location"] != "bag", item["slot"])))
             self._discarding = True
-            self._activation_cleanup = {"phase": "prepare", "return_map": self.map_id,
+            self._activation_cleanup = {"phase": "prepare", "return_map": return_map,
                                         "box_ready": False, "due": 0, "deadline": time.monotonic() + 90}
             self._focused_mob = None
             self._next_action = 0

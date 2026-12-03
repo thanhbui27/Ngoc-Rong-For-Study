@@ -1900,6 +1900,78 @@ class InventoryTests(unittest.TestCase):
         self.runner._reset_session()
         self.assertIsNone(self.runner._bag_storage)
 
+    def test_weaker_cleanup_takes_over_full_chest_wait_and_returns_to_original_map(self):
+        self.start_storage_at_box((0, 21, [(129, 1), (0, 4)]), (1, 21, 265))
+        box = b"\x00" + self.inventory((0, 21, 129), (1, 21, [(129, 1), (0, 96)]))
+        self.runner._packet(-35, box)
+        self.runner._store_full_bag_step(102)
+        self.assertIn("Rương đã đầy", self.runner.action)
+        self.assertEqual(self.runner.discard_weaker_activation_items(self.weaker_entries()), 2)
+        self.assertIsNone(self.runner._bag_storage)
+        self.assertEqual(self.runner._activation_cleanup["return_map"], 1)
+        self.runner._send.assert_not_called()
+
+        self.cleanup_tick()
+        self.runner._send.assert_called_once_with(33, struct.pack(">h", 3))
+        self.runner._packet(-35, box)
+        with patch.object(self.runner, "_travel_to", side_effect=lambda goal, now: setattr(self.runner, "map_id", goal)):
+            self.cleanup_tick()
+            self.cleanup_tick()
+            self.runner._send.assert_called_with(-43, bytes([1, 1, 0]))
+            self.runner._packet(-43, bytes([1, 1, 0]) + java_utf("Vứt?"))
+            self.runner._packet(-36, b"\x00" + self.inventory((1, 21, 265)))
+            self.runner._activation_cleanup["due"] = 0
+            self.cleanup_tick()
+            self.runner.map_id = 21
+            self.cleanup_tick()
+            self.runner._packet(-35, box)
+            self.cleanup_tick()
+            self.runner._send.assert_called_with(-40, bytes([0, 0]))
+            self.runner._packet(-35, b"\x00" + self.inventory((1, 21, [(129, 1), (0, 96)])))
+            self.runner._packet(-36, b"\x00" + self.inventory((0, 21, 129), (1, 21, 265)))
+            self.cleanup_tick()
+            self.cleanup_tick()
+            self.cleanup_tick()
+            self.runner._send.assert_called_with(-43, bytes([1, 1, 0]))
+            self.runner._packet(-43, bytes([1, 1, 0]) + java_utf("Vứt?"))
+            self.runner._packet(-36, b"\x00" + self.inventory((1, 21, 265)))
+            self.cleanup_tick()
+            self.cleanup_tick()
+            self.cleanup_tick()
+        self.assertFalse(self.runner._discarding)
+        self.assertEqual(self.runner.map_id, 1)
+        self.assertEqual(self.runner.bag_details[1]["options"][1]["id"], 265)
+        self.assertEqual(self.runner.box_details[1]["options"][2]["param"], 96)
+
+    def test_weaker_cleanup_invalid_selection_preserves_storage_wait(self):
+        self.start_storage_at_box((0, 21, 129))
+        self.runner._packet(-35, b"\x00" + self.inventory((0, 21, [(129, 1), (0, 96)])))
+        self.runner._store_full_bag_step(102)
+        storage = self.runner._bag_storage
+        entry = {**self.weaker_entries()[0], "token": "stale"}
+        with self.assertRaisesRegex(ValueError, "Danh sách đã thay đổi"):
+            self.runner.discard_weaker_activation_items([entry])
+        self.assertIs(self.runner._bag_storage, storage)
+        self.assertFalse(self.runner._discarding)
+        self.runner._send.assert_not_called()
+
+    def test_weaker_cleanup_waits_for_both_storage_transfer_updates(self):
+        self.start_storage_at_box((0, 21, 129), (1, 21, 265))
+        self.runner._packet(-35, b"\x00" + self.inventory((1, 21, [(129, 1), (0, 96)])))
+        self.runner._store_full_bag_step(102)
+        self.runner._send.assert_called_once_with(-40, bytes([1, 0]))
+        entries = self.weaker_entries()
+        for box_updated in (False, True):
+            with self.subTest(box_updated=box_updated):
+                if box_updated:
+                    self.runner._packet(-35, b"\x00" + self.inventory(
+                        (0, 21, 129), (1, 21, [(129, 1), (0, 96)])))
+                with self.assertRaisesRegex(ValueError, "đang xử lý vật phẩm"):
+                    self.runner.discard_weaker_activation_items(entries)
+                self.assertIsNotNone(self.runner._bag_storage["pending"])
+                self.assertFalse(self.runner._discarding)
+                self.runner._send.assert_called_once()
+
     def test_storage_returns_when_box_fills_after_freeing_a_bag_slot(self):
         self.start_storage_at_box((0, 21, 129), (1, 21, 265))
         self.runner._packet(-35, bytes([0, 1]) + struct.pack(">h", -1))

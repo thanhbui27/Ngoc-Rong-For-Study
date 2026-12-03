@@ -95,7 +95,9 @@ yếu hơn món đang mặc cũng được xét bỏ; đồ đang mặc không b
 
 Bot tải lại rương trước khi xử lý, bỏ đồ yếu trong túi trước, rồi lần lượt về nhà
 lấy đồ yếu từ rương, ra làng bỏ và quay lại map ban đầu. Cần ít nhất một ô túi
-trống để lấy đồ từ rương. Nếu server tự mặc món vừa lấy vào ô trống, bot tháo
+trống để lấy đồ từ rương. Khi bot đang chờ vì rương đầy, nút bỏ đồ yếu vẫn chạy
+và ưu tiên bỏ đồ yếu đã chọn trong túi để giải phóng ô; nếu đang chờ xác nhận
+chuyển đồ vào rương thì cần chờ xong trước. Nếu server tự mặc món vừa lấy vào ô trống, bot tháo
 đúng món đó ra túi trước; trang bị đã mặc từ trước được giữ nguyên. Mỗi thao tác
 chờ server cập nhật và kiểm tra lại món tốt hơn; nếu đồ đổi, nhân vật chết, mất
 kết nối hoặc hết thời gian phản hồi thì dừng lượt bỏ đồ.
