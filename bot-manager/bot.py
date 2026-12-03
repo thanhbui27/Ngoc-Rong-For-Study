@@ -266,6 +266,8 @@ class BotRunner:
         self._trade_phase = 0
         self._trade_due = 0.0
         self._stat_cursor = 0
+        self._stat_batches: dict[int, tuple[int, int]] = {}
+        self._maxed_stats: set[int] = set()
         self._connected_at = 0.0
         self._auth_phase = ""
         self._registration_checked = False
@@ -568,6 +570,8 @@ class BotRunner:
             self._stop.clear()
             self._ready = self._client_ok = self._finish_sent = False
             self._next_action = self._next_stat = self._next_heal = 0
+            self._stat_batches.clear()
+            self._maxed_stats.clear()
             self._shop_phase = self._shop_attempts = 0
             self._quest_step_done = ""
             self._quest_request_due = 0
@@ -634,6 +638,7 @@ class BotRunner:
             self.hp = self.mp = self.max_hp = self.max_mp = 0
             self.stamina = self.max_stamina = 0
             self.damage = self.defense = 0
+            self.base_hp = self.base_mp = self.base_damage = self.base_defense = 0
             self.home_map = self.map_id = -1
             self.mobs, self.npcs, self.items, self.bag, self.bag_slots, self.box_slots = {}, {}, {}, {}, {}, {}
             self.bag_details, self.box_details, self.worn_details, self.shop, self.task = {}, {}, {}, {}, {}
@@ -1196,6 +1201,8 @@ class BotRunner:
         self._registration_checked = False
         self._connected_at = 0
         self._next_action = self._next_stat = self._next_heal = 0
+        self._stat_batches.clear()
+        self._maxed_stats.clear()
         self._next_shop = 0
         self._shop_phase = self._shop_attempts = self._trade_phase = 0
         self._quest_step_done = ""
@@ -1242,6 +1249,7 @@ class BotRunner:
         self.stamina = self.max_stamina = 0
         self.gold = self.gems = self.power = self.potential = 0
         self.damage = self.defense = 0
+        self.base_hp = self.base_mp = self.base_damage = self.base_defense = 0
         self.home_map = self.map_id = -1
         self.clan_id = -1
         self.clan = dict(role=-1, name="", members={}, count=0, capacity=0)
@@ -1837,6 +1845,18 @@ class BotRunner:
                     notice = reader.utf()
                     self.log("Server: " + notice[:200])
                     lowered_notice = notice.casefold()
+                    for stat, label in enumerate(("hp", "ki", "sức đánh", "giáp")):
+                        if lowered_notice == f"{label} của bạn đã đạt mức tối đa":
+                            previous = self._stat_batches.get(stat)
+                            base = (self.base_hp, self.base_mp, self.base_damage, self.base_defense)[stat]
+                            # A large batch can cross the cap while smaller ones
+                            # still fit. Only stop after even one point is refused.
+                            if previous and previous[0] == base and previous[1] == 1:
+                                self._maxed_stats.add(stat)
+                                self.log(f"Ngưng cộng {label}: đã đạt mức tối đa")
+                    if lowered_notice == "giới hạn sức mạnh của bạn đã được tăng lên 1 bậc":
+                        self._maxed_stats.clear()
+                        self._stat_batches.clear()
                     if (self._cooperation and self._coop_order and self._coop_order["kind"] == "pvp"
                             and "kích hoạt" in lowered_notice
                             and ("thách đấu" in lowered_notice or "đối thủ chưa kích hoạt" in lowered_notice)):
@@ -2085,7 +2105,11 @@ class BotRunner:
             stat_mode = "attack"
         if (stat_mode != "off" or needs_potential_for_quest or needs_attack_for_quest) and now >= self._next_stat:
             self._next_stat = now + 3
-            self._upgrade_stat(force=needs_potential_for_quest or needs_attack_for_quest, mode=stat_mode)
+            stat_limit = (max(1, 10000 - self.base_damage)
+                          if needs_attack_for_quest and self.config.stat == "off" and self.config.mode != "ai"
+                          else 1000)
+            self._upgrade_stat(force=needs_potential_for_quest or needs_attack_for_quest,
+                               mode=stat_mode, max_points=stat_limit)
         # A character with no stamina cannot keep fighting.  Let it buy/use
         # grapes before the low-KI recovery loop sends it home for beans.
         if self.max_stamina > 0 and self.stamina <= 0 and self.hp * 100 > self.max_hp * 35:
@@ -2284,12 +2308,18 @@ class BotRunner:
                                 "Tạm luyện sức mạnh bằng quái phù hợp trong 5 phút, rồi quay lại nhiệm vụ"})
         stat_costs = {"hp": self.base_hp + 1000, "mp": self.base_mp + 1000,
                       "attack": self.base_damage * 100, "def": (self.base_defense + 5) * 100000}
-        if any(0 < cost <= self.potential for cost in stat_costs.values()):
+        stat_ids = {"hp": 0, "mp": 1, "attack": 2, "def": 3}
+        available_costs = {name: cost for name, cost in stat_costs.items()
+                           if stat_ids[name] not in self._maxed_stats and 0 < cost <= self.potential}
+        if available_costs:
             for stat in ("attack", "hp", "mp", "def", "balanced"):
-                if stat != self._ai_stat_focus:
-                    choices.append({"id": f"stat:{stat}", "description":
-                                    f"Tập trung cộng {stat} bằng tiềm năng sau mỗi 3 giây; "
-                                    f"chi phí kế tiếp {stat_costs.get(stat, min(stat_costs.values()))}"})
+                if stat == self._ai_stat_focus:
+                    continue
+                if stat != "balanced" and stat_ids[stat] in self._maxed_stats:
+                    continue
+                choices.append({"id": f"stat:{stat}", "description":
+                                f"Tập trung cộng {stat} bằng tiềm năng sau mỗi 3 giây; "
+                                f"chi phí kế tiếp {stat_costs.get(stat, min(available_costs.values()))}"})
         levels = self._ai_skill_levels()
         worn_power = {ROUTES.item_types.get(item["id"]): ROUTES.item_power_require.get(item["id"], 0)
                       for item in self.worn_details.values()}
@@ -2786,18 +2816,44 @@ class BotRunner:
         # Npc.canOpenNpc checks Euclidean distance <= 60, not just the X axis.
         return (npc[0] - self.x) ** 2 + (npc[1] - self.y) ** 2 <= 55 ** 2
 
-    def _upgrade_stat(self, force: bool = False, mode: str | None = None) -> None:
+    def _upgrade_stat(self, force: bool = False, mode: str | None = None, max_points: int = 1000) -> None:
         choices = {"balanced": (0, 1, 2, 3), "hp": (0,), "mp": (1,), "attack": (2,), "def": (3,)}.get(mode or self.config.stat, ())
+        single_point_only = False
         if force and not choices:
             choices = (0, 1, 2, 3)
+            single_point_only = True
         for offset in range(len(choices)):
             stat = choices[(self._stat_cursor + offset) % len(choices)]
+            if stat in self._maxed_stats:
+                continue
+            base = (self.base_hp, self.base_mp, self.base_damage, self.base_defense)[stat]
+            if stat in (0, 1, 2) and base <= 0:
+                continue
             cost = (self.base_hp + 1000, self.base_mp + 1000, self.base_damage * 100,
                     (self.base_defense + 5) * 100000)[stat]
             if 0 < cost <= self.potential:
-                self._send(-30, bytes([16, stat]) + struct.pack(">h", 1))
+                # Match NPoint.increasePoint's arithmetic progression. Keep a share
+                # for the other stats in balanced mode instead of spending it all.
+                active = sum(choice not in self._maxed_stats for choice in choices)
+                budget = max(cost, self.potential // active)
+                step = (20, 20, 100, 100000)[stat]
+                low, high = 1, 1 if single_point_only else max(1, min(1000, max_points))
+                previous = self._stat_batches.get(stat)
+                if previous and previous[0] == base:
+                    # No increase since our last request: a batch may exceed the
+                    # server's stat cap. Retry smaller, down to a single point.
+                    high = min(high, max(1, previous[1] // 2))
+                while low < high:
+                    middle = (low + high + 1) // 2
+                    total = middle * cost + step * middle * (middle - 1) // 2
+                    if total <= budget:
+                        low = middle
+                    else:
+                        high = middle - 1
+                self._stat_batches[stat] = (base, low)
+                self._send(-30, bytes([16, stat]) + struct.pack(">h", low))
                 self._stat_cursor = (self._stat_cursor + offset + 1) % len(choices)
-                self.log(f"Cộng 1 điểm {('HP', 'KI', 'sức đánh', 'giáp')[stat]}")
+                self.log(f"Cộng {low} điểm {('HP', 'KI', 'sức đánh', 'giáp')[stat]}")
                 return
 
     def _equip_starter_gear(self, now: float) -> bool:

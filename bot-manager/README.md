@@ -72,6 +72,10 @@ Log của từng bot được lưu trong `logs/bot-<id>.log`, quay vòng ở m�
 
 `MovementUtility` dùng waypoint trong `ngocrong-clean.sql` và các lựa chọn tàu từ NPC Dr. Brief, Cargo, Cui. Nếu thêm map hoặc đổi đường cổng trên server, cần cập nhật dữ liệu seed; tuyến tới khu riêng tư vẫn phụ thuộc điều kiện vào map của server. Hiện ứng dụng dùng định dạng gói của server trong repo này. Nếu thay giao thức hoặc dữ liệu map trên server, cần cập nhật bộ giải mã và dữ liệu đường đi. Giới hạn 50 bot mỗi ứng dụng để tránh chiếm tài nguyên máy chủ kiểm thử.
 
+## Cộng chỉ số tự động
+
+Bot cộng chỉ số theo lô tối đa **1.000 điểm mỗi 3 giây**, tự tính chi phí tăng dần theo chỉ số gốc và lượng tiềm năng hiện có. Chế độ cân bằng luân phiên HP/KI/sức đánh/giáp và dành tiềm năng cho các chỉ số còn lại. Nếu lô vượt giới hạn server, bot giảm dần số điểm; khi server xác nhận ngay cả 1 điểm cũng vượt mức tối đa, bot ngưng cộng chỉ số đó. Khi mở giới hạn sức mạnh, kết nối lại hoặc chạy lại bot, bot sẽ kiểm tra giới hạn lại.
+
 ## Bot tự hợp tác làm nhiệm vụ
 
 Các bot **đang chạy trong cùng Bot Manager, cùng host/cổng game server** tự hỗ trợ

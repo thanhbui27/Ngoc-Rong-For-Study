@@ -1204,6 +1204,118 @@ class ProtocolTests(unittest.TestCase):
                 runner.close()
 
 
+class StatUpgradeTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.logs = patch.object(bot, "LOG_DIR", Path(self.directory.name))
+        self.logs.start()
+        self.runner = BotRunner(BotConfig("Stats", "testuser", "testpass"))
+        self.runner._send = Mock()
+
+    def tearDown(self):
+        self.runner.close()
+        self.logs.stop()
+        self.directory.cleanup()
+
+    def test_batches_fit_increasing_server_costs(self):
+        for mode, stat, base_name, base, potential, points in (
+                ("hp", 0, "base_hp", 100, 20000, 16),
+                ("hp", 0, "base_hp", 100, 19999, 15),
+                ("mp", 1, "base_mp", 100, 20000, 16),
+                ("attack", 2, "base_damage", 10, 14500, 10),
+                ("def", 3, "base_defense", 2, 2400000, 3)):
+            with self.subTest(mode=mode, potential=potential):
+                self.runner._stat_batches.clear()
+                setattr(self.runner, base_name, base)
+                self.runner.potential = potential
+                self.runner._upgrade_stat(mode=mode)
+                self.runner._send.assert_called_with(-30, bytes([16, stat]) + struct.pack(">h", points))
+
+    def test_large_reserve_is_bounded_and_insufficient_reserve_sends_nothing(self):
+        self.runner.base_damage = 10
+        self.runner.potential = 10**15
+        self.runner._upgrade_stat(mode="attack")
+        self.runner._send.assert_called_once_with(-30, bytes([16, 2]) + struct.pack(">h", 1000))
+        self.runner._send.reset_mock()
+        self.runner.potential = 999
+        self.runner._upgrade_stat(mode="attack")
+        self.runner._send.assert_not_called()
+
+    def test_balanced_rotates_and_reserves_potential(self):
+        self.runner.base_hp = self.runner.base_mp = 100
+        self.runner.potential = 80000
+        for stat in (0, 1):
+            self.runner._upgrade_stat(mode="balanced")
+            self.runner._send.assert_called_with(-30, bytes([16, stat]) + struct.pack(">h", 16))
+
+    def test_cap_reduces_batch_then_stops_only_when_single_point_is_refused(self):
+        self.runner.base_damage = 10
+        self.runner.potential = 10**15
+        notice = java_utf("Sức đánh của bạn đã đạt mức tối đa")
+        for points in (1000, 500, 250, 125, 62, 31, 15, 7, 3, 1):
+            self.runner._upgrade_stat(mode="attack")
+            self.runner._send.assert_called_with(-30, bytes([16, 2]) + struct.pack(">h", points))
+            self.runner._packet(-25, notice)
+        self.runner._send.reset_mock()
+        self.runner._upgrade_stat(mode="attack")
+        self.runner._send.assert_not_called()
+        self.runner.base_hp = 100
+        self.runner._upgrade_stat(mode="balanced")
+        self.runner._send.assert_called_once_with(-30, bytes([16, 0]) + struct.pack(">h", 1000))
+
+    def test_successful_increase_restores_large_batches(self):
+        self.runner.base_damage = 10
+        self.runner.potential = 10**15
+        self.runner._stat_batches[2] = (10, 2)
+        self.runner._upgrade_stat(mode="attack")
+        self.runner.base_damage = 11  # Server confirms the single-point increase.
+        self.runner._upgrade_stat(mode="attack")
+        self.runner._send.assert_called_with(-30, bytes([16, 2]) + struct.pack(">h", 1000))
+
+    def test_forced_quest_upgrade_when_stat_off_adds_only_single_point(self):
+        self.runner.config.stat = "off"
+        self.runner.base_hp = 200
+        self.runner.potential = 10**9
+        self.runner._upgrade_stat(force=True, mode="off")
+        self.runner._send.assert_called_once_with(-30, bytes([16, 0]) + struct.pack(">h", 1))
+
+    def test_power_limit_notice_and_session_reset_resume_capped_stats(self):
+        self.runner.base_damage = 10
+        self.runner.potential = 10**15
+        self.runner._maxed_stats.add(2)
+        self.runner._stat_batches[2] = (10, 1)
+        self.runner._packet(-25, java_utf("Giới hạn sức mạnh của bạn đã được tăng lên 1 bậc"))
+        self.assertEqual(self.runner._maxed_stats, set())
+        self.runner._upgrade_stat(mode="attack")
+        self.runner._send.assert_called_once_with(-30, bytes([16, 2]) + struct.pack(">h", 1000))
+
+        self.runner._maxed_stats.add(2)
+        self.runner._reset_session()
+        self.assertEqual(self.runner._maxed_stats, set())
+        self.assertEqual(self.runner._stat_batches, {})
+        self.assertEqual((self.runner.base_hp, self.runner.base_mp, self.runner.base_damage, self.runner.base_defense),
+                         (0, 0, 0, 0))
+
+    def test_unloaded_zero_base_stats_do_not_send_hp_or_mp_upgrades(self):
+        self.runner.potential = 100000
+        self.runner._upgrade_stat(mode="hp")
+        self.runner._upgrade_stat(mode="mp")
+        self.runner._send.assert_not_called()
+
+    def test_ai_choices_skip_maxed_stats(self):
+        self.runner.base_hp = self.runner.base_mp = 100
+        self.runner.base_damage = 10
+        self.runner.potential = 10**9
+        self.runner._maxed_stats.add(2)
+        ids = {choice["id"] for choice in self.runner._ai_choices(100)}
+        self.assertNotIn("stat:attack", ids)
+        self.assertIn("stat:hp", ids)
+        self.assertIn("stat:balanced", ids)
+        self.runner._maxed_stats.update({0, 1, 2, 3})
+        ids = {choice["id"] for choice in self.runner._ai_choices(100)}
+        self.assertFalse(any(choice_id.startswith("stat:") for choice_id in ids))
+
+
 class InventoryTests(unittest.TestCase):
     def weaker_entries(self):
         return list({(item["location"], item["slot"]): item for group in self.runner.snapshot()["activation_sets"]
