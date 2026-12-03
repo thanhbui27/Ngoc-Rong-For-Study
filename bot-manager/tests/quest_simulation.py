@@ -73,7 +73,14 @@ class JavaTasks:
                                          "nro.services.QuestSimulationBridge"],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=self.errors, text=True, encoding="utf-8", cwd=ROOT / "Server")
-        self.call(op="load", tasks=list(templates().values()), skills=list(ROUTES.skills_by_id.values()), items=[
+        task_source = (ROOT / "Server/src/main/java/nro/services/TaskService.java").read_text(encoding="utf-8")
+        kill_source = task_source.split("void checkDoneTaskKillBoss",1)[1].split("void checkDoneTaskKillMob",1)[0]
+        boss_types = re.findall(r"case BossFactory\.(\w+):",kill_source)
+        boss_types.append("BLACKGOKU")  # Spawned by BossFactory.initBoss; its quest objective is the ring drop.
+        self.call(op="load", tasks=list(templates().values()), skills=list(ROUTES.skills_by_id.values()),
+                  world_maps=[dict(id=id,mobs=data["mobs"]) for id,data in geometry().items()],
+                  boss_types=boss_types, flags=[dict(id=int(row[0]),name=row[2],gold=int(row[3]),gems=int(row[4]))
+                                               for row in seed_rows("flag_bag")], items=[
             dict(id=id, name=name, type=ROUTES.item_types[id])
             for id, name in ROUTES.item_names.items() if id < 3200])
 
@@ -100,7 +107,7 @@ class JavaTasks:
 
 
 class Simulation:
-    def __init__(self, java, gender, task=0, index=0, prerequisites=False):
+    def __init__(self, java, gender, task=0, index=0, prerequisites=False, cooperative=False):
         self.java, self.maps = java, geometry()
         self.now = 1000.0
         self.queue = deque()
@@ -113,6 +120,7 @@ class Simulation:
         r.gender, r.player_id = gender, 1234
         r.hp = r.max_hp = r.mp = r.max_mp = 10000
         r.damage = 2000000
+        r.base_damage = 10000
         r.power = 2000000000
         r.potential = 100000
         r.stamina = r.max_stamina = 100
@@ -121,7 +129,7 @@ class Simulation:
         try:
             self.server = java.call(op="reset", gender=gender, task=task, index=index,
                                     map=39 + gender if task == 0 and index == 0 else 21 + gender,
-                                    power=r.power, prerequisites=prerequisites)
+                                    power=r.power, prerequisites=prerequisites,cooperative=cooperative)
         except BaseException:
             r.close()
             raise
@@ -138,13 +146,22 @@ class Simulation:
             self.runner.power = response["power"]
         if "drops" in response:
             self.runner.items = {row["map_id"]: ItemMap(**row) for row in response["drops"]}
+        if "bosses" in response:
+            self.runner._actors.clear()
+            for row in response["bosses"] + response.get("players",[]):
+                data = (struct.pack(">iiBBBBBh",row["id"],-1,0,0,row.get("pk",3),0,0,0) + java_utf(row["name"])
+                        + struct.pack(">iihhBBhh",row["hp"],row["max_hp"],0,0,0,255,row["x"],row["y"]))
+                self.runner._packet(-5,data)
+                self.runner._packet(-103,struct.pack(">BiB",1,row["id"],row.get("flag",0)))
+        if "flag" in response:
+            self.runner._packet(-103,struct.pack(">BiB",1,self.runner.player_id,response["flag"]))
 
     def event(self, **event):
         self.deliver(self.java.call(**event))
 
-    def map_packet(self, id, x, y):
+    def map_packet(self, id, x, y, zone=0):
         r, data = self.runner, self.maps[id]
-        payload = bytes([id, 0, 0, 0, 0]) + java_utf(data["name"]) + b"\x00" + struct.pack(">hh", x, y)
+        payload = bytes([id, 0, 0, 0, 0]) + java_utf(data["name"]) + bytes([zone]) + struct.pack(">hh", x, y)
         payload += bytes([len(data["waypoints"])])
         for wp in data["waypoints"]:
             payload += struct.pack(">hhhhBB", *wp[1:7]) + java_utf(wp[0])
@@ -180,6 +197,11 @@ class Simulation:
             wp = next((wp for wp in self.maps[r.map_id]["waypoints"]
                        if wp[1] - 12 <= r.x <= wp[3] + 12 and wp[2] - 12 <= r.y <= wp[4] + 12), None)
             if wp:
+                if 53 <= r.map_id <= 62:
+                    self.event(op="dungeon_waypoint",map=wp[7],x=wp[8],y=wp[9])
+                    if self.server["map"] != r.map_id:
+                        self.map_packet(self.server["map"],self.server["x"],self.server["y"],self.server["zone"])
+                    return
                 self.map_packet(wp[7], wp[8], wp[9])
         elif command == -15:
             r.hp = r.max_hp
@@ -192,15 +214,41 @@ class Simulation:
             self.event(op="npc", id=id, x=npc[0], y=npc[1])
             if (r.x - npc[0]) ** 2 + (r.y - npc[1]) ** 2 > 60 ** 2:
                 return
-            if id in STATION_NPCS.values():
-                self.menu(id, ["Tàu", "Tàu", "Tàu"])
+            if id in (25,44):
+                pass  # Production NPC menus and admission checks run in Java.
+            elif id in STATION_NPCS.values():
+                if r.map_id == 19:
+                    self.menu(id,["Đến chỗ Kuku (20 triệu vàng)","Đến Cold","Đến Nappa","Từ chối"])
+                elif r.map_id == 68:
+                    self.menu(id,["Đồng ý","Từ chối"])
+                else:
+                    self.menu(id, ["Tàu", "Tàu", "Tàu"])
+            elif id == 38:
+                self.menu(id,["Kể chuyện","Quay về quá khứ"] if r.map_id == 102
+                          else ["Kể chuyện","Đi đến tương lai","Từ chối"])
+            elif id == 23 and self.server["task"] == 18 and self.server["index"] == 1:
+                self.menu(id,["Thông tin Chi tiết","Đăng kí","Giải Siêu Hạng"])
+            elif id == 5:
+                pass
             elif id == 3:
                 self.event(op="open_box")
             elif id == 18 and self.server["task"] == 10 and self.server["index"] == 0:
                 self.menu(18, ["Thách đấu Thần Mèo"])
         elif command == 32:
             id, choice = struct.unpack(">hb", payload)
-            if id == STATION_NPCS.get(r.map_id):
+            if id in (25,44):
+                self.event(op="client",command=32,payload=base64.b64encode(payload).decode())
+            elif (r.map_id,id) == (19,12) and choice == 2:
+                self.map_packet(68,90,408)
+            elif (r.map_id,id) == (68,12) and choice == 0:
+                self.map_packet(19,1140,360)
+            elif id == 38 and r.map_id in (27,28,29) and choice == 1 and self.server["task"] >= 20:
+                self.event(op="future_start")
+            elif (r.map_id,id) == (102,38) and choice == 1:
+                self.map_packet(24,200,300)
+            elif (r.map_id,id) == (84,10) and choice == 0:
+                self.map_packet(24+r.gender,200,300)
+            elif id == STATION_NPCS.get(r.map_id):
                 destinations = SHIP_DESTINATIONS[r.map_id]
                 destination = next((dest for dest, menu in destinations if menu == choice), None)
                 if destination is not None and self.server["task"] != 7:
@@ -209,6 +257,18 @@ class Simulation:
                 if not self.karin_confirmed:
                     self.karin_confirmed = True
                     self.menu(18, ["Đồng ý giao đấu"])
+            elif id == 5:
+                self.event(op="client",command=32,payload=base64.b64encode(payload).decode())
+            elif id == 23 and choice == 1:
+                self.menu(23,["Giải Ngoại hạng (10.000 vàng)","Từ chối"])
+            elif id == 23 and choice == 0:
+                self.event(op="client",command=32,payload=base64.b64encode(payload).decode())
+        elif command in (-46,-57,-43,-59,34,21):
+            self.event(op="client",command=command,payload=base64.b64encode(payload).decode())
+        elif command == -105:
+            self.event(op="transport_ack")
+            if self.server.get("map") != r.map_id:
+                self.map_packet(self.server["map"],self.server["x"],self.server["y"],self.server["zone"])
         elif command == -40:
             if payload[0] == 0 and r.map_id == 21 + r.gender:
                 self.event(op="box")
@@ -221,10 +281,11 @@ class Simulation:
         elif command == 54:
             mob = r.mobs.get(payload[0])
             if mob and mob.hp > 0 and (mob.x - r.x) ** 2 + (mob.y - r.y) ** 2 <= 80 ** 2:
-                self.event(op="kill", id=mob.template_id)
+                self.event(op="kill", id=mob.template_id,index=payload[0])
                 mob.hp = 0
                 # A normal server respawn; do not alter the bot's target selection.
-                mob.hp = mob.max_hp
+                if not 53 <= r.map_id <= 62:
+                    mob.hp = mob.max_hp
         elif command == -20:
             id = struct.unpack(">H", payload)[0]
             item = r.items.get(id)
@@ -234,12 +295,18 @@ class Simulation:
                 r._packet(-20, payload)
         elif command == -60:
             id = struct.unpack(">i", payload)[0]
+            if id > 0:
+                self.event(op="pvp_attack",id=id)
+                return
+            if id in r._actors and id < 0:
+                self.event(op="boss_attack",id=id)
+                return
             expected = (-351003 - ((r.player_id + 128) % 256 - 128) if r.map_id == 46
                         else -10251003 - r.player_id)
             if id == expected and (self.server["task"], self.server["index"]) in ((10, 0), (10, 1)):
                 self.event(op="duel")
 
-    def run_step(self, limit=1400):
+    def run_step(self, limit=None):
         if self.entry_progress:
             task, index, title = self.entry_progress
             self.entry_progress = None
@@ -247,6 +314,10 @@ class Simulation:
                         seconds=0, next=[self.server["task"], self.server["index"]])
         initial = (self.server["task"], self.server["index"])
         title = self.runner.task["steps"][initial[1]]["title"]
+        if limit is None:
+            limit=max(3000,templates()[initial[0]]["steps"][initial[1]]["max_count"]*4+500)
+            if initial[0] == 30:
+                limit = max(limit, 60000 if initial[1] == 6 else 15000)
         self.trace.clear()
         start, progress_at, previous = self.now, self.now, None
         for tick in range(limit):
@@ -259,6 +330,9 @@ class Simulation:
                     self.handle(*self.queue.popleft())
                 else:
                     raise AssertionError("More than 100 packets in one tick: protocol response loop")
+                self.event(op="world_tick",now=self.now)
+                if (self.server.get("map"),self.server.get("zone")) != (self.runner.map_id,self.runner.zone):
+                    self.map_packet(self.server["map"],self.server["x"],self.server["y"],self.server["zone"])
                 # The private Tau encounter triggers from a server-world callback.
                 if (self.server["task"], self.server["index"]) == (9, 1) and self.runner.map_id == 47:
                     self.event(op="encounter")
@@ -267,7 +341,8 @@ class Simulation:
                 return dict(task=initial[0], index=initial[1], title=title, status="progressed",
                             ticks=tick + 1, seconds=round(self.now - start, 1), next=list(current))
             r = self.runner
-            signature = (current, self.server["count"], r.map_id, r.x, r.y)
+            signature = (current, self.server["count"], r.map_id, r.zone, r.x, r.y,
+                         self.commands[54],self.commands[-60])
             if signature != previous:
                 progress_at, previous = self.now, signature
             if self.now - progress_at >= 45:
@@ -285,28 +360,36 @@ def main():
     parser.add_argument("--classpath", required=True, help="Compiled Server test/runtime dependencies")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--tasks", help="Comma-separated task IDs; default is every seeded task")
+    parser.add_argument("--cooperative", action="store_true", help="Start in an established clan with four fixture teammates")
+    parser.add_argument("--continuous-only", action="store_true")
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     tasks = templates()
     selected = {int(id) for id in args.tasks.split(",")} if args.tasks else set(tasks)
+    if args.continuous_only:
+        selected = set()
     report = dict(model="real BotRunner tick/packets + real Java TaskService; simulated world/combat",
                   seed_tasks=len(tasks), seed_steps=sum(len(t["steps"]) for t in tasks.values()),
                   assumptions=["resource-rich character, basic skill, no latency or combat deaths",
                                "real Java quest drops and immediate simulated mob respawns",
                                "NPC proximity and quest acceptance use server Java code",
                                "NPC menus/combat damage are fixtures; Karin/Tau reward callbacks are real Java",
-                               "independent probes after task 12 have a prerequisite clan; continuous runs do not",
-                               "no PvP partners, dungeons or event transport are invented"],
+                               "independent probes after task 12 have a prerequisite clan",
+                               "consenting fixture peers use real PvP handshakes; four-player tournament uses virtual time",
+                               "event hours are open in this model; boss availability and respawn times are modeled",
+                               "dungeon probes (and --cooperative runs) have an established five-member clan and nearby teammates"],
+                  cooperative=args.cooperative,
                   continuous=[], independent=[])
     with tempfile.TemporaryDirectory() as logs, patch.object(bot, "LOG_DIR", Path(logs)):
         java = JavaTasks(args.classpath, args.output.with_suffix(".server.log"))
         try:
             for gender in range(3):
-                sim = Simulation(java, gender)
+                sim = Simulation(java, gender,cooperative=args.cooperative)
                 try:
                     for _ in range(report["seed_steps"]):
                         result = sim.run_step()
                         report["continuous"].append(dict(gender=gender, **result))
+                        print(f"continuous gender={gender} task={result['task']}.{result['index']}: {result['status']}",flush=True)
                         if result["status"] != "progressed":
                             break
                 finally:

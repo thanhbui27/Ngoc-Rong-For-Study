@@ -519,6 +519,7 @@ public class ClanService {
             PlayerService.gI().sendInfoHpMpMoney(player);
             Service.gI().sendFlagBag(player);
             sendMyClan(player);
+            TaskService.gI().checkDoneTaskJoinClan(player);
         }
     }
 

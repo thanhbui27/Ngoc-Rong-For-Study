@@ -4,6 +4,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import nro.consts.*;
 import nro.models.clan.Clan;
+import nro.models.boss.Boss;
+import nro.models.boss.BossData;
+import nro.models.boss.BossFactory;
+import nro.models.boss.BossManager;
 import nro.models.item.*;
 import nro.models.map.ItemMap;
 import nro.models.map.Zone;
@@ -25,6 +29,7 @@ public class TaskRegressionTest extends nro.support.ItemTestCase {
     private List<Npc> npcs;
     private List<MobTemplate> mobs;
     private List<nro.models.map.Map> maps;
+    private List<Boss> bosses;
     private long nextId;
     private final TaskService service=TaskService.gI();
     private static class TestPlayer extends Player {
@@ -39,6 +44,7 @@ public class TaskRegressionTest extends nro.support.ItemTestCase {
         tasks=new ArrayList<>(Manager.TASKS);sides=new ArrayList<>(Manager.SIDE_TASKS_TEMPLATE);
         templates=new ArrayList<>(Manager.ITEM_TEMPLATES);options=new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);npcs=new ArrayList<>(Manager.NPCS);
         maps=new ArrayList<>(Manager.MAPS);
+        bosses=new ArrayList<>(BossManager.BOSSES_IN_GAME);
         mobs=new ArrayList<>(Manager.MOB_TEMPLATES);
         Manager.TASKS.clear();Manager.SIDE_TASKS_TEMPLATE.clear();Manager.ITEM_TEMPLATES.clear();Manager.ITEM_OPTION_TEMPLATES.clear();
         for(int id=0;id<3200;id++){ItemTemplate t=new ItemTemplate();t.id=(short)id;t.type=27;t.name="fixture"+id;t.description="";Manager.ITEM_TEMPLATES.add(t);}
@@ -52,6 +58,7 @@ public class TaskRegressionTest extends nro.support.ItemTestCase {
         Manager.NPCS.clear();Manager.NPCS.addAll(npcs);
         Manager.MAPS.clear();Manager.MAPS.addAll(maps);
         Manager.MOB_TEMPLATES.clear();Manager.MOB_TEMPLATES.addAll(mobs);
+        BossManager.BOSSES_IN_GAME.clear();BossManager.BOSSES_IN_GAME.addAll(bosses);
     }
     private TestPlayer player() {
         TestPlayer p=new TestPlayer();p.id=++nextId;p.loaded=true;p.name="fixture";
@@ -84,6 +91,86 @@ public class TaskRegressionTest extends nro.support.ItemTestCase {
         p.playerTask.sideTask.maxCount=goal;p.playerTask.sideTask.receivedTime=System.currentTimeMillis();
     }
     private Item item(int id,int qty){return ItemService.gI().createLegacyItem((short)id,qty);}
+    private Boss questBoss(Player p) {
+        BossData data=new BossData("fixture",(byte)0,(byte)0,(byte)0,1,new int[][]{{1000}},
+                new short[]{0,0,0},new short[]{0},new int[0][],1);
+        Boss boss=new Boss(-99999,data) {
+            @Override public void initTalk() {}
+            @Override public void idle() {}
+            @Override public void checkPlayerDie(Player player) {}
+            @Override protected boolean useSpecialSkill() {return false;}
+            @Override protected void notifyPlayeKill(Player player) {}
+            @Override public void rewards(Player player) {service.checkDoneTaskKillBoss(player,this);}
+        };
+        boss.bossType=BossFactory.KUKU;boss.zone=p.zone;boss.nPoint.hp=1000;
+        return boss;
+    }
+
+    @Test public void bossDeathCreditsDynamicTypeOnceEvenWhenRewardCallbackAlsoCredits() {
+        Player p=player();assign(p,21,5,3,0);Boss boss=questBoss(p);
+        boss.injured(p,1000000,true,false);
+        assertEquals(1,p.playerTask.taskMain.subTasks.get(0).count);
+        service.checkDoneTaskKillBoss(p,boss);
+        assertEquals(1,p.playerTask.taskMain.subTasks.get(0).count);
+        boss.init();boss.nPoint.hp=1000;boss.injured(p,1000000,true,false);
+        assertEquals(2,p.playerTask.taskMain.subTasks.get(0).count);
+    }
+
+    @Test public void bossKillClaimIsAtomicUnderDuplicateCallbacks() throws Exception {
+        Boss boss=questBoss(player());var workers=Executors.newFixedThreadPool(4);
+        try {
+            List<Future<Boolean>> claims=new ArrayList<>();
+            for(int i=0;i<20;i++)claims.add(workers.submit(boss::claimTaskKill));
+            int accepted=0;for(var claim:claims)if(claim.get(2,TimeUnit.SECONDS))accepted++;
+            assertEquals(1,accepted);
+        } finally {workers.shutdownNow();}
+    }
+
+    @Test public void plantPlanetArrivalRequiresActualTimeRingTravel() {
+        Player p=player();assign(p,31,10,1,1);p.zone.map.mapId=161;
+        service.checkDoneTaskGoToMap(p,p.zone);assertEquals(1,p.playerTask.taskMain.index);
+        p.isgotoPrimaryForest=true;service.checkDoneTaskGoToMap(p,p.zone);
+        assertEquals(2,p.playerTask.taskMain.index);
+    }
+
+    @Test public void rejoiningOpenBarracksKeepsClanSizeAndMembershipAgeRequirements() {
+        Player p=player();assign(p,19,3,1,1);p.zone.map.mapId=27;
+        p.clan=new Clan();p.clan.addClanMember(p,(byte)0);
+        for(int i=0;i<4;i++)p.clan.addClanMember(player(),(byte)2);
+        var instance=new nro.models.map.phoban.DoanhTrai(99);instance.isOpened=true;
+        var map=new nro.models.map.Map(53,"fixture",(byte)0,(byte)0,(byte)0,(byte)0,(byte)0,
+                new int[60][80],new int[]{0},1,false,256,new ArrayList<>(),new ArrayList<>());
+        map.npcs=new ArrayList<>();Manager.MAPS.add(map);instance.zones.add(map.zones.get(0));p.clan.doanhTrai=instance;
+        var outside=p.zone;
+        p.clanMember.joinTime=(int)(System.currentTimeMillis()/1000);
+        DoanhTraiService.gI().joinDoanhTrai(p);assertSame(outside,p.zone);
+        p.clanMember.joinTime-=3*86400;
+        DoanhTraiService.gI().joinDoanhTrai(p);assertSame(map.zones.get(0),p.zone);
+    }
+
+    @Test public void plantPlanetKillsOnlyCountAtTheTwoCombatSteps() {
+        Player p=player();assign(p,31,10,3,3);
+        service.checkDoneTaskKillMob(p,mob(ConstMob.MOC_NHAN,p.zone));
+        assertEquals(0,p.playerTask.taskMain.subTasks.get(3).count);
+        service.checkDoneTaskKillMob(p,mob(ConstMob.CABIRA,p.zone));
+        service.checkDoneTaskKillMob(p,mob(ConstMob.TOBI,p.zone));
+        assertEquals(2,p.playerTask.taskMain.subTasks.get(3).count);
+        p.playerTask.taskMain.index=8;
+        service.checkDoneTaskKillMob(p,mob(ConstMob.CABIRA,p.zone));
+        assertEquals(1,p.playerTask.taskMain.subTasks.get(8).count);
+        assertEquals(ConstTask.TASK_31_8,service.getIdTask(p));
+    }
+
+    @Test public void finalPlantPlanetReportRequiresAndConsumesNinetyNineFood() {
+        Player p=player();assign(p,31,10,1,9);task(32,1,1);
+        p.inventory.itemsBag.set(0,item(993,98));
+        assertFalse(service.doneTask(p,ConstTask.TASK_31_9));
+        assertEquals(98,p.inventory.itemsBag.get(0).quantity);
+        p.inventory.itemsBag.set(1,item(993,3));
+        assertTrue(service.doneTask(p,ConstTask.TASK_31_9));
+        assertEquals(32,p.playerTask.taskMain.id);
+        assertEquals(2,p.inventory.itemsBag.stream().filter(i->i.isNotNullItem()&&i.template.behaviorId()==993).mapToInt(i->i.quantity).sum());
+    }
     private Mob mob(int id,Zone zone){Mob m=new Mob();m.tempId=id;m.zone=zone;return m;}
 
     @Test public void legacyNpcTaskMapsResolveForEveryRaceWithoutChangingTheSharedSeed() {

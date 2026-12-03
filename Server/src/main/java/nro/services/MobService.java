@@ -291,6 +291,14 @@ public class MobService {
 
     public void dropItemTask(Player player, Mob mob) {
         ItemMap itemMap = null;
+        if (TaskService.gI().isCurrentTask(player, ConstTask.TASK_31_7)
+                && (mob.tempId == ConstMob.TOBI || mob.tempId == ConstMob.CABIRA)) {
+            itemMap = new ItemMap(mob.zone, 993, 1, mob.location.x, mob.location.y, player.id);
+        }
+        if (TaskService.gI().isCurrentTask(player, ConstTask.TASK_29_1)
+                && mob.tempId >= ConstMob.XEN_CON_CAP_1 && mob.tempId <= ConstMob.XEN_CON_CAP_8) {
+            itemMap = new ItemMap(mob.zone, 380, 1, mob.location.x, mob.location.y, player.id);
+        }
         switch (mob.tempId) {
             case ConstMob.KHUNG_LONG:
             case ConstMob.LON_LOI:

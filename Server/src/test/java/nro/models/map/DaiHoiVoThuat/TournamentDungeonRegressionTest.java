@@ -39,6 +39,8 @@ import nro.models.map.phoban.DoanhTrai;
 import nro.models.map.phoban.KhiGas;
 import nro.models.map.zones.Barrack;
 import nro.models.mob.Mob;
+import nro.models.npc.Npc;
+import nro.models.npc.NpcFactory;
 import nro.models.player.Player;
 import nro.models.player.Pet;
 import nro.models.skill.NClass;
@@ -602,6 +604,59 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         assertFalse(p.sendMenuGotoNextFloorMabuWar);
         int ruby = p.inventory.ruby; MabuWar.gI().advanceFloor(p);
         assertSame(zone(115), p.zone); assertEquals(ruby, p.inventory.ruby);
+    }
+
+    @Test public void osinNpcAcceptsPercentEnergyAndConsumesItOnlyAfterMoving() {
+        Player p=player(1,zone(114),null);p.cFlag=9;p.location.x=200;p.location.y=300;
+        p.addPercentPowerPoint(20);
+        Npc osin=NpcFactory.createNPC(114,15,200,300,44,0);
+        try {
+            osin.openBaseMenu(p);osin.confirmMenu(p,1);
+            assertSame(zone(115),p.zone);assertEquals(0,p.getPercentPowerPont());
+            osin.confirmMenu(p,1);assertSame(zone(115),p.zone);
+        } finally {Manager.NPCS.remove(osin);}
+    }
+
+    @Test public void drabulaRetreatCountsOnceWithoutRequiringALethalHit() {
+        Player p=player(1,zone(119),null);p.isBoss=false;p.loaded=true;
+        var task=new nro.models.task.TaskMain();task.id=30;task.index=5;
+        for(int i=0;i<8;i++) {var step=new nro.models.task.SubTaskMain();step.maxCount=10;task.subTasks.add(step);}
+        p.playerTask.taskMain=task;
+        var skill=new nro.models.skill.Skill();skill.template=new nro.models.skill.SkillTemplate();skill.template.id=0;
+        p.playerSkill.skillSelect=skill;
+        var boss=new nro.models.boss.mabu_war.Drabula_Tang5(119,0);
+        boss.zone=zone(119);boss.nPoint.hpMax=boss.nPoint.hpg=1000;boss.nPoint.hp=400;
+        boss.injured(p,10,true,false);
+        assertFalse(boss.isDie());assertNull(boss.zone);
+        assertEquals(1,task.subTasks.get(5).count);
+        nro.services.TaskService.gI().checkDoneTaskKillBoss(p,boss);
+        assertEquals(1,task.subTasks.get(5).count);
+    }
+
+    @Test public void secondContestedTournamentWinCreditsQuestButFirstRoundDoesNot() {
+        var savedTasks=new ArrayList<>(Manager.TASKS);
+        try {
+            Manager.TASKS.clear();
+            var template=new nro.models.task.TaskMain();template.id=18;template.name="fixture";template.detail="";
+            for(int i=0;i<3;i++) {
+                var step=new nro.models.task.SubTaskMain();step.name="fixture";step.notify="";
+                step.maxCount=1;step.mapId=-1;step.npcId=-1;template.subTasks.add(step);
+            }
+            Manager.TASKS.add(template);
+            for(int i=1;i<=4;i++) {
+                Player p=entrant(i);p.loaded=true;p.isBoss=false;p.playerTask.taskMain=new nro.models.task.TaskMain(template);
+                p.playerTask.taskMain.index=1;
+            }
+            tournament.update(start);
+            var active=new ArrayList<>(DaiHoiVoThuatManager.gI().lstIDPlayers2);
+            online.get(active.get(1)).nPoint.hp=0;online.get(active.get(3)).nPoint.hp=0;
+            tournament.update(start+6000);
+            Player winner=online.get(active.get(0));assertEquals(1,winner.playerTask.taskMain.index);
+            tournament.update(start+130000);
+            for(Player p:online.values())if(p!=winner&&p.zone==winner.zone)p.nPoint.hp=0;
+            tournament.update(start+136000);
+            assertEquals(2,winner.playerTask.taskMain.index);
+        } finally {Manager.TASKS.clear();Manager.TASKS.addAll(savedTasks);}
     }
 
     @Test public void mabuSpawnIsQueuedOnceAndClosingCancelsIt() throws Exception {

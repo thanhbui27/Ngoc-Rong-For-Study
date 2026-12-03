@@ -114,6 +114,13 @@ public abstract class Boss extends Player implements BossInterface {
     private boolean phaseChangeScheduled;
     protected HashMap<Integer, BossData> nextLevel;
     public int bossType;
+    private volatile boolean taskKillCredited;
+
+    public synchronized boolean claimTaskKill() {
+        if (taskKillCredited) return false;
+        taskKillCredited = true;
+        return true;
+    }
     private boolean canUpdate;
 
     public void changeStatus(byte status) {
@@ -160,6 +167,7 @@ public abstract class Boss extends Player implements BossInterface {
 
     @Override
     public void init() {
+        taskKillCredited = false;
         this.name = data.name.replaceAll("%1", String.valueOf(Util.nextInt(0, 100)));
         this.gender = data.gender;
         this.typeDame = data.typeDame;
@@ -355,6 +363,7 @@ public abstract class Boss extends Player implements BossInterface {
 
     protected void rewardNextPhase(Player attacker) {
         if (attacker != null) {
+            TaskService.gI().checkDoneTaskKillBoss(attacker, this);
             rewards(attacker);
             notifyPlayeKill(attacker);
         }
@@ -456,6 +465,7 @@ public abstract class Boss extends Player implements BossInterface {
             if (injury.killed()) {
                 try {
                     if (plAtt != null) {
+                        TaskService.gI().checkDoneTaskKillBoss(plAtt, this);
                         rewards(plAtt);
                         notifyPlayeKill(plAtt);
                     }

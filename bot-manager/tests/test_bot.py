@@ -414,8 +414,8 @@ class ProtocolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.object(bot, "LOG_DIR", Path(directory)):
             runner = BotRunner(BotConfig("Unsupported", "testuser", "testpass"))
             try:
-                runner.task = {"task_id": 31, "index": 1, "steps": [{"map_id": -1, "npc_id": -1, "title": ""},
-                    {"map_id": -1, "npc_id": -1, "title": "Sử dụng nhẫn thời không"}]}
+                runner.task = {"task_id": 32, "index": 0, "steps": [
+                    {"map_id": -1, "npc_id": -1, "title": "-----Nhiệm vụ đặc biệt-----"}]}
                 self.assertTrue(runner._quest(100))
                 self.assertIn("Chưa có luật", runner.action)
                 self.assertEqual(runner._match_quest_mobs("Tiêu diệt Tamborine"), {25})
@@ -2582,6 +2582,128 @@ class CombatTests(unittest.TestCase):
         self.tick(100.81)
         self.assertEqual((self.runner.mobs[0].status, self.runner.mobs[0].max_hp), (5, 250))
         self.assertEqual(self.sent[-1], (54, b"\x00"))
+
+
+    def task_at(self, task_id, index):
+        self.runner.task = dict(task_id=task_id, index=index, steps=[
+            dict(map_id=-1, npc_id=-1, title="fixture") for _ in range(index + 1)])
+
+    def test_other_players_revival_does_not_overwrite_own_health(self):
+        self.runner.player_id = 1234
+        self.runner._actors[2000] = dict(hp=0)
+        self.runner._subcommand(bytes([15]) + struct.pack(">iii", 2000, 1, 1))
+        self.assertEqual((self.runner.hp, self.runner.mp), (100, 100))
+        self.assertEqual(self.runner._actors[2000]["hp"], 1)
+        self.runner._subcommand(bytes([15]) + struct.pack(">iii", 1234, 70, 80))
+        self.assertEqual((self.runner.hp, self.runner.mp), (70, 80))
+
+    def test_clan_creation_uses_gold_flag_with_negative_gem_sentinel_and_waits(self):
+        self.task_at(12, 0)
+        self.runner.gold = 2000000
+        self.runner._clan_flags = [dict(id=3, gold=1000000, gems=-1), dict(id=4, gold=-1, gems=20)]
+        self.runner._quest(100)
+        self.assertEqual(self.sent[0][0], -46)
+        self.assertEqual(self.sent[0][1][:2], bytes([2, 3]))
+        self.runner._quest(101)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_pvp_invites_before_attacking_and_requires_both_fighters_ready(self):
+        self.task_at(16, 0)
+        self.runner.gold = 2000000
+        self.runner._actors[2000] = dict(id=2000, name="Partner", hp=100, x=100, y=100, pk=0)
+        self.runner._quest(100)
+        self.assertEqual(self.sent, [(-59, struct.pack(">BBi", 0, 0, 2000))])
+        self.runner._pvp_ready = True
+        self.runner._quest(101)
+        self.assertFalse(any(command == -60 for command, _ in self.sent))
+        self.runner._actors[2000]["pk"] = 3
+        self.runner._quest(102)
+        self.assertEqual(self.sent[-1], (-60, struct.pack(">i", 2000)))
+
+    def test_future_transport_sends_ack_only_after_countdown(self):
+        self.runner._packet(-105, struct.pack(">hb", 3, 0))
+        self.runner._ready = False
+        self.tick(102)
+        self.assertFalse(any(command == -105 for command, _ in self.sent))
+        self.runner._ready = True
+        self.tick(103)
+        self.assertEqual(self.sent[0], (-105, b""))
+
+    def test_time_ring_uses_current_bag_slot_with_retry_cooldown(self):
+        self.task_at(31, 1)
+        self.runner.bag_slots[992] = 7
+        self.runner._quest(100)
+        self.runner._quest(101)
+        self.assertEqual(self.sent, [(-43, bytes([0, 1, 7]))])
+
+    def test_mabu_menu_does_not_leave_before_current_floor_objective_is_done(self):
+        self.runner.map_id = 114
+        self.task_at(30, 1)
+        self.runner._mabu_points = 20
+        payload = struct.pack(">h", 5) + java_utf("Downstairs") + bytes([1]) + java_utf("Ok")
+        self.runner._packet(32, payload)
+        self.assertEqual(self.sent, [])
+        self.task_at(30, 2)
+        self.runner._packet(32, payload)
+        self.assertEqual(self.sent, [(32, struct.pack(">hb", 5, 0))])
+
+    def test_dungeon_clears_shielding_mobs_before_attacking_boss(self):
+        self.task_at(19, 1)
+        self.runner.map_id = 59
+        self.runner.mobs = {0: Mob(0, 20, 1, 100, 100, 100, 100, 5, 0)}
+        self.runner._actors[-10003] = dict(id=-10003, name="Trung uý Trắng", hp=100, x=100, y=100)
+        self.assertFalse(self.runner._quest(100))
+        self.assertEqual(self.runner._quest_target_templates, {20})
+        self.assertEqual(self.sent, [])
+
+    def test_transport_routes_keep_locked_content_out_of_early_quests(self):
+        early = bot.MOVEMENT.plan(27, 92, task_id=8)
+        self.assertIsNone(early)
+        self.assertIsNotNone(bot.MOVEMENT.plan(27, 92, task_id=24))
+        self.assertIsNone(bot.MOVEMENT.plan(52, 120, task_id=8))
+        self.assertIsNotNone(bot.MOVEMENT.plan(52, 120, task_id=30))
+
+    def test_mabu_hypnosis_waits_for_server_to_restore_osin_flag(self):
+        self.task_at(30, 1)
+        self.runner.player_id = 1234
+        self.runner.map_id = 114
+        self.runner._packet(-103, struct.pack(">BiB", 1, 1234, 10))
+        self.assertTrue(self.runner._quest(100))
+        self.assertEqual(self.sent, [])
+        self.assertIn("thôi miên", self.runner.action)
+        self.runner._packet(-103, struct.pack(">BiB", 1, 1234, 9))
+        self.assertEqual(self.runner._flag, 9)
+
+    def test_mabu_energy_fight_selects_opposing_faction_instead_of_goku_ally(self):
+        self.task_at(30, 6)
+        self.runner.map_id = 119
+        self.runner._flag = 9
+        self.runner._actors = {
+            -100072: dict(id=-100072, name="Goku", hp=100, x=100, y=100, pk=0, flag=9),
+            -100073: dict(id=-100073, name="Calich", hp=100, x=100, y=100, pk=0, flag=10),
+        }
+        self.assertTrue(self.runner._quest(100))
+        self.assertEqual(self.sent[-1], (-60, struct.pack(">i", -100073)))
+
+    def test_time_ring_countdown_is_server_driven_without_future_ack(self):
+        self.runner._packet(-105, struct.pack(">hb", 6, -1))
+        self.assertEqual(self.runner._transport_ack_due, 0)
+
+    def test_real_actor_minus_one_marker_is_not_a_pet_and_trailing_flag_is_read(self):
+        payload = (struct.pack(">iiBBBBBh", -100067, -1, 0, 0, 3, 0, 0, 0) + java_utf("Drabula")
+                   + struct.pack(">iihhBBhh", 100, 100, 0, 0, 0, 255, 100, 100)
+                   + bytes(9) + bytes([10]))
+        self.runner._packet(-5, payload)
+        actor = self.runner._actors[-100067]
+        self.assertFalse(actor.get("pet", False))
+        self.assertEqual((actor["pk"], actor["flag"]), (3, 10))
+
+    def test_completed_instance_returns_home_before_travel_to_next_quest(self):
+        self.task_at(31, 0)
+        self.runner.map_id = 120
+        self.runner._travel_to(92, 100)
+        self.runner._travel_to(92, 101)
+        self.assertEqual(self.sent, [(-15, b"")])
 
 
 if __name__ == "__main__":

@@ -363,14 +363,18 @@ def parse_actor(reader: Reader) -> dict:
     """The -5 / -30,7 actor header shared by players, bosses and mini pets."""
     actor_id = reader.i32()
     reader.i32()  # clan
-    reader.raw(4)  # level, invisible, PK, class
+    level, invisible, pk, character_class = (reader.u8() for _ in range(4))
     gender, head = reader.u8(), reader.i16()
     name = reader.utf()
     hp, max_hp, body, leg, back = reader.i32(), reader.i32(), reader.i16(), reader.i16(), reader.u8()
-    reader.u8()  # pet marker
+    reader.i8()  # Server writes -1 here for players and bosses, not a pet flag.
     x, y = reader.i16(), reader.i16()
-    return dict(id=actor_id, gender=gender, head=head, body=body, leg=leg,
-                name=name, hp=hp, max_hp=max_hp, back=back, x=x, y=y)
+    actor = dict(id=actor_id, gender=gender, head=head, body=body, leg=leg,
+                 name=name, hp=hp, max_hp=max_hp, back=back, x=x, y=y, pk=pk)
+    if reader.pos + 10 <= len(reader.data):
+        reader.raw(9)  # secondary coordinates, status, ship, monkey and mount
+        actor["flag"] = reader.u8()
+    return actor
 
 
 def parse_task(payload: bytes) -> dict:

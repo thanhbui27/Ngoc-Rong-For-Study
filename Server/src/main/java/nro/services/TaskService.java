@@ -280,6 +280,11 @@ public class TaskService {
                         || doneTask(player, ConstTask.TASK_27_5)
                         || doneTask(player, ConstTask.TASK_28_5)
                         || doneTask(player, ConstTask.TASK_29_5));
+            case ConstNpc.BARDOCK:
+                return doneTask(player, ConstTask.TASK_31_2) || doneTask(player, ConstTask.TASK_31_4)
+                        || doneTask(player, ConstTask.TASK_31_6) || doneTask(player, ConstTask.TASK_31_9);
+            case ConstNpc.BERRY:
+                return doneTask(player, ConstTask.TASK_31_5);
             case ConstNpc.OSIN:
                 return doneTask(player, ConstTask.TASK_30_7);
             case ConstNpc.CALICK:
@@ -386,6 +391,9 @@ public class TaskService {
                 case 46:
                     doneTask(player, ConstTask.TASK_9_2);
                     break;
+                case 161:
+                    if (player.isgotoPrimaryForest) doneTask(player, ConstTask.TASK_31_1);
+                    break;
             }
         }
     }
@@ -412,6 +420,12 @@ public class TaskService {
                 case 380:
                     doneTask(player, ConstTask.TASK_29_1);
                     break;
+                case 992:
+                    doneTask(player, ConstTask.TASK_31_0);
+                    break;
+                case 993:
+                    doneTask(player, ConstTask.TASK_31_7);
+                    break;
 
             }
         }
@@ -428,8 +442,8 @@ public class TaskService {
 
     // kiểm tra hoàn thành nhiệm vụ khi tiêu diệt được boss
     public void checkDoneTaskKillBoss(Player player, Boss boss) {
-        if (player != null && !player.isBoss && !player.isPet) {
-            switch ((int) boss.id) {
+        if (player != null && boss != null && !player.isBoss && !player.isPet && boss.claimTaskKill()) {
+            switch (boss.bossType != 0 ? boss.bossType : (int) boss.id) {
                 case BossFactory.TRUNG_UY_TRANG:
                     doneTask(player, ConstTask.TASK_19_1);
                     break;
@@ -538,6 +552,11 @@ public class TaskService {
             if (template != null && template.type == 4) player.playerTask.addAchievementProgress(ConstAchive.THO_SAN_THIEN_XA, 1);
             if (mob.sieuquai > 0) player.playerTask.addAchievementProgress(ConstAchive.DANH_BAI_BOSS, 1);
             switch (mob.tempId) {
+                case ConstMob.TOBI:
+                case ConstMob.CABIRA:
+                    if (isCurrentTask(player, ConstTask.TASK_31_3)) doneTask(player, ConstTask.TASK_31_3);
+                    else if (isCurrentTask(player, ConstTask.TASK_31_8)) doneTask(player, ConstTask.TASK_31_8);
+                    break;
                 case ConstMob.MOC_NHAN:
                     int currentTask = getIdTask(player);
                     if (currentTask == ConstTask.TASK_1_0 || currentTask == ConstTask.TASK_5_0 || currentTask == ConstTask.TASK_6_0)
@@ -691,7 +710,8 @@ public class TaskService {
             }
             if (idTaskCustom == ConstTask.TASK_12_0 && player.clan == null) return false;
             if (idTaskCustom == ConstTask.TASK_2_1 && !consumeQuestItem(player, 73, 10)
-                    || idTaskCustom == ConstTask.TASK_3_2 && !consumeQuestItem(player, 78, 1)) return false;
+                    || idTaskCustom == ConstTask.TASK_3_2 && !consumeQuestItem(player, 78, 1)
+                    || idTaskCustom == ConstTask.TASK_31_9 && !consumeQuestItem(player, 993, 99)) return false;
             this.addDoneSubTask(player, 1);
             switch (idTaskCustom) {
                 // --------------------------------------------------------------
@@ -2045,6 +2065,12 @@ public class TaskService {
                 return player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 5;
             case ConstTask.TASK_31_6:
                 return player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 6;
+            case ConstTask.TASK_31_7:
+                return player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 7;
+            case ConstTask.TASK_31_8:
+                return player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 8;
+            case ConstTask.TASK_31_9:
+                return player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 9;
             case ConstTask.TASK_32_0:
                 return player.playerTask.taskMain.id == 32 && player.playerTask.taskMain.index == 0;
             case ConstTask.TASK_32_1:
@@ -2768,6 +2794,12 @@ public class TaskService {
             return ConstTask.TASK_31_5;
         } else if (player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 6) {
             return ConstTask.TASK_31_6;
+        } else if (player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 7) {
+            return ConstTask.TASK_31_7;
+        } else if (player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 8) {
+            return ConstTask.TASK_31_8;
+        } else if (player.playerTask.taskMain.id == 31 && player.playerTask.taskMain.index == 9) {
+            return ConstTask.TASK_31_9;
         } else if (player.playerTask.taskMain.id == 32 && player.playerTask.taskMain.index == 0) {
             return ConstTask.TASK_32_0;
         } else if (player.playerTask.taskMain.id == 32 && player.playerTask.taskMain.index == 1) {

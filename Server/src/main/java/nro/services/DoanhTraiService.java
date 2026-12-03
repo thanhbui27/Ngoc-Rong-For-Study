@@ -59,6 +59,14 @@ public class DoanhTraiService {
         return zone;
     }
 
+    public synchronized void joinDoanhTrai(Player player) {
+        if (player == null || player.zone == null || player.zone.map.mapId != 27 || player.isDie()
+                || player.clan == null || player.clanMember == null || player.clan.members.size() < 5
+                || System.currentTimeMillis()/1000-player.clanMember.joinTime < 2*86400L) return;
+        Zone entrance = getMapDoanhTrai(player,53);
+        if (entrance != null) nro.services.func.ChangeMapService.gI().changeMap(player,entrance,35,432);
+    }
+
     public synchronized void openDoanhTrai(Player player) {
         if (player.clan != null) player.clan.refreshDungeonDailyLimits(System.currentTimeMillis());
         if (player.clan == null || player.zone == null || player.zone.map.mapId != 27

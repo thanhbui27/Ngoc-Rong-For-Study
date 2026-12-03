@@ -3814,39 +3814,8 @@ public class NpcFactory {
                                                             player.gender + 21, -1, 250);
                                                 }
                                                 if (player.cFlag == 9) {
-                                                    if (player.getPowerPoint() >= 20) {
-                                                        if (!(player.zone.map.mapId == 119)) {
-                                                            int idMapNextFloor = player.zone.map.mapId == 115
-                                                                    ? player.zone.map.mapId + 2
-                                                                    : player.zone.map.mapId + 1;
-                                                            ChangeMapService.gI().changeMap(player, idMapNextFloor, -1,
-                                                                    354, 240);
-                                                        } else {
-                                                            Zone zone = MabuWar.gI().getMapLastFloor(120);
-                                                            if (zone != null) {
-                                                                ChangeMapService.gI().changeMap(player, zone, 354, 240);
-                                                            } else {
-                                                                Service.getInstance().sendThongBao(player,
-                                                                        "Trận đại chiến đã kết thúc, tàu vận chuyển sẽ đưa bạn về nhà");
-                                                            }
-                                                        }
-                                                        player.resetPowerPoint();
-                                                        player.sendMenuGotoNextFloorMabuWar = false;
-                                                        Service.getInstance().sendPowerInfo(player, "%",
-                                                                player.getPowerPoint());
-                                                        if (Util.isTrue(1, 30)) {
-                                                            player.inventory.ruby += 1;
-                                                            PlayerService.gI().sendInfoHpMpMoney(player);
-                                                            Service.getInstance().sendThongBao(player,
-                                                                    "Bạn nhận được 1 Hồng Ngọc");
-                                                        } else {
-                                                            Service.getInstance().sendThongBao(player,
-                                                                    "Bạn đen vô cùng luôn nên không nhận được gì cả");
-                                                        }
-                                                    } else {
-                                                        this.npcChat(player,
-                                                                "Ngươi cần có đủ điểm để xuống tầng tiếp theo");
-                                                    }
+                                                    MabuWar.gI().sendMenuGotoNextFloorMabuWar(player);
+                                                    MabuWar.gI().advanceFloor(player);
                                                     break;
                                                 } else {
                                                     this.npcChat(player,
@@ -3895,41 +3864,8 @@ public class NpcFactory {
                                                             player.gender + 21, -1, 250);
                                                 }
                                                 if (player.cFlag == 10) {
-                                                    if (player.getPowerPoint() >= 20) {
-                                                        if (!(player.zone.map.mapId == 119)) {
-                                                            int idMapNextFloor = player.zone.map.mapId == 115
-                                                                    ? player.zone.map.mapId + 2
-                                                                    : player.zone.map.mapId + 1;
-                                                            ChangeMapService.gI().changeMap(player, idMapNextFloor, -1,
-                                                                    354, 240);
-                                                        } else {
-                                                            Zone zone = MabuWar.gI().getMapLastFloor(120);
-                                                            if (zone != null) {
-                                                                ChangeMapService.gI().changeMap(player, zone, 354, 240);
-                                                            } else {
-                                                                Service.getInstance().sendThongBao(player,
-                                                                        "Trận đại chiến đã kết thúc, tàu vận chuyển sẽ đưa bạn về nhà");
-                                                                ChangeMapService.gI().changeMapBySpaceShip(player,
-                                                                        player.gender + 21, -1, 250);
-                                                            }
-                                                        }
-                                                        player.resetPowerPoint();
-                                                        player.sendMenuGotoNextFloorMabuWar = false;
-                                                        Service.getInstance().sendPowerInfo(player, "TL",
-                                                                player.getPowerPoint());
-                                                        if (Util.isTrue(1, 30)) {
-                                                            player.inventory.ruby += 1;
-                                                            PlayerService.gI().sendInfoHpMpMoney(player);
-                                                            Service.getInstance().sendThongBao(player,
-                                                                    "Bạn nhận được 1 Hồng Ngọc");
-                                                        } else {
-                                                            Service.getInstance().sendThongBao(player,
-                                                                    "Bạn đen vô cùng luôn nên không nhận được gì cả");
-                                                        }
-                                                    } else {
-                                                        this.npcChat(player,
-                                                                "Ngươi cần có đủ điểm để xuống tầng tiếp theo");
-                                                    }
+                                                    MabuWar.gI().sendMenuGotoNextFloorMabuWar(player);
+                                                    MabuWar.gI().advanceFloor(player);
                                                     break;
                                                 } else {
                                                     this.npcChat(player,
@@ -4048,8 +3984,7 @@ public class NpcFactory {
                                         case ConstNpc.MENU_VAO_DT:
                                             switch (select) {
                                                 case 0:
-                                                    // ChangeMapService.gI().changeMap(player, 53, 0, 35, 432);
-                                                    Service.gI().sendThongBao(player, "Chức Năng bảo trì");
+                                                    DoanhTraiService.gI().joinDoanhTrai(player);
                                                     break;
                                                 case 2:
                                                     NpcService.gI().createTutorial(player, this.avartar,
@@ -5903,6 +5838,14 @@ public class NpcFactory {
                                 }
                             }
                         }
+                    };
+                case ConstNpc.BARDOCK, ConstNpc.BERRY ->
+                    new Npc(mapId,status,cx,cy,tempId,avartar) {
+                        @Override public void openBaseMenu(Player player) {
+                            if (canOpenNpc(player) && !TaskService.gI().checkDoneTaskTalkNpc(player,this))
+                                super.openBaseMenu(player);
+                        }
+                        @Override public void confirmMenu(Player player,int select) {}
                     };
                 default ->
                     new Npc(mapId, status, cx, cy, tempId, avartar) {

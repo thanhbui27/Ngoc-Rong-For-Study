@@ -203,6 +203,7 @@ public class DaiHoiVoThuatService {
             else winner.inventory.gem = (int) Math.min(Integer.MAX_VALUE, (long) winner.inventory.gem + 2 * state.typeDHVT);
             Service.getInstance().sendMoney(winner);
             Service.getInstance().sendThongBao(winner, "Bạn đã thắng vòng đấu, nhận được " + state.costRoundDHVT());
+            if (state.roundNow >= 2) nro.services.TaskService.gI().doneTask(winner, nro.consts.ConstTask.TASK_18_1);
         }
     }
 

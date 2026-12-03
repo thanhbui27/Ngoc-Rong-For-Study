@@ -93,6 +93,7 @@ public class Drabula_Tang5 extends BossMabuWar {
                 rewards(plAtt);
             }
             if (this.nPoint.getCurrPercentHP() < 50) {
+                TaskService.gI().checkDoneTaskKillBoss(plAtt, this);
                 this.leaveMap();
             }
             return dame;

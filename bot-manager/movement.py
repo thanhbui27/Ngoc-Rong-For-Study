@@ -15,6 +15,22 @@ SHIP_DESTINATIONS = {
     26: ((24, 0), (25, 1), (84, 2)),  # Cui: Earth, Namek, supermarket
 }
 
+# Menus outside the planet stations depend on the current quest; match their labels.
+NPC_TRANSPORTS = {
+    19: ((68, 12, ("nappa",)),),
+    68: ((19, 12, ("đồng ý",)),),
+    27: ((102, 38, ("đi", "tương lai")), (53, 25, ("vào",))),
+    28: ((102, 38, ("đi", "tương lai")),),
+    29: ((102, 38, ("đi", "tương lai")),),
+    102: ((24, 38, ("quay", "quá khứ")),),
+    52: ((114, 44, ("ok",)),),
+    114: ((115, 44, ("xuống", "tầng")),),
+    115: ((117, 44, ("xuống", "tầng")),),
+    117: ((118, 44, ("xuống", "tầng")),),
+    118: ((119, 44, ("xuống", "tầng")),),
+    119: ((120, 44, ("xuống", "tầng")),),
+}
+
 
 class MovementUtility:
     """Plan a legal route and expose one actionable edge at a time.
@@ -30,7 +46,7 @@ class MovementUtility:
     def plan(self, start: int, goal: int,
              blocked_edges: set[tuple[int, int, str]] | None = None,
              gender: int = 0,
-             allow_spaceships: bool = True) -> list[dict] | None:
+             allow_spaceships: bool = True, task_id: int = -1) -> list[dict] | None:
         if start == goal:
             return []
         if start not in self.routes.maps or goal not in self.routes.maps:
@@ -61,6 +77,13 @@ class MovementUtility:
                     "kind": "spaceship", "from_map": current, "go_map": 24 + min(max(gender, 0), 2),
                     "npc_id": 10, "menu": 0,
                 })
+            if allow_spaceships:
+                edges.extend({"kind": "spaceship", "from_map": current, "go_map": destination,
+                              "npc_id": npc, "menu": -1, "labels": labels}
+                             for destination, npc, labels in NPC_TRANSPORTS.get(current, ())
+                             if (npc != 38 or task_id >= 24 or 92 <= start <= 103)
+                             and (npc != 25 or task_id == 19)
+                             and (npc != 44 or task_id == 30))
 
             for edge in edges:
                 destination = edge["go_map"]
@@ -90,7 +113,7 @@ class MovementUtility:
     def next_step(self, start: int, goal: int,
                   blocked_edges: set[tuple[int, int, str]] | None = None,
                   gender: int = 0,
-                  allow_spaceships: bool = True) -> dict | None:
-        path = self.plan(start, goal, blocked_edges, gender, allow_spaceships)
+                  allow_spaceships: bool = True, task_id: int = -1) -> dict | None:
+        path = self.plan(start, goal, blocked_edges, gender, allow_spaceships, task_id)
         return path[0] if path else None
 

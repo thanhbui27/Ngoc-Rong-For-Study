@@ -115,10 +115,13 @@ Bộ kiểm tra giả lập server để xác nhận bắt tay phiên, đăng nh
 
 Mô phỏng toàn chuỗi nhiệm vụ dùng vòng tick/gói tin bot và `TaskService` Java thật:
 xem [báo cáo 03/12/2026 và cách chạy lại](../handoff/quest-audit-20261203.md).
-Đã rà đủ 137 bước cho 3 hệ. Bot còn thiếu luật cho nhiều bước bang hội, PvP,
-boss và vận chuyển đặc biệt; kết quả từng bước được ghi riêng, không đồng nghĩa
-bot đã tự chơi hết game. Luồng NPC dùng khoảng cách tròn như server, tiếp tục
-áp sát khi vị trí bị sửa, và biết lối đi xuống Thần Điện/Tháp Karin.
+Đã rà đủ 137 bước cho 3 hệ. Bot xử lý tạo/nhận lời mời bang, thách đấu có xác nhận,
+đăng ký đại hội, doanh trại, săn boss, tàu Nappa/tương lai, năng lượng và các tầng
+Mabư, nhẫn thời không và nhiệm vụ hành tinh thực vật. Luồng NPC dùng khoảng cách
+tròn như server và tiếp tục áp sát khi vị trí bị sửa. Bot về nhà sau phó bản để
+đi tiếp chặng sau. Bang/đồng đội, tuổi thành viên, giờ sự kiện, đối thủ và boss
+vẫn phải đủ điều kiện của server. Mô phỏng có thế giới/chiến đấu được dựng riêng;
+kết quả không đồng nghĩa đã xác nhận bot tự chơi hết game trên server đang chạy.
 
 ## Giao diện NRO
 

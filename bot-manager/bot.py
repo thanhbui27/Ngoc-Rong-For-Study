@@ -49,6 +49,10 @@ QUEST_ITEM_HUNT_RULES = {
              "name": "Ngọc Rồng 7 sao"},
     (14, 1): {"maps": (5, 13, 20), "mobs": (13, 14, 15), "item": 85,
               "name": "Truyện Doremon tập 2"},
+    (29, 1): {"maps": (92, 92, 92), "mobs": (58, 58, 58), "item": 380,
+              "name": "Capsule kì bí"},
+    (31, 7): {"maps": (161, 161, 161), "mobs": (80, 80, 80), "item": 993,
+              "name": "Giỏ thức ăn cho Bardock"},
 }
 XAYDA_ENERGY_SKILL_IDS = frozenset(range(56, 63))
 SKILL_BOOK_BASES = {66: 0, 79: 2, 87: 4, 94: 1, 101: 3,
@@ -61,9 +65,46 @@ QUEST_MENTOR_REPORTS = frozenset(((11, 0), (12, 1), (13, 3), (14, 2), (15, 4),
 QUEST_NPC_TARGETS = {(9, 0): (47, 17), (9, 3): (46, 18), (10, 2): (47, 17),
                      (24, 2): (5, 13), (24, 3): (102, 37),
                      (24, 5): (102, 37), (25, 4): (102, 37), (26, 4): (102, 37),
-                     (27, 5): (102, 37), (28, 5): (102, 37), (29, 5): (102, 37)}
+                     (27, 5): (102, 37), (28, 5): (102, 37), (29, 5): (102, 37),
+                     (30, 7): (120, 44), (31, 2): (160, 70), (31, 4): (160, 70),
+                     (31, 5): (160, 71), (31, 6): (160, 70), (31, 9): (160, 70)}
 QUEST_MAP_TARGETS = {(25, 0): 93, (26, 0): 104, (27, 0): 97,
                      (28, 0): 100, (29, 2): 103, (30, 0): 114}
+# Quest boss actors: identity and spawn maps verified against BossFactory/BossData.
+QUEST_BOSS_RULES = {
+    (31, 0): (-100061, 'Black Goku', (92, 93, 94)),
+    (19, 1): (-10003, 'Trung uý Trắng', (59,)),
+    (21, 0): (-100023, 'Kuku', (68, 69, 70, 71, 72)),
+    (21, 1): (-100024, 'Mập đầu đinh', (64, 65, 63, 66, 67)),
+    (21, 2): (-100025, 'Rambo', (73, 74, 75, 76, 77)),
+    (22, 0): (-100028, 'Số 4', (82, 83, 79)),
+    (22, 1): (-100029, 'Số 3', (82, 83, 79)),
+    (22, 2): (-100031, 'Số 1', (82, 83, 79)),
+    (22, 3): (-100032, 'Tiểu đội trưởng', (82, 83, 79)),
+    (23, 0): (-100033, 'Fide đại ca 1', (80,)),
+    (23, 1): (-100034, 'Fide đại ca 2', (80,)),
+    (23, 2): (-100035, 'Fide đại ca 3', (80,)),
+    (25, 1): (-100036, 'Android 19', (93, 94, 96)),
+    (25, 2): (-100037, 'Dr.Kôrê', (93, 94, 96)),
+    (26, 1): (-100040, 'Android 15', (104,)),
+    (26, 2): (-100039, 'Android 14', (104,)),
+    (26, 3): (-100038, 'Android 13', (104,)),
+    (27, 1): (-100041, 'Pic', (82, 83, 79)),
+    (27, 2): (-100042, 'Poc', (82, 83, 79)),
+    (27, 3): (-100043, 'King Kong', (97, 98, 99)),
+    (28, 1): (-100017, 'Xên bọ hung 1', (100,)),
+    (28, 2): (-100018, 'Xên bọ hung 2', (100,)),
+    (28, 3): (-100019, 'Xên hoàn thiện', (100,)),
+    (29, 3): (-122, 'Xên con', (103,)),
+    (29, 4): (-100022, 'Siêu bọ hung', (103,)),
+    (30, 1): (-100067, 'Drabula', (114,)),
+    (30, 2): (-100068, 'BuiBui', (115,)),
+    (30, 3): (-100069, 'BuiBui', (117,)),
+    (30, 4): (-100070, 'Yacôn', (118,)),
+    (30, 5): (-100071, 'Drabula', (119,)),
+    (30, 6): (-100064, 'Mabư', (120,)),
+}
+
 PLANET_MAPS = (
     frozenset((*range(0, 7), 21, 24, 39, 42)),
     frozenset((*range(7, 14), 22, 25, 40, 43)),
@@ -201,6 +242,15 @@ class BotRunner:
         self._shop_current_item = 0
         self._quest_step_done = ""
         self._quest_request_due = 0.0
+        self.clan_id = -1
+        self._clan_flags: list[dict] = []
+        self._quest_search = 0
+        self._pvp_target: int | None = None
+        self._pvp_ready = False
+        self._pvp_won: set[int] = set()
+        self._transport_ack_due = 0.0
+        self._mabu_points = 0
+        self._flag = 0
         self._karin_boss_id: int | None = None
         self._karin_boss_pos = (0, 0)
         self._karin_boss_due = 0.0
@@ -1185,6 +1235,14 @@ class BotRunner:
         self.gold = self.gems = self.power = self.potential = 0
         self.damage = self.defense = 0
         self.home_map = self.map_id = -1
+        self.clan_id = -1
+        self._clan_flags.clear()
+        self._pvp_target = None
+        self._pvp_ready = False
+        self._pvp_won.clear()
+        self._transport_ack_due = 0
+        self._mabu_points = 0
+        self._flag = 0
         self.mobs, self.npcs, self.items, self.bag, self.bag_slots, self.box_slots, self.shop, self.task = {}, {}, {}, {}, {}, {}, {}, {}
         self.bag_details = self.box_details = self.worn_details = {}
         self._pending_item_action = None
@@ -1290,6 +1348,33 @@ class BotRunner:
                     self._item_catalog["options"].update(options)
             elif command == -30:
                 self._subcommand(payload)
+            elif command == -103 and reader.u8() == 1:
+                actor_id, flag = reader.i32(), reader.u8()
+                if actor_id == self.player_id:
+                    self._flag = flag
+                elif actor_id in self._actors:
+                    self._actors[actor_id]["flag"] = flag
+            elif command == -115:
+                reader.utf()
+                self._mabu_points = reader.i16()
+            elif command == -105:
+                seconds, effect = reader.i16(), reader.i8()
+                if effect != -1:
+                    self._transport_ack_due = time.monotonic() + max(1, seconds)
+                    self._travel_next = self._transport_ack_due + 10
+            elif command == -53:
+                self.clan_id = reader.i32()
+            elif command == -61:
+                if reader.i32() == self.player_id:
+                    self.clan_id = reader.i32()
+            elif command == -46 and reader.u8() == 1:
+                self._clan_flags = [dict(id=reader.u8(), name=reader.utf(), gold=reader.i32(), gems=reader.i32())
+                                    for _ in range(reader.u8())]
+                self._quest_request_due = 0
+            elif command == -57 and (self.task.get("task_id"), self.task.get("index")) == (12, 0):
+                reader.utf()
+                self._send(-57, b"\x01" + struct.pack(">i", reader.i32()))
+                self._quest_request_due = time.monotonic() + 10
             elif command == 2 and self._auth_phase == "login":
                 self._character_name = character_nickname(self.config)
                 self._send(-28, bytes([2]) + java_utf(self._character_name) + bytes([self.config.gender, (64, 9, 6)[self.config.gender]]))
@@ -1363,9 +1448,38 @@ class BotRunner:
                 elif moving_id == -10251003 - self.player_id:
                     self._tau_boss_pos = (moving_x, moving_y)
             elif command == 32:
-                npc_id, _ = reader.i16(), reader.utf()
+                npc_id, menu_text = reader.i16(), reader.utf()
                 option_count = reader.u8()
                 options = [reader.utf() for _ in range(option_count)]
+                labels = [" ".join(option.casefold().split()) for option in options]
+                if (npc_id == 5 and self.task.get("task_id") == 30 and self.map_id == 120
+                        and self.task.get("index") == 6
+                        and "trận chiến đã kết thúc" in menu_text.casefold() and labels == ["ok"]):
+                    self._send(32, struct.pack(">hb", npc_id, 0))
+                    return
+                if (npc_id == 5 and self.task.get("task_id") == 30 and 114 <= self.map_id <= 119
+                        and labels == ["ok"] and self._mabu_points >= 20
+                        and self.map_id not in QUEST_BOSS_RULES.get(
+                            (30, self.task.get("index")), (None, None, ()))[2]):
+                    self._send(32, struct.pack(">hb", npc_id, 0))
+                    self._mabu_points = 0
+                    self._quest_request_due = 0
+                    return
+                if npc_id == 23 and (self.task.get("task_id"), self.task.get("index")) == (18, 1):
+                    selected = next((i for i, label in enumerate(labels) if label in ("đăng kí", "đăng ký")), None)
+                    if selected is None:
+                        selected = next((i for i, label in enumerate(labels) if label.startswith("giải ") and "(" in label), None)
+                    if selected is not None:
+                        self._send(32, struct.pack(">hb", npc_id, selected))
+                    self._quest_request_due = time.monotonic() + 60
+                    self.set_action("Chờ giải đại hội bắt đầu hoặc mở đăng ký phù hợp sức mạnh")
+                    return
+                if (npc_id == 5 and self._pvp_target is not None
+                        and (self.task.get("task_id"), self.task.get("index")) == (16, 0)
+                        and options and "vàng" in labels[0] and self.gold >= 1000000):
+                    self._send(32, struct.pack(">hb", npc_id, 0))
+                    self._quest_request_due = time.monotonic() + 15
+                    return
                 if (npc_id == 18 and self.map_id == 46 and self.task.get("task_id") == 10
                         and self.task.get("index") == 0):
                     labels = [option.casefold().replace("\n", " ") for option in options]
@@ -1387,6 +1501,13 @@ class BotRunner:
                 step = self._travel_step
                 if (step and step[2] == "spaceship" and self._travel_phase == "menu"
                         and npc_id == self._travel_npc):
+                    route = MOVEMENT.next_step(self.map_id, self._travel_goal, set(self._travel_blocked), self.gender,
+                                               task_id=self.task.get("task_id", -1))
+                    if route and route.get("labels"):
+                        self._travel_menu = next((index for index, label in enumerate(labels)
+                                                  if all(word in label for word in route["labels"])), -1)
+                        if npc_id == 25 and self._travel_menu < 0:
+                            self._travel_menu = next((i for i,label in enumerate(labels) if label == "tham gia"),-1)
                     if 0 <= self._travel_menu < option_count:
                         self._send(32, struct.pack(">hb", npc_id, self._travel_menu))
                         self._travel_phase = "wait"
@@ -1444,6 +1565,16 @@ class BotRunner:
             elif command == -6:
                 with self._lock:
                     self._actors.pop(reader.i32(), None)
+            elif command == -8:
+                actor = self._actors.get(reader.i32())
+                if actor:
+                    actor["hp"] = 0
+            elif command == -59:
+                if reader.u8() == 3 and (self.task.get("task_id"), self.task.get("index")) == (16, 0):
+                    challenger, gold = reader.i32(), reader.i32()
+                    if 0 <= gold <= 1000000 and self.gold >= gold:
+                        self._pvp_target = challenger
+                        self._send(-59, struct.pack(">BBi", 1, 0, challenger))
             elif command == 31:
                 owner, active = reader.i32(), reader.u8()
                 if owner == self.player_id:
@@ -1636,6 +1767,7 @@ class BotRunner:
                     self.task = task
                     self._quest_step_done = ""
                     self._quest_request_due = 0
+                    self._quest_search = 0
                 self.log(f"Nhiệm vụ {task['task_id']}: {task['name']} (bước {task['index']})")
             elif command == 41:
                 with self._lock:
@@ -1643,10 +1775,14 @@ class BotRunner:
                     self.task["count"] = 0
                     self._quest_step_done = ""
                     self._quest_request_due = 0
+                    self._quest_search = 0
                 self.log("Nhiệm vụ sang bước " + str(self.task["index"]))
             elif command == 43:
                 with self._lock:
                     self.task["count"] = reader.i16()
+                    if self.task.get("task_id") == 16 and self._pvp_target is not None:
+                        self._pvp_won.add(self._pvp_target)
+                        self._pvp_target = None
             elif command == -44:
                 with self._lock:
                     self.shop = parse_shop(payload)
@@ -1745,10 +1881,19 @@ class BotRunner:
                 self.mp = reader.i32()
         elif sub == 7:
             self._quest_boss_player_packet(reader)
+        elif sub == 35:
+            actor_id, pk = reader.i32(), reader.u8()
+            if actor_id == self.player_id:
+                self._pvp_ready = pk == 3
+            elif actor_id in self._actors:
+                self._actors[actor_id]["pk"] = pk
         elif sub == 15:
-            reader.raw(4)
-            with self._lock:
-                self.hp, self.mp = reader.i32(), reader.i32()
+            actor_id, hp, mp = reader.i32(), reader.i32(), reader.i32()
+            if actor_id == self.player_id:
+                with self._lock:
+                    self.hp, self.mp = hp, mp
+            elif actor_id in self._actors:
+                self._actors[actor_id]["hp"] = hp
         elif sub in (23, 62):
             skill_id = reader.u16()
             template_id = ROUTES.skills_by_id.get(skill_id, {}).get("template_id")
@@ -1763,7 +1908,7 @@ class BotRunner:
     def _quest_boss_player_packet(self, reader: Reader) -> None:
         actor = parse_actor(reader)
         with self._lock:
-            self._actors[actor["id"]] = actor
+            self._actors[actor["id"]] = {**self._actors.get(actor["id"], {}), **actor}
         if self.task.get("task_id") != 10 or self.task.get("index") not in (0, 1):
             return
         player_id, name, x, y = actor["id"], actor["name"], actor["x"], actor["y"]
@@ -1826,6 +1971,9 @@ class BotRunner:
         if self.status != "running":
             return
         now = time.monotonic()
+        if self._transport_ack_due and now >= self._transport_ack_due:
+            self._transport_ack_due = 0
+            self._send(-105)
         if now < self._next_action:
             return
         self._next_action = now + 0.8
@@ -1899,11 +2047,15 @@ class BotRunner:
             return
         doing_quest = self.config.mode != "farm" and not (self.config.mode == "ai" and self._ai_goal == "farm")
         needs_potential_for_quest = doing_quest and self.task.get("task_id") == 3 and self.task.get("index") == 0
+        needs_attack_for_quest = (doing_quest and self.task.get("task_id") == 29
+                                  and self.task.get("index") == 0 and self.base_damage < 10000)
         stat_mode = (self._ai_stat_focus or ("balanced" if needs_potential_for_quest else "off")
                      if self.config.mode == "ai" else self.config.stat)
-        if (stat_mode != "off" or needs_potential_for_quest) and now >= self._next_stat:
+        if needs_attack_for_quest:
+            stat_mode = "attack"
+        if (stat_mode != "off" or needs_potential_for_quest or needs_attack_for_quest) and now >= self._next_stat:
             self._next_stat = now + 3
-            self._upgrade_stat(force=needs_potential_for_quest, mode=stat_mode)
+            self._upgrade_stat(force=needs_potential_for_quest or needs_attack_for_quest, mode=stat_mode)
         # A character with no stamina cannot keep fighting.  Let it buy/use
         # grapes before the low-KI recovery loop sends it home for beans.
         if self.max_stamina > 0 and self.stamina <= 0 and self.hp * 100 > self.max_hp * 35:
@@ -2725,6 +2877,58 @@ class BotRunner:
         step = steps[index]
         task_planet = min(max(self.gender, 0), 2)
         key = (task_id, index)
+        if task_id == 30 and 114 <= self.map_id <= 120 and self._flag == 10:
+            self.set_action("Bị Babiđây thôi miên; chờ Ôsin giải trừ để tiếp tục nhiệm vụ")
+            return True
+        if task_id == 19 and 53 <= self.map_id <= 62:
+            living = [mob for mob in self.mobs.values() if mob.hp > 0 and mob.status not in (0, 1)]
+            if living:
+                self._quest_target_templates = {mob.template_id for mob in living}
+                return False
+            guards = [actor for actor in self._actors.values()
+                      if actor["id"] in (*range(-10009, -10002), *range(-100016, -100009)) and actor["hp"] > 0
+                      and not actor.get("pet")]
+            if guards:
+                return self._quest_attack_actor(guards[0], now)
+        if task_id == 30 and 114 <= self.map_id <= 119:
+            floor_rules = [rule for (tid, _), rule in QUEST_BOSS_RULES.items()
+                           if tid == 30 and self.map_id in rule[2]]
+            if floor_rules and (key not in QUEST_BOSS_RULES or self.map_id not in QUEST_BOSS_RULES[key][2]):
+                if self._mabu_points >= 20:
+                    return self._travel_to(115 if self.map_id == 114 else
+                                           117 if self.map_id == 115 else self.map_id + 1, now)
+                if self.map_id == 119:
+                    opponent = next((actor for actor in self._actors.values()
+                                     if actor["id"] in (-100071, -100072, -100073) and actor["hp"] > 0 and not actor.get("pet")
+                                     and (actor.get("pk", 0) > 0 or actor.get("flag") != self._flag)), None)
+                    if opponent:
+                        return self._quest_attack_actor(opponent, now)
+                return self._quest_boss(now, floor_rules[0])
+        if key == (31, 0) and any(item.template_id == 992 and item.owner_id in (-1,self.player_id)
+                                  for item in self.items.values()):
+            return False
+        if key == (31, 1):
+            return self._quest_use_time_ring(now)
+        if key in QUEST_BOSS_RULES:
+            return self._quest_boss(now, QUEST_BOSS_RULES[key])
+        if key == (29, 0):
+            if self.base_damage < 10000:
+                self.set_action("Luyện tiềm năng và cộng sức đánh gốc lên 10.000")
+                return False
+            return self._quest_talk_to(46, 18, now)
+        if key == (18, 1):
+            if self.map_id == 51:
+                opponents = [actor for actor in self._actors.values() if actor["id"] > 0
+                             and actor["hp"] > 0 and not actor.get("pet") and actor.get("pk") == 3]
+                if self._pvp_ready and opponents:
+                    return self._quest_attack_actor(opponents[0], now)
+                self.set_action("Chờ trọng tài bắt đầu vòng đại hội")
+                return True
+            if self.map_id != 52:
+                return self._travel_to(52, now)
+            if now >= self._quest_request_due:
+                return self._quest_talk_to(52, 23, now)
+            return True
         target = QUEST_NPC_TARGETS.get(key)
         if key in QUEST_HOME_REPORTS:
             target = (21 + task_planet, HOME_NPC_IDS[task_planet])
@@ -2893,11 +3097,9 @@ class BotRunner:
             return self._quest_talk_to(self.map_id, npc_id, now)
         title = step.get("title", "").casefold()
         if task_id == 12 and index == 0:
-            self.set_action("Chờ được mời vào bang hội để tiếp tục nhiệm vụ")
-            return True
+            return self._quest_join_clan(now)
         if task_id == 16:
-            self.set_action("Nhiệm vụ cần thắng thách đấu PvP với người chơi khác")
-            return True
+            return self._quest_pvp(now)
         if title.startswith(("tiêu diệt", "diệt ", "đánh ", "đánh bại ", "hạ ", "giết ")):
             matches = self._match_quest_mobs(title)
             if not matches:
@@ -2941,6 +3143,102 @@ class BotRunner:
         self.set_action(f"Nói chuyện với {self._npc_label(npc_id)}")
         return True
 
+    def _quest_join_clan(self, now: float) -> bool:
+        if self.clan_id >= 0:
+            return self._quest_talk_to((5, 13, 20)[self.gender], 13 + self.gender, now)
+        if now < self._quest_request_due:
+            return True
+        flags = [flag for flag in self._clan_flags if flag["gems"] <= 0 and 0 <= flag["gold"] <= self.gold]
+        if flags:
+            flag = min(flags, key=lambda flag: (flag["gold"], flag["id"]))
+            name = "Up" + hashlib.sha256(self.config.username.encode()).hexdigest()[:12]
+            self._send(-46, bytes([2, flag["id"]]) + java_utf(name))
+            self.set_action("Tạo bang hội để làm nhiệm vụ; chờ server xác nhận")
+        elif not self._clan_flags:
+            self._send(-46, b"\x01")
+            self.set_action("Tải phí tạo bang hội")
+        else:
+            self.set_action("Luyện quái kiếm vàng tạo bang; vẫn nhận lời mời vào bang")
+            return False
+        self._quest_request_due = now + 10
+        return True
+
+    def _quest_use_time_ring(self, now: float) -> bool:
+        slot = self.bag_slots.get(992)
+        if slot is None:
+            self.set_action("Cần nhẫn thời không từ Black Goku để tới hành tinh thực vật")
+            return True
+        if now >= self._quest_request_due:
+            self._send(-43, bytes([0,1,slot]))
+            self._quest_request_due = now + 8
+        self.set_action("Dùng nhẫn thời không; chờ tới rừng nguyên sinh")
+        return True
+
+    def _quest_attack_actor(self, actor: dict, now: float) -> bool:
+        if (actor["x"] - self.x) ** 2 + (actor["y"] - self.y) ** 2 > 40 ** 2:
+            self._move_towards(actor["x"], actor["y"])
+            self.set_action("Áp sát " + actor["name"])
+            return True
+        skill = self._farm_skill(now)
+        if skill:
+            if self._ai_selected_skill != skill["template_id"]:
+                self._send(34, struct.pack(">h", skill["template_id"]))
+                self._ai_selected_skill = skill["template_id"]
+            self._send(-60, struct.pack(">i", actor["id"]))
+            self._skill_ready_at[skill["template_id"]] = now + max(0.12, skill["cool_down"] / 1000 + 0.025)
+            self._next_action = now + 0.12
+            self.set_action("Đang đánh " + actor["name"])
+        return True
+
+    def _quest_boss(self, now: float, rule: tuple) -> bool:
+        boss_id, name, maps = rule
+        targets = [actor for actor in self._actors.values() if actor["id"] < 0 and actor["hp"] > 0
+                   and not actor.get("pet") and (actor["id"] == boss_id or actor["name"].casefold() == name.casefold())]
+        if self.map_id in maps and targets:
+            return self._quest_attack_actor(targets[0], now)
+        if self.task.get("task_id") == 30 and self.map_id == 120:
+            egg_guard = next((actor for actor in self._actors.values()
+                              if actor["id"] < 0 and actor["hp"] > 0 and actor["name"].casefold() == "drabula"), None)
+            if egg_guard:
+                return self._quest_attack_actor(egg_guard, now)
+        goal = maps[self._quest_search % len(maps)]
+        if self.map_id != goal:
+            return self._travel_to(goal, now)
+        if now >= self._quest_request_due:
+            self._quest_search += 1
+            self._quest_request_due = now + 15
+            if len(maps) > 1:
+                return self._travel_to(maps[self._quest_search % len(maps)], now)
+            if self.map_id not in (*range(53, 63), 120):
+                self._send(21, bytes([(self.zone + 1) % 20]))
+        self.set_action(f"Tìm {name}: chờ xuất hiện hoặc tìm map/khu kế tiếp")
+        return True
+
+    def _quest_pvp(self, now: float) -> bool:
+        target = self._actors.get(self._pvp_target)
+        if target and target["hp"] > 0 and self._pvp_ready and target.get("pk") == 3:
+            return self._quest_attack_actor(target, now)
+        if now < self._quest_request_due:
+            return True
+        candidates = [actor for actor in self._actors.values() if actor["id"] > 0
+                      and actor["id"] != self.player_id and actor["hp"] > 0
+                      and not actor.get("pet") and actor["id"] not in self._pvp_won]
+        if self.gold < 1000000:
+            self.set_action("Luyện quái kiếm mức cược thách đấu thấp nhất (1 triệu vàng)")
+            return False
+        if not candidates:
+            village = PLANET_VILLAGE_MAPS[self.gender]
+            if self.map_id != village:
+                return self._travel_to(village, now)
+            self.set_action("Chờ người chơi nhận thách đấu nhiệm vụ ở làng")
+            return True
+        target = min(candidates, key=lambda actor: (actor["x"] - self.x) ** 2 + (actor["y"] - self.y) ** 2)
+        self._pvp_target = target["id"]
+        self._send(-59, struct.pack(">BBi", 0, 0, target["id"]))
+        self._quest_request_due = now + 15
+        self.set_action("Mời thách đấu " + target["name"])
+        return True
+
     def _best_quest_map(self, target_templates: set[int]) -> int | None:
         """Prefer a nearby, survivable quest mob over a higher-level spawn."""
         candidates: list[tuple[tuple[int, int, int, int], int]] = []
@@ -2952,7 +3250,11 @@ class BotRunner:
                         if template in target_templates]
             if not matching:
                 continue
-            path = MOVEMENT.plan(self.map_id, map_id, blocked, gender=self.gender)
+            path = MOVEMENT.plan(self.map_id, map_id, blocked, gender=self.gender, task_id=self.task.get("task_id", -1))
+            if path is None and 156 <= map_id <= 166 and self.bag.get(992,0) > 0:
+                path = MOVEMENT.plan(161,map_id,blocked,gender=self.gender,task_id=self.task.get("task_id",-1))
+                if path is not None:
+                    path = [{"kind":"time_ring"},*path]
             if path is None:
                 continue
             viable = any(level <= level_limit and ROUTES.mob_hp.get(template, 0) <= hp_limit
@@ -2999,6 +3301,15 @@ class BotRunner:
         self.set_action(reason + "; thử tuyến khác")
 
     def _travel_to(self, goal: int, now: float, allow_spaceships: bool = True) -> bool:
+        if ((53 <= self.map_id <= 62 and not 53 <= goal <= 62)
+                or (114 <= self.map_id <= 120 and not 114 <= goal <= 120)):
+            if now >= self._quest_request_due:
+                self._send(-15)
+                self._quest_request_due = now + 5
+            self.set_action("Rời phó bản về nhà để tiếp tục tuyến nhiệm vụ")
+            return True
+        if 156 <= goal <= 166 and not 156 <= self.map_id <= 166:
+            return self._quest_use_time_ring(now)
         if goal == self.map_id:
             self._travel_goal = goal
             self._travel_step = None
@@ -3017,7 +3328,8 @@ class BotRunner:
         self._travel_blocked = {edge: expiry for edge, expiry in self._travel_blocked.items()
                                 if expiry > now}
         blocked = set(self._travel_blocked)
-        step = MOVEMENT.next_step(self.map_id, goal, blocked, self.gender, allow_spaceships)
+        step = MOVEMENT.next_step(self.map_id, goal, blocked, self.gender, allow_spaceships,
+                                  task_id=self.task.get("task_id", -1))
         if step is None:
             self.set_action(f"Chưa có tuyến hợp lệ từ {self._map_label(self.map_id)} tới {self._map_label(goal)}; đang chờ thử lại")
             self._travel_next = now + 10
@@ -3037,6 +3349,9 @@ class BotRunner:
             npc_id = step["npc_id"]
             npc = self.npcs.get(npc_id)
             if npc is None:
+                if npc_id == 38 and self.map_id in (27, 28, 29):
+                    self._block_travel_step(now, "Ca Lích đã chuyển chỗ; tìm ở rừng kế bên")
+                    return True
                 self.set_action(f"Chờ {self._npc_label(npc_id)} tại trạm tàu {self._map_label(self.map_id)}")
                 return True
             if not self._near_npc(npc):
