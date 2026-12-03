@@ -27,7 +27,10 @@ public abstract class AbsLuckyRound {
     protected List<Integer> icons = new ArrayList<>();
 
     public void payAndGetStarted(Player player, byte quantity) {
-
+        if (quantity < 1 || quantity > 7) {
+            Service.getInstance().sendThongBao(player, "Chỉ được quay từ 1 đến 7 viên mỗi lượt");
+            return;
+        }
         Item itm = InventoryService.gI().findItemBagByTemp(player, ticket);
         int numTicket = 0;
         if (itm != null) {

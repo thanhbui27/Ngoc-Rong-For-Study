@@ -691,9 +691,9 @@ public class NpcFactory {
                                                     break;
 
                                                 case 1:
-
-                                                    Service.getInstance().sendThongBao(player, "Chức năng tạm đóng");
-
+                                                    ChangeMapService.gI().changeMap(player, player.clan.getClanArea(),
+                                                            910, 190);
+                                                    break;
                                                 case 2:
                                                     if (player.clan != null) {
                                                         if (player.clan.banDoKhoBau != null) {
@@ -2867,8 +2867,7 @@ public class NpcFactory {
                                     if (player.iDMark.isBaseMenu()) {
                                         if (select == 0) {
                                             // đến potaufeu
-                                            Service.gI().sendThongBao(player, "Chức năng đang bảo trì");
-                                            // ChangeMapService.gI().goToPotaufeu(player);
+                                            ChangeMapService.gI().goToPotaufeu(player);
                                         }
                                     }
                                 } else if (this.mapId == 139) {
@@ -3244,9 +3243,8 @@ public class NpcFactory {
                                         case ConstNpc.MENU_CHOOSE_LUCKY_ROUND:
                                             switch (select) {
                                                 case 0:
-                                                    // LuckyRoundService.gI().openCrackBallUI(player,
-                                                    // LuckyRoundService.USING_GOLD);
-                                                    Service.gI().sendThongBao(player, "Chức năng đang bảo trì");
+                                                    LuckyRoundService.gI().openCrackBallUI(player,
+                                                            LuckyRoundService.USING_GOLD);
                                                     break;
                                                 case 1:
                                                     ShopService.gI().openBoxItemLuckyRound(player);
@@ -4381,9 +4379,8 @@ public class NpcFactory {
                                             switch (select) {
                                                 case 0:
                                                     if (player.setClothes.godClothes) {
-                                                        // ShopService.gI().openShopBillHuyDiet(player,
-                                                        // ConstNpc.SHOP_BILL_HUY_DIET_0, 0);
-                                                        Service.gI().sendThongBao(player, "Shop Đang Bảo Trì");
+                                                        ShopService.gI().openShopBillHuyDiet(player,
+                                                                ConstNpc.SHOP_BILL_HUY_DIET_0, 0);
                                                     } else {
                                                         Service.getInstance().sendThongBao(player,
                                                                 "Yêu cầu có đủ trang bị thần linh");

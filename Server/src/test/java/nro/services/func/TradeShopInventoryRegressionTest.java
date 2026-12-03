@@ -802,6 +802,51 @@ public class TradeShopInventoryRegressionTest extends nro.support.ItemTestCase {
             } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(5,TimeUnit.SECONDS));}
         }
     }
+    @Test public void luckyRoundRejectsInvalidCountsWithoutSpendingGoldOrTickets() {
+        for (byte quantity : new byte[]{-1, 0, 8, 43, 127}) {
+            Player p = player(); p.inventory.gold = 1_000_000_000L;
+            p.inventory.itemsBag.set(0, item(821, 2));
+            p.inventory.itemsBoxCrackBall = slots(110);
+            nro.services.func.lr.LuckyRoundGold.gI().payAndGetStarted(p, quantity);
+            assertEquals(1_000_000_000L, p.inventory.gold);
+            assertEquals(2, count(p.inventory.itemsBag, 821));
+            assertTrue(p.inventory.itemsBoxCrackBall.stream().noneMatch(Item::isNotNullItem));
+        }
+    }
+
+    @Test public void luckyRoundFullBoxKeepsGoldAndTickets() {
+        Player p = player(); p.inventory.gold = 1_000_000_000L;
+        p.inventory.itemsBag.set(0, item(821, 2));
+        p.inventory.itemsBoxCrackBall = slots(6);
+        nro.services.func.lr.LuckyRoundGold.gI().payAndGetStarted(p, (byte)7);
+        assertEquals(1_000_000_000L, p.inventory.gold);
+        assertEquals(2, count(p.inventory.itemsBag, 821));
+        assertTrue(p.inventory.itemsBoxCrackBall.stream().noneMatch(Item::isNotNullItem));
+    }
+
+    @Test public void billShopRequiresGodClothesAndMealsBeforeChargingAndGranting() {
+        Player p = player(); p.inventory.gold = 3_000_000_000L;
+        ItemShop it = listing(p, 650, 2_000_000_000, 0, -1, 0);
+        it.tabShop.shop.npcId = ConstNpc.BILL;
+        p.iDMark.setShopId(ConstNpc.SHOP_BILL_HUY_DIET_0);
+        p.inventory.itemsBag.set(0, item(663, 200));
+        buy(p, it);
+        assertEquals(3_000_000_000L, p.inventory.gold);
+        assertEquals(200, count(p.inventory.itemsBag, 663));
+        assertEquals(0, count(p.inventory.itemsBag, 650));
+        p.setClothes.godClothes = true;
+        p.inventory.itemsBag.set(0, item(663, 199));
+        buy(p, it);
+        assertEquals(3_000_000_000L, p.inventory.gold);
+        assertEquals(199, count(p.inventory.itemsBag, 663));
+        assertEquals(0, count(p.inventory.itemsBag, 650));
+        p.inventory.itemsBag.set(0, item(663, 200));
+        buy(p, it);
+        assertEquals(1_000_000_000L, p.inventory.gold);
+        assertEquals(0, count(p.inventory.itemsBag, 663));
+        assertEquals(1, count(p.inventory.itemsBag, 650));
+    }
+
     @Test public void concurrentPvpInitializationStartsOneDaemonWorker() throws Exception {
         var pool=Executors.newFixedThreadPool(8);var gate=new CountDownLatch(1);
         try {
