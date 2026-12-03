@@ -169,3 +169,14 @@ lời mời. Lượt này Python 179 ca, không lỗi, 1 bỏ qua; mô phỏng �
 JSON `D:/Code/game nro/.codex-backups/quest-audit/team-pvp-menu-controller.json`.
 Những bổ sung này phục vụ tìm chính xác điểm chặn live, chưa xác nhận bot đã đủ
 10 trận trên tài khoản thật.
+
+Sau deploy `022b6d936`, API lúc 14:02:48 xác nhận menu cược được nhận và chọn đúng,
+nhưng server trả thông báo -70: “VUI LÒNG KÍCH HOẠT TÀI KHOẢN ... ĐỂ MỞ KHÓA
+TÍNH NĂNG THÁCH ĐẤU”. `superkame` vẫn 0/10. Đây là nguyên nhân chặn live đã xác
+nhận; điều kiện >= 10 của bot hỗ trợ không phải điểm chặn của cặp này (bot108 ở
+nhiệm vụ 15). Bằng chứng các lần đọc API:
+`D:/Code/game nro/.codex-backups/quest-audit/superkame-pvp-watch.jsonl`.
+
+Khi nhận lỗi kích hoạt trong lời mời/nhận đấu, bot hiển thị rõ tài khoản chưa
+kích hoạt, trả bot hỗ trợ về làm việc và chờ 60 giây trước khi thử lại. Dùng lại
+cơ chế nhường đồng đội lúc đại hội chưa mở; chưa thay đổi luật kích hoạt server.

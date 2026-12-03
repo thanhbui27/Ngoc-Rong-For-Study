@@ -2488,6 +2488,19 @@ class CooperationTests(unittest.TestCase):
         main._packet(-70,struct.pack(">h",1139)+java_utf(notice)+b"\x00")
         self.assertIn("Server: " + notice, [line["message"] for line in main.logs])
 
+    def test_pvp_activation_error_releases_helper_and_retries_after_a_delay(self):
+        main = self.add_bot(16); helper = self.add_bot(mode="farm")
+        self.tick(main); self.tick(helper)
+        notice = "VUI LÒNG KÍCH HOẠT TÀI KHOẢN ĐỂ MỞ KHÓA TÍNH NĂNG THÁCH ĐẤU"
+        with patch("bot.time.monotonic", return_value=100):
+            main._packet(-70,struct.pack(">h",1139)+java_utf(notice)+b"\x00")
+        self.tick(main,101)
+        self.assertEqual(main._coop_order["kind"],"wait")
+        self.assertIn("chưa kích hoạt",main.action)
+        self.assertIsNone(self.manager._cooperation.order_for(helper,101))
+        self.tick(main,161)
+        self.assertEqual(main._coop_order["kind"],"pvp")
+
     def test_paid_active_pvp_keeps_its_partner_when_gold_drops_below_the_next_wager(self):
         main=self.add_bot(16);helper=self.add_bot()
         self.tick(main)

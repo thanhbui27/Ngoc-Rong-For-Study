@@ -1837,6 +1837,11 @@ class BotRunner:
                     notice = reader.utf()
                     self.log("Server: " + notice[:200])
                     lowered_notice = notice.casefold()
+                    if (self._cooperation and self._coop_order and self._coop_order["kind"] == "pvp"
+                            and "kích hoạt" in lowered_notice
+                            and ("thách đấu" in lowered_notice or "đối thủ chưa kích hoạt" in lowered_notice)):
+                        self._cooperation.defer(self._coop_order["leader"], time.monotonic() + 60,
+                                                "Thách đấu bị server chặn: tài khoản chưa kích hoạt")
                     if (self._travel_step and self._travel_phase in ("menu", "wait")
                             and any(message in lowered_notice for message in (
                                 "không thể đến khu vực này", "từ chối vận chuyển",
@@ -3596,9 +3601,9 @@ class BotCooperation:
         with self._lock:
             self._next_plan = 0
 
-    def defer(self, bot_id, until):
+    def defer(self, bot_id, until, message="Chờ đợt đăng ký đại hội; đồng đội tiếp tục công việc khác"):
         with self._lock:
-            self._deferred[bot_id] = until
+            self._deferred[bot_id] = (until, message)
             self._next_plan = 0
 
     @staticmethod
@@ -3763,8 +3768,9 @@ class BotCooperation:
                 for need, key in requests:
                     if need.id in occupied or self._key(need) != key:
                         continue
-                    if self._deferred.get(need.id, 0) > now:
-                        orders[need.id] = dict(kind="wait", leader=need.id, message="Chờ đợt đăng ký đại hội; đồng đội tiếp tục công việc khác")
+                    deferred = self._deferred.get(need.id)
+                    if deferred and deferred[0] > now:
+                        orders[need.id] = dict(kind="wait", leader=need.id, message=deferred[1])
                         continue
                     group = [b for b in bots if self._server(b) == self._server(need) and b.id not in occupied
                              and (not (b._pvp_ready or b.map_id == 51)
