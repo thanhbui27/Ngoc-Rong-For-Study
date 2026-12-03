@@ -114,6 +114,26 @@ public class RewardService {
         return null;
     }
 
+    // Invalid map/race entries must not consume an otherwise eligible drop roll.
+    private ItemReward selectMobItemReward(Player player, Mob mob, MobReward rewards) {
+        List<ItemReward> eligible = new ArrayList<>();
+        for (ItemReward reward : rewards.itemRewards) {
+            boolean inMap = false;
+            for (int mapId : reward.mapId) {
+                if (mapId == -1 || mapId == mob.zone.map.mapId) {
+                    inMap = true;
+                    break;
+                }
+            }
+            if (!inMap) continue;
+            var template = ItemService.gI().getLegacyTemplate(reward.tempId);
+            if (reward.forAllGender || template.gender == player.gender || template.gender > 2) {
+                eligible.add(reward);
+            }
+        }
+        return eligible.isEmpty() ? null : eligible.get(Util.nextInt(0, eligible.size() - 1));
+    }
+
     // trả về list item quái die
     public List<ItemMap> getRewardItems(Player player, Mob mob, int x, int yEnd) {
         int mapid = player.zone.map.mapId;
@@ -126,67 +146,49 @@ public class RewardService {
             int foodSize = mobReward.foods.size();
             int biKiepSize = mobReward.biKieps.size();
             if (itemSize > 0) {
-                ItemReward ir = mobReward.itemRewards.get(Util.nextInt(0, itemSize - 1));
-                boolean inMap = false;
-                if (ir.mapId[0] == -1) {
-                    inMap = true;
-                } else {
-                    for (int i = 0; i < ir.mapId.length; i++) {
-                        if (mob.zone.map.mapId == ir.mapId[i]) {
-                            inMap = true;
-                            break;
-                        }
-                    }
-                }
-                if (inMap) {
-                    if (ir.forAllGender || ItemService.gI().getLegacyTemplate(ir.tempId).gender == player.gender
-                            || ItemService.gI().getLegacyTemplate(ir.tempId).gender > 2) {
-
-                        if (isItemRewardSuccessful(player, ir)) {
-                            ItemMap itemMap = new ItemMap(mob.zone, ir.tempId, 1, x, yEnd, player.id);
-                            // init option
-                            switch (itemMap.itemTemplate.type) {
-                                case 0:
-                                case 1:
-                                case 2:
-                                case 3:
-                                case 4:
-                                    initBaseOptionClothes(itemMap.itemTemplate.id, itemMap.itemTemplate.type,
-                                            itemMap.options);
-                                    initStarOption(itemMap, new RatioStar[] { new RatioStar((byte) 1, 20, 100),
-                                            new RatioStar((byte) 2, 10, 100), new RatioStar((byte) 3, 5, 100),
-                                            new RatioStar((byte) 4, 3, 200), new RatioStar((byte) 5, 2, 200),
-                                            new RatioStar((byte) 6, 1, 200), new RatioStar((byte) 7, 1, 300), });
-                                    initDepositOption(itemMap);
-                                    // Only equipment actually dropped by this mob can become KH, with an active Mầm Xanh.
-                                    if (player.hasNewMemberBadge()
-                                            && isRewardSuccessful(player, 1, activationDropDenominator(Instant.now()))) {
-                                        int gender = itemMap.itemTemplate.gender < 3
-                                                ? itemMap.itemTemplate.gender : player.gender;
-                                        initActivationOption(gender, itemMap.itemTemplate.type, itemMap.options);
-                                        ServerNotify.gI().notify(player.name + " vừa nhặt được " + itemMap.itemTemplate.name
-                                                + " Set Kích Hoạt");
-                                    }
-                                    break;
-                                case 30:
-                                    initBaseOptionSaoPhaLe(itemMap);
-                                    break;
-                            }
-                            initNotTradeOption(itemMap);
-                            initExpiryDateOption(itemMap);
-                            initEventOption(itemMap);
-
-                            // end init option
-                            if (itemMap.itemTemplate.behaviorId() >= 555 && itemMap.itemTemplate.behaviorId() <= 567
-                                    || itemMap.itemTemplate.behaviorId() == 2009) {
+                ItemReward ir = selectMobItemReward(player, mob, mobReward);
+                if (ir != null && isItemRewardSuccessful(player, ir)) {
+                    ItemMap itemMap = new ItemMap(mob.zone, ir.tempId, 1, x, yEnd, player.id);
+                    // init option
+                    switch (itemMap.itemTemplate.type) {
+                        case 0:
+                        case 1:
+                        case 2:
+                        case 3:
+                        case 4:
+                            initBaseOptionClothes(itemMap.itemTemplate.id, itemMap.itemTemplate.type,
+                                    itemMap.options);
+                            initStarOption(itemMap, new RatioStar[] { new RatioStar((byte) 1, 20, 100),
+                                    new RatioStar((byte) 2, 10, 100), new RatioStar((byte) 3, 5, 100),
+                                    new RatioStar((byte) 4, 3, 200), new RatioStar((byte) 5, 2, 200),
+                                    new RatioStar((byte) 6, 1, 200), new RatioStar((byte) 7, 1, 300), });
+                            initDepositOption(itemMap);
+                            // Only equipment actually dropped by this mob can become KH, with an active Mầm Xanh.
+                            if (player.hasNewMemberBadge()
+                                    && isRewardSuccessful(player, 1, activationDropDenominator(Instant.now()))) {
+                                int gender = itemMap.itemTemplate.gender < 3
+                                        ? itemMap.itemTemplate.gender : player.gender;
+                                initActivationOption(gender, itemMap.itemTemplate.type, itemMap.options);
                                 ServerNotify.gI().notify(player.name + " vừa nhặt được " + itemMap.itemTemplate.name
-                                        + " tại " + mob.zone.map.mapName + " khu vực " + mob.zone.zoneId);
-                                ServerLog.logItemDrop(player.name, itemMap.itemTemplate.name);
+                                        + " Set Kích Hoạt");
                             }
-                            list.add(itemMap);
-                        }
-
+                            break;
+                        case 30:
+                            initBaseOptionSaoPhaLe(itemMap);
+                            break;
                     }
+                    initNotTradeOption(itemMap);
+                    initExpiryDateOption(itemMap);
+                    initEventOption(itemMap);
+
+                    // end init option
+                    if (itemMap.itemTemplate.behaviorId() >= 555 && itemMap.itemTemplate.behaviorId() <= 567
+                            || itemMap.itemTemplate.behaviorId() == 2009) {
+                        ServerNotify.gI().notify(player.name + " vừa nhặt được " + itemMap.itemTemplate.name
+                                + " tại " + mob.zone.map.mapName + " khu vực " + mob.zone.zoneId);
+                        ServerLog.logItemDrop(player.name, itemMap.itemTemplate.name);
+                    }
+                    list.add(itemMap);
                 }
                 if (cskbSize > 0) {
                     if (player.itemTime.isUseMayDo) {

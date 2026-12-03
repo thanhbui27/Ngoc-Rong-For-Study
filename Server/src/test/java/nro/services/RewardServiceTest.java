@@ -152,6 +152,47 @@ public class RewardServiceTest extends nro.support.ItemTestCase {
         assertTrue(mobDrops().isEmpty());
     }
 
+    @Test public void ineligibleMapAndRaceEntriesCannotConsumeTheOnlyValidDropRoll() {
+        prepareDrop(233, 2, 0);
+        ItemTemplate foreign = new ItemTemplate();
+        foreign.id = (short) ItemIdAliases.fromLegacy(234); foreign.type = 0; foreign.gender = 1;
+        Manager.ITEM_TEMPLATES.set(foreign.id, foreign);
+        MobReward pool = Manager.MOB_REWARDS.get(0);
+        for (int i = 0; i < 100; i++) {
+            ItemReward wrongRace = new ItemReward(); wrongRace.tempId = 234;
+            wrongRace.ratio = 1; wrongRace.typeRatio = 1; wrongRace.mapId = new int[]{-1};
+            pool.itemRewards.add(wrongRace);
+            ItemReward wrongMap = new ItemReward(); wrongMap.tempId = 233;
+            wrongMap.ratio = 1; wrongMap.typeRatio = 1; wrongMap.mapId = new int[]{99};
+            pool.itemRewards.add(wrongMap);
+        }
+        for (int i = 0; i < 30; i++) {
+            List<ItemMap> items = mobDrops();
+            assertEquals(1, items.size());
+            assertEquals(233, items.get(0).itemTemplate.behaviorId());
+        }
+    }
+
+    @Test public void nativeClothingAndNeutralRadarAllRemainInTheEligiblePool() {
+        prepareDrop(2, 2, 0);
+        MobReward pool = Manager.MOB_REWARDS.get(0); pool.itemRewards.clear();
+        int[] ids = {2,8,23,29,12};
+        for (int type = 0; type < ids.length; type++) {
+            ItemTemplate template = new ItemTemplate();
+            template.id = (short) ItemIdAliases.fromLegacy(ids[type]); template.type = (byte) type;
+            template.gender = (byte) (type == 4 ? 3 : 2); template.name = "fixture"; template.description = "";
+            Manager.ITEM_TEMPLATES.set(template.id, template);
+            ItemReward reward = new ItemReward(); reward.tempId = ids[type]; reward.mapId = new int[]{-1};
+            reward.ratio = 1; reward.typeRatio = 1; pool.itemRewards.add(reward);
+        }
+        int[] counts = new int[5];
+        for (int i = 0; i < 500; i++) {
+            List<ItemMap> items = mobDrops(); assertEquals(1, items.size());
+            counts[items.get(0).itemTemplate.type]++;
+        }
+        for (int type = 0; type < counts.length; type++) assertTrue("Missing clothing type " + type, counts[type] > 20);
+    }
+
     @Test public void nonEquipmentDropsNeverReceiveActivationOptions() {
         prepareDrop(ConstItem.CUONG_NO, 0, 29);
         List<ItemMap> drops = mobDrops(); assertEquals(1, drops.size());
