@@ -591,8 +591,7 @@ public class UseItem {
                                 learnSkill(pl, item);
                                 break;
                             case 12: // ngọc rồng các loại
-                                Service.getInstance().sendThongBaoOK(pl, "Bảo trì tính năng.");
-                                // controllerCallRongThan(pl, item);
+                                controllerCallRongThan(pl, item);
                                 break;
                             case 11: // item flag bag
                                 useItemChangeFlagBag(pl, item);
