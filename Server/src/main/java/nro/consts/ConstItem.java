@@ -562,6 +562,8 @@ public class ConstItem {
     public static final int GIAP_TAP_LUYEN_CAP_1 = 529;
     public static final int GIAP_TAP_LUYEN_CAP_2 = 530;
     public static final int GIAP_TAP_LUYEN_CAP_3 = 531;
+    public static final int GIAP_TAP_LUYEN_CAP_4 = 3129;
+    public static final int GIAP_TAP_LUYEN_CAP_5 = 3130;
     public static final int QUY_CHIM = 532;
     public static final int KEO_GIANG_SINH = 533;
     public static final int GIAP_TAP_LUYEN_CAP_1_534 = 534;

@@ -1,5 +1,6 @@
 package nro.services;
 
+import nro.consts.ConstItem;
 import nro.models.item.ItemOptionTemplate;
 import nro.models.item.ItemTemplate;
 import nro.models.kigui.KiGuiItem;
@@ -280,7 +281,7 @@ public class ItemService {
     }
 
     public int getPercentTrainArmor(Item item) {
-        if (item != null) {
+        if (item != null && item.isNotNullItem()) {
             switch (nro.models.item.ItemIdAliases.behaviorId(item.template.id)) {
                 case 529:
                 case 534:
@@ -291,6 +292,10 @@ public class ItemService {
                 case 531:
                 case 536:
                     return 30;
+                case ConstItem.GIAP_TAP_LUYEN_CAP_4:
+                    return 40;
+                case ConstItem.GIAP_TAP_LUYEN_CAP_5:
+                    return 50;
                 default:
                     return 0;
             }
@@ -300,21 +305,7 @@ public class ItemService {
     }
 
     public boolean isTrainArmor(Item item) {
-        if (item != null) {
-            switch (nro.models.item.ItemIdAliases.behaviorId(item.template.id)) {
-                case 529:
-                case 534:
-                case 530:
-                case 535:
-                case 531:
-                case 536:
-                    return true;
-                default:
-                    return false;
-            }
-        } else {
-            return false;
-        }
+        return getPercentTrainArmor(item) > 0;
     }
 
     public boolean isOutOfDateTime(Item item) {

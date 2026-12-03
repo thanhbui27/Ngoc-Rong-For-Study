@@ -36,6 +36,35 @@ Apply `db/migrations/V47__fix_kaio_four_piece_cost_reduction.sql` to correct
 option 253 on existing databases, then rebuild and restart the game server.
 Existing equipment keeps its option IDs; fresh seeds include the corrected label.
 
+## Training armor levels 4 and 5
+
+Migration V66 adds level 4 (ID 3129, icon 14260) and level 5 (ID 3130,
+icon 16897), preserving the occupied reference IDs 1716 and 2006. Apply
+`db/migrations/V66__add_training_armor_levels_4_and_5.sql` after prior migrations,
+then rebuild/restart the server. Both appear in Kho admin under Khác/Tất cả
+and can be granted through the existing item/gift systems.
+
+Level 4 is in Thượng Đế's existing shared gold/gem wheel reward pool at 0.1%
+(this fork's configured rare-reward rate). Level 5 is admin-awarded only:
+use the existing `quanct1` form, enter the recipient's online character name,
+item ID `3130`, options `9-0`, and quantity `1`. No separate armor menu is added.
+
+Both reduce attack by 40% while worn. After removal, charged armor grants
+40% (level 4) or 50% (level 5), matching the captured server-14 descriptions.
+They use the existing training timer: one minute charged per active combat
+minute, a 10,000-minute cap (retained from level 3 as this fork's balance),
+and one minute consumed per online minute in bag/box. Plain granted armor
+gets option 9 on its first training tick. No new client assets are needed.
+
+Acquisition research (2026-12-03): the official
+[Universe 15 announcement](https://forum.ngocrongonline.com/post/khai-mo-vu-tru-15-19526713)
+awards level 5 for event rankings. The level-4
+[Thượng Đế wheel announcement](https://dragoncharming.com/vongquay) found during
+research belongs to the private server Charming, so it does not establish the
+official game's acquisition method or odds. This change adds no shop prices,
+or automatic ranking rewards. The level-4 wheel and manual level-5 awards
+are configured for this fork at the owner's request, not claimed as official odds.
+
 ## Server 14 costume/pet reference
 
 The observed server 14 item templates and part data are staged under

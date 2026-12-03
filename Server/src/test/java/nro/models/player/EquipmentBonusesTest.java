@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import nro.consts.ConstPlayer;
+import nro.consts.ConstItem;
 import nro.models.item.Item;
 import nro.models.item.ItemOption;
 import nro.models.item.ItemOptionTemplate;
@@ -14,6 +15,22 @@ import static org.junit.Assert.*;
 
 public class EquipmentBonusesTest extends nro.support.ItemTestCase {
     private static final long NOW = 1_800_000_000_000L;
+    private nro.server.ServerManager savedServer;
+
+    @org.junit.Before public void useOfflineAttributeManager() throws Exception {
+        var singleton = nro.server.ServerManager.class.getDeclaredField("instance");
+        singleton.setAccessible(true);
+        savedServer = (nro.server.ServerManager) singleton.get(null);
+        var offline = new nro.server.ServerManager();
+        offline.setAttributeManager(new nro.attr.AttributeManager());
+        singleton.set(null, offline);
+    }
+
+    @org.junit.After public void restoreServerManager() throws Exception {
+        var singleton = nro.server.ServerManager.class.getDeclaredField("instance");
+        singleton.setAccessible(true);
+        singleton.set(null, savedServer);
+    }
 
     private static Item item(int id, int type, int icon, int... options) {
         Item item = new Item();
@@ -320,6 +337,104 @@ public class EquipmentBonusesTest extends nro.support.ItemTestCase {
         } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
         assertEquals(1000, player.nPoint.hpMax);
         assertEquals(1000, player.nPoint.mpMax);
+    }
+
+    @Test public void allTrainingArmorLevelsReduceAttackAndOnlyBuffWhileCharged() {
+        int[] ids = {529, 534, 530, 535, 531, 536,
+                ConstItem.GIAP_TAP_LUYEN_CAP_4, ConstItem.GIAP_TAP_LUYEN_CAP_5};
+        int[] bonuses = {10, 10, 20, 20, 30, 30, 40, 50};
+        for (int i = 0; i < ids.length; i++) {
+            Player player = player();
+            player.nPoint.hpg = player.nPoint.mpg = player.nPoint.dameg = 1000;
+            Item armor = item(ids[i], 32, 1, 9, 1);
+            assertTrue(nro.services.ItemService.gI().isTrainArmor(armor));
+            player.inventory.itemsBody.set(6, armor);
+            player.nPoint.calPoint();
+            assertTrue(player.nPoint.wearingTrainArmor);
+            assertEquals(1000 - Math.min(40, bonuses[i]) * 10, player.nPoint.dame);
+            assertEquals(1000, player.nPoint.hpMax);
+            assertEquals(1000, player.nPoint.mpMax);
+            player.inventory.itemsBody.set(6, new Item());
+            player.inventory.itemsBag.add(armor);
+            player.nPoint.calPoint();
+            assertFalse(player.nPoint.wearingTrainArmor);
+            assertEquals(1000 + bonuses[i] * 10, player.nPoint.dame);
+            armor.itemOptions.get(0).param = 0;
+            player.nPoint.calPoint();
+            assertEquals(1000, player.nPoint.dame);
+        }
+        assertFalse(nro.services.ItemService.gI().isTrainArmor(new Item()));
+        assertFalse(nro.services.ItemService.gI().isTrainArmor(null));
+    }
+
+    @Test public void advancedTrainingArmorChargesCapsAndExpiresAcrossEmptyStorageSlots() throws Exception {
+        var tick = EffectSkin.class.getDeclaredMethod("updateTrainArmor");
+        tick.setAccessible(true);
+        for (int id : new int[]{ConstItem.GIAP_TAP_LUYEN_CAP_4, ConstItem.GIAP_TAP_LUYEN_CAP_5}) {
+            Player player = player();
+            player.nPoint.dameg = 1000;
+            Item armor = item(id, 32, 1, 9, 9999);
+            player.inventory.itemsBody.set(6, armor);
+            player.nPoint.calPoint();
+            player.effectSkin.lastTimeAttack = System.currentTimeMillis();
+            player.effectSkin.lastTimeSubTimeTrainArmor = System.currentTimeMillis();
+            tick.invoke(player.effectSkin);
+            assertEquals(10000, armor.itemOptions.get(0).param);
+            player.effectSkin.lastTimeAddTimeTrainArmor = 0;
+            tick.invoke(player.effectSkin);
+            assertEquals(10000, armor.itemOptions.get(0).param);
+            armor.itemOptions.get(0).param = 5;
+            player.effectSkin.lastTimeAttack = 0;
+            player.effectSkin.lastTimeAddTimeTrainArmor = 0;
+            tick.invoke(player.effectSkin);
+            assertEquals(5, armor.itemOptions.get(0).param);
+
+            player.inventory.itemsBody.set(6, new Item());
+            armor.itemOptions.get(0).param = 1;
+            player.inventory.itemsBag.add(new Item());
+            player.inventory.itemsBag.add(armor);
+            Item boxed = item(id, 32, 1, 9, 1);
+            player.inventory.itemsBox.add(new Item());
+            player.inventory.itemsBox.add(boxed);
+            player.nPoint.calPoint();
+            player.effectSkin.lastTimeSubTimeTrainArmor = 0;
+            tick.invoke(player.effectSkin);
+            assertEquals(0, armor.itemOptions.get(0).param);
+            assertEquals(0, boxed.itemOptions.get(0).param);
+            assertEquals(1000, player.nPoint.dame);
+            player.effectSkin.lastTimeSubTimeTrainArmor = 0;
+            tick.invoke(player.effectSkin);
+            assertEquals(0, armor.itemOptions.get(0).param);
+        }
+    }
+
+    @Test public void plainAdminTrainingArmorGetsOneTimerOnFirstTrainingTick() throws Exception {
+        var saved = new java.util.ArrayList<>(nro.server.Manager.ITEM_OPTION_TEMPLATES);
+        try {
+            while (nro.server.Manager.ITEM_OPTION_TEMPLATES.size() <= 9) {
+                int id = nro.server.Manager.ITEM_OPTION_TEMPLATES.size();
+                nro.server.Manager.ITEM_OPTION_TEMPLATES.add(new ItemOptionTemplate(id, "#", 0));
+            }
+            var tick = EffectSkin.class.getDeclaredMethod("updateTrainArmor");
+            tick.setAccessible(true);
+            for (int id : new int[]{ConstItem.GIAP_TAP_LUYEN_CAP_4, ConstItem.GIAP_TAP_LUYEN_CAP_5}) {
+                Player player = player();
+                Item armor = item(id, 32, 1);
+                player.inventory.itemsBody.set(6, armor);
+                player.nPoint.calPoint();
+                player.effectSkin.lastTimeAttack = System.currentTimeMillis();
+                player.effectSkin.lastTimeSubTimeTrainArmor = System.currentTimeMillis();
+                tick.invoke(player.effectSkin);
+                player.effectSkin.lastTimeAddTimeTrainArmor = 0;
+                tick.invoke(player.effectSkin);
+                assertEquals(1, armor.itemOptions.size());
+                assertEquals(9, armor.itemOptions.get(0).optionTemplate.id);
+                assertEquals(2, armor.itemOptions.get(0).param);
+            }
+        } finally {
+            nro.server.Manager.ITEM_OPTION_TEMPLATES.clear();
+            nro.server.Manager.ITEM_OPTION_TEMPLATES.addAll(saved);
+        }
     }
 
     @Test public void luckAndGoldOptionsCanExceedOneHundredWithoutIntegerWraparound() {

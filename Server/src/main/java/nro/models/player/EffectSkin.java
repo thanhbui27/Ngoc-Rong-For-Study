@@ -1,5 +1,6 @@
 package nro.models.player;
 
+import nro.consts.ConstItem;
 import nro.models.item.Item;
 import nro.models.item.ItemOption;
 import nro.models.mob.Mob;
@@ -494,8 +495,14 @@ public class EffectSkin {
                             break;
                         case 531:
                         case 536:
+                        case ConstItem.GIAP_TAP_LUYEN_CAP_4:
+                        case ConstItem.GIAP_TAP_LUYEN_CAP_5:
                             maxTime = 10000;
                             break;
+                    }
+                    // Plain admin/gift items also need a timer before they can train.
+                    if (maxTime > 0 && trainArmor.itemOptions.stream().noneMatch(io -> io.optionTemplate.id == 9)) {
+                        trainArmor.itemOptions.add(new ItemOption(9, 0));
                     }
                     for (ItemOption io : trainArmor.itemOptions) {
                         if (io.optionTemplate.id == 9) {
@@ -522,8 +529,6 @@ public class EffectSkin {
                             }
                         }
                     }
-                } else {
-                    break;
                 }
             }
             for (Item item : this.player.inventory.itemsBox) {
@@ -537,8 +542,6 @@ public class EffectSkin {
                             }
                         }
                     }
-                } else {
-                    break;
                 }
             }
             this.lastTimeSubTimeTrainArmor = System.currentTimeMillis();

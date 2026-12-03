@@ -549,7 +549,8 @@ public class NPoint {
                     this.wearingTrainArmor = true;
                     this.wornTrainArmor = true;
                     this.player.inventory.trainArmor = gtl;
-                    this.tlSubSD += ItemService.gI().getPercentTrainArmor(gtl);
+                    // Level 5 still reduces attack by 40%, but grants 50% after removal.
+                    this.tlSubSD += Math.min(40, ItemService.gI().getPercentTrainArmor(gtl));
                 } else {
                     if (this.wornTrainArmor) {
                         this.wearingTrainArmor = false;
