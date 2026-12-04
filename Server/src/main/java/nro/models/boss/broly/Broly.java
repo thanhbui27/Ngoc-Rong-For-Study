@@ -34,6 +34,9 @@ public class Broly extends Boss {
     public static final long SUPER_BROLY_PET_POWER = 1_500_000L;
     public static final long SUPER_BROLY_RED_PET_POWER = 15_000_000L;
 
+    private static final int SUPER_RATE_LOW_HP = 5;
+    private static final int SUPER_RATE_MID_HP = 20;
+    private static final int SUPER_RATE_HIGH_HP = 50;
     private static final long ANGRY_PROXIMITY_MILLIS = 5_000L;
     private static final int ANGRY_PROXIMITY_DISTANCE = 100;
 
@@ -43,6 +46,9 @@ public class Broly extends Boss {
     private boolean angry;
     private boolean warningAuraActive;
     private Integer pendingRespawnRestSeconds;
+    private boolean pendingSuperTransform;
+    private int pendingSuperSourceHp;
+    private int lastZoneId = -1;
 
     public Broly() {
         this(null);
@@ -65,6 +71,19 @@ public class Broly extends Boss {
         return Math.max(MIN_SUPER_HP, Math.min(MAX_HP, hp));
     }
 
+    public static int getSuperSpawnRatePercent(int hpMax) {
+        if (hpMax >= MIN_SUPER_HP) {
+            return 100;
+        }
+        if (hpMax >= 1_000_000) {
+            return SUPER_RATE_HIGH_HP;
+        }
+        if (hpMax >= 500_000) {
+            return SUPER_RATE_MID_HP;
+        }
+        return SUPER_RATE_LOW_HP;
+    }
+
     public static long getPetPowerForBossType(int bossType) {
         if (bossType == BossFactory.SUPER_BROLY_RED) {
             return SUPER_BROLY_RED_PET_POWER;
@@ -81,6 +100,11 @@ public class Broly extends Boss {
 
     protected long getTransformDelayMillis() {
         return 30_000L;
+    }
+
+    protected boolean shouldTransformToSuperOnLeave(int hpMax) {
+        int rate = getSuperSpawnRatePercent(hpMax);
+        return rate >= 100 || Util.isTrue(rate, 100);
     }
 
     protected int selectSuperBrolyType() {
@@ -227,19 +251,24 @@ public class Broly extends Boss {
         }
     }
 
-    protected void applySuperBrolyTransform(int nextType, int inheritedHp) {
+    protected void applySuperBrolyTransform(int nextType, int sourceHpMax) {
         this.bossType = nextType;
         this.data = nextType == BossFactory.SUPER_BROLY_RED
                 ? BossData.SUPER_BROLY_RED
                 : nextLevel.get(BossFactory.SUPER_BROLY);
         init();
-        if (this.bossType == BossFactory.SUPER_BROLY) {
-            int superHp = clampSuperBrolyHp(inheritedHp);
+        if (this.bossType == BossFactory.SUPER_BROLY && sourceHpMax >= MIN_SUPER_HP) {
+            int superHp = clampSuperBrolyHp(sourceHpMax);
             this.nPoint.hpg = superHp;
             this.nPoint.dameg = Math.max(1, superHp / 25);
             this.nPoint.calPoint();
         }
         PlayerService.gI().hoiPhuc(this, this.nPoint.hpMax, 0);
+        spawnSuperCompanionIfNeeded();
+        this.lastTimeJoinMap = currentBossTimeMillis();
+    }
+
+    private void spawnSuperCompanionIfNeeded() {
         if (this.pet != null) {
             this.pet.dispose();
             this.pet = null;
@@ -251,7 +280,6 @@ public class Broly extends Boss {
             this.pet.status = Pet.FOLLOW;
             this.pet.joinMapMaster();
         }
-        this.lastTimeJoinMap = currentBossTimeMillis();
     }
 
     @Override
@@ -261,7 +289,8 @@ public class Broly extends Boss {
 
     @Override
     protected boolean canAdvancePhase() {
-        return super.canAdvancePhase() && nPoint.hpMax >= MIN_SUPER_HP;
+        // Super Broly spawns in a random zone of the same map after Broly leaves/dies (1-to-1 per Broly slot).
+        return false;
     }
 
     @Override
@@ -397,38 +426,86 @@ public class Broly extends Boss {
         }
         int x = Util.nextInt(50, this.zone.map.mapWidth - 50);
         ChangeMapService.gI().changeMap(this, this.zone, x, this.zone.map.yPhysicInTop(x, 0));
+        if (this.bossType != BossFactory.BROLY) {
+            spawnSuperCompanionIfNeeded();
+            annouceBoss();
+        }
+    }
+
+    private void prepareNextFormOnExit() {
+        this.lastZoneId = this.zone != null ? this.zone.zoneId : -1;
+        if (this.bossType == BossFactory.BROLY) {
+            int hpBeforeLeave = this.nPoint.hpMax;
+            if (shouldTransformToSuperOnLeave(hpBeforeLeave)) {
+                this.pendingSuperTransform = true;
+                this.pendingSuperSourceHp = hpBeforeLeave;
+                this.pendingRespawnRestSeconds = 0;
+            } else {
+                this.pendingSuperTransform = false;
+                this.pendingSuperSourceHp = 0;
+                this.pendingRespawnRestSeconds = this.data != null ? this.data.secondsRest : 0;
+            }
+        } else {
+            this.pendingSuperTransform = false;
+            this.pendingSuperSourceHp = 0;
+            this.pendingRespawnRestSeconds = this.data != null ? this.data.secondsRest : 1800;
+        }
     }
 
     @Override
     public void die() {
-        this.pendingRespawnRestSeconds = this.data != null ? this.data.secondsRest : null;
+        prepareNextFormOnExit();
         super.die();
     }
 
     @Override
     protected void expireAndDespawn() {
-        this.pendingRespawnRestSeconds = this.data != null ? this.data.secondsRest : null;
+        prepareNextFormOnExit();
         super.expireAndDespawn();
     }
 
     @Override
     public void respawn() {
         Integer restAfterDie = this.pendingRespawnRestSeconds;
+        boolean transformToSuper = this.pendingSuperTransform;
+        int sourceHp = this.pendingSuperSourceHp;
         this.pendingRespawnRestSeconds = null;
+        this.pendingSuperTransform = false;
+        this.pendingSuperSourceHp = 0;
         if (this.pet != null) {
             this.pet.dispose();
             this.pet = null;
         }
-        this.bossType = this.typeBosses.get(0);
-        this.data = this.nextLevel.get(this.bossType);
-        super.respawn();
-        if (restAfterDie != null && restAfterDie >= 0) {
-            this.secondTimeRestToNextTimeAppear = restAfterDie;
+        if (transformToSuper) {
+            int nextType = selectSuperBrolyType();
+            this.bossType = nextType;
+            this.data = nextType == BossFactory.SUPER_BROLY_RED
+                    ? BossData.SUPER_BROLY_RED
+                    : this.nextLevel.get(BossFactory.SUPER_BROLY);
+            super.respawn();
+            if (this.bossType == BossFactory.SUPER_BROLY && sourceHp >= MIN_SUPER_HP) {
+                int superHp = clampSuperBrolyHp(sourceHp);
+                this.nPoint.hpg = superHp;
+                this.nPoint.dameg = Math.max(1, superHp / 25);
+                this.nPoint.calPoint();
+                this.nPoint.setFullHpMp();
+            }
+            this.secondTimeRestToNextTimeAppear = 0;
+            this.startImmediately();
+        } else {
+            this.bossType = this.typeBosses.get(0);
+            this.data = this.nextLevel.get(this.bossType);
+            super.respawn();
+            if (restAfterDie != null && restAfterDie >= 0) {
+                this.secondTimeRestToNextTimeAppear = restAfterDie;
+            }
         }
         this.plAttack = null;
         this.angry = false;
         this.warningAuraActive = false;
         this.countResetPoint = 0;
+        this.timeAppear = 0;
+        this.lastTimeUpdate = System.currentTimeMillis();
         if (this.playersAttack != null) {
             this.playersAttack.clear();
         }
@@ -471,6 +548,7 @@ public class Broly extends Boss {
     public Zone getMapCanJoin(int mapId) {
         nro.models.map.Map map = MapService.gI().getMapById(mapId);
         if (map != null && map.zones != null && !map.zones.isEmpty()) {
+            List<Zone> preferredOtherZones = new ArrayList<>();
             List<Zone> freeZones = new ArrayList<>();
             List<Zone> eligibleZones = new ArrayList<>();
             for (Zone z : map.zones) {
@@ -478,8 +556,14 @@ public class Broly extends Boss {
                     eligibleZones.add(z);
                     if (!hasBrolyInZone(z)) {
                         freeZones.add(z);
+                        if (this.bossType != BossFactory.BROLY && z.zoneId != this.lastZoneId) {
+                            preferredOtherZones.add(z);
+                        }
                     }
                 }
+            }
+            if (!preferredOtherZones.isEmpty()) {
+                return preferredOtherZones.get(Util.nextInt(0, preferredOtherZones.size() - 1));
             }
             if (!freeZones.isEmpty()) {
                 return freeZones.get(Util.nextInt(0, freeZones.size() - 1));

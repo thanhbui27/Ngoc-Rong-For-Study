@@ -488,14 +488,21 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
 
     private static class ScriptedBroly extends Broly {
         long now = 10_000L;
+        Boolean forcedSuperOnLeave = false;
+        Integer forcedSuperType = BossFactory.SUPER_BROLY;
         ScriptedBroly() { super(); }
         ScriptedBroly(int fixedMapId) { super(fixedMapId); }
         @Override protected long currentBossTimeMillis() { return now; }
         @Override protected long getTransformDelayMillis() { return 0L; }
+        @Override protected boolean shouldTransformToSuperOnLeave(int hpMax) {
+            return forcedSuperOnLeave != null ? forcedSuperOnLeave : super.shouldTransformToSuperOnLeave(hpMax);
+        }
+        @Override protected int selectSuperBrolyType() {
+            return forcedSuperType != null ? forcedSuperType : super.selectSuperBrolyType();
+        }
         void triggerTransform(int nextType, int inheritedHp) { applySuperBrolyTransform(nextType, inheritedHp); }
         void triggerAngryCheck() { brolyAngry(); }
         int hitForResetPoint(int damage, Player att) { return handleDamageForSpecialBoss(damage, att); }
-        boolean canAdvance() { return canAdvancePhase(); }
         boolean notLastPhase() { return isNotLastTypeBoss(); }
         boolean announcesLocation() { return shouldAnnounceLocation(); }
         int restSeconds() { return secondTimeRestToNextTimeAppear; }
@@ -574,10 +581,10 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         boss.location.x = 200;
         boss.location.y = 200;
 
-        boss.nPoint.hpMax = 1_499_999;
-        assertFalse(boss.canAdvance());
-        boss.nPoint.hpMax = 5_000_000;
-        assertTrue(boss.canAdvance());
+        assertEquals(5, Broly.getSuperSpawnRatePercent(100_000));
+        assertEquals(20, Broly.getSuperSpawnRatePercent(500_000));
+        assertEquals(50, Broly.getSuperSpawnRatePercent(1_000_000));
+        assertEquals(100, Broly.getSuperSpawnRatePercent(1_500_000));
 
         boss.triggerTransform(BossFactory.SUPER_BROLY, 5_000_000);
         assertEquals(BossFactory.SUPER_BROLY, boss.bossType);
@@ -594,6 +601,64 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         boss.rewards(winner);
         assertNotNull(winner.pet);
         assertEquals(Broly.SUPER_BROLY_PET_POWER, winner.pet.nPoint.power);
+    }
+
+    @Test public void brolyLeaveAfterThirtyMinutesOrDeathTransformsOneToOneIntoSuperInAnotherRandomZone() {
+        Map map = new Map(ConstMap.NAM_KAME, "Nam Kame", (byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0,
+                new int[60][80], new int[]{0}, 6, false, 256, new ArrayList<>(), new ArrayList<>());
+        map.npcs = new ArrayList<>();
+        Manager.MAPS.add(map);
+
+        int bossCountBefore = BossManager.BOSSES_IN_GAME.size();
+        ScriptedBroly broly = new ScriptedBroly(ConstMap.NAM_KAME);
+        broly.now = 1_000_000L;
+        broly.startImmediately();
+        broly.update(); // JUST_JOIN_MAP -> joins a random zone of NAM_KAME
+        assertNotNull(broly.zone);
+        int oldZoneId = broly.zone.zoneId;
+        broly.nPoint.hpMax = 80_000; // untouched Broly (< 500k -> 5% rate)
+        broly.forcedSuperOnLeave = true;
+        broly.forcedSuperType = BossFactory.SUPER_BROLY;
+        broly.changeToAttack();
+
+        // Untouched for 30 minutes -> leaves map and transforms 1-to-1 into Super Broly
+        broly.timeAppear = broly.TIME_RESEND_LOCATION;
+        broly.now = 1_000_000L + Boss.DEFAULT_LIVE_TIME_MS;
+        broly.update(); // expireAndDespawn() -> RESPAWN
+        assertNull(broly.zone);
+        broly.update(); // respawn() as SUPER_BROLY -> startImmediately() -> JUST_JOIN_MAP
+        assertEquals(BossFactory.SUPER_BROLY, broly.bossType);
+        assertEquals(0, broly.restSeconds());
+        assertEquals(0, broly.timeAppear);
+        assertTrue(broly.nPoint.hpMax >= Broly.MIN_SUPER_HP && broly.nPoint.hpMax <= Broly.MAX_HP);
+        broly.update(); // JUST_JOIN_MAP -> joins another random zone of NAM_KAME with companion pet
+        assertNotNull(broly.zone);
+        assertEquals(ConstMap.NAM_KAME, broly.zone.map.mapId);
+        assertNotEquals("Super Broly should spawn in a different zone when available", oldZoneId, broly.zone.zoneId);
+        assertNotNull(broly.pet);
+        assertSame(broly.zone, broly.pet.zone);
+        assertEquals(Broly.SUPER_BROLY_PET_POWER, broly.pet.nPoint.power);
+        // Strictly 1-to-1: no extra boss spawned in BossManager
+        assertEquals(bossCountBefore + 1, BossManager.BOSSES_IN_GAME.size());
+
+        // When this Super Broly expires after 30 min, it returns to normal Broly with 30-min rest
+        broly.changeToAttack();
+        broly.now += Boss.DEFAULT_LIVE_TIME_MS;
+        broly.update(); // expireAndDespawn()
+        broly.update(); // respawn() back to BROLY
+        assertEquals(BossFactory.BROLY, broly.bossType);
+        assertEquals(1800, broly.restSeconds());
+
+        // Killed at >= 1.5M HP -> 100% Super Broly inheriting kicked HP in another random zone
+        broly.forcedSuperOnLeave = null; // use real probability (100% at >= 1.5M)
+        broly.forcedSuperType = BossFactory.SUPER_BROLY;
+        broly.zone = map.zones.get(0);
+        broly.nPoint.hpMax = 6_000_000;
+        broly.die();
+        broly.respawn();
+        assertEquals(BossFactory.SUPER_BROLY, broly.bossType);
+        assertEquals(6_000_000, broly.nPoint.hpMax);
+        assertEquals(0, broly.restSeconds());
     }
 
     @Test public void brolyTransformToSuperBrolyRedJoinsCompanionAndGrantsFifteenMillionPet() {
