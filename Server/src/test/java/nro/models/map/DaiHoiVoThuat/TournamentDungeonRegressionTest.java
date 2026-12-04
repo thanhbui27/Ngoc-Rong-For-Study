@@ -486,13 +486,256 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         boss.respawn(); assertEquals(BossFactory.BROLY, boss.bossType); assertTrue(boss.name.startsWith("Broly "));
     }
 
-    @Test public void brolyLoveGrantsNormalPetAtOnePointFiveMillionPowerOnlyOnce() {
+    private static class ScriptedBroly extends Broly {
+        long now = 10_000L;
+        ScriptedBroly() { super(); }
+        ScriptedBroly(int fixedMapId) { super(fixedMapId); }
+        @Override protected long currentBossTimeMillis() { return now; }
+        @Override protected long getTransformDelayMillis() { return 0L; }
+        void triggerTransform(int nextType, int inheritedHp) { applySuperBrolyTransform(nextType, inheritedHp); }
+        void triggerAngryCheck() { brolyAngry(); }
+        int hitForResetPoint(int damage, Player att) { return handleDamageForSpecialBoss(damage, att); }
+        boolean canAdvance() { return canAdvancePhase(); }
+        boolean notLastPhase() { return isNotLastTypeBoss(); }
+        boolean announcesLocation() { return shouldAnnounceLocation(); }
+        int restSeconds() { return secondTimeRestToNextTimeAppear; }
+        void markJoined(long at) { lastTimeJoinMap = at; }
+    }
+
+    @Test public void worldBossAutoDespawnsAfterLifetimeAndSchedulesRespawnWhileOfflineBossDoesNot() {
+        Zone arena = zone(0);
+        ScriptedBroly superBoss = new ScriptedBroly(0);
+        superBoss.now = 1_000_000L;
+        superBoss.zone = arena;
+        superBoss.triggerTransform(BossFactory.SUPER_BROLY, 4_000_000);
+        superBoss.changeToAttack();
+        Pet companion = superBoss.pet;
+        assertNotNull(companion);
+        assertSame(arena, companion.zone);
+
+        superBoss.now = 1_000_000L + Boss.DEFAULT_LIVE_TIME_MS - 1;
+        superBoss.update();
+        assertNotNull(superBoss.zone);
+        assertFalse(superBoss.isDie());
+
+        superBoss.now = 1_000_000L + Boss.DEFAULT_LIVE_TIME_MS;
+        superBoss.update();
+        assertNull(superBoss.zone);
+        assertNull(superBoss.pet);
+        assertNull(companion.zone);
+        assertTrue(superBoss.isDie());
+
+        // Next update respawns into Broly while keeping 30-minute rest timer
+        superBoss.update();
+        assertEquals(BossFactory.BROLY, superBoss.bossType);
+        assertEquals(1800, superBoss.restSeconds());
+
+        // Offline map boss must not auto-despawn on world timer
+        Map offlineMap = new Map(199, "Offline", (byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0,
+                new int[60][80], new int[]{0}, 1, true, 256, new ArrayList<>(), new ArrayList<>());
+        offlineMap.npcs = new ArrayList<>();
+        Manager.MAPS.add(offlineMap);
+        ScriptedBroly offlineBoss = new ScriptedBroly(199);
+        offlineBoss.now = 1_000_000L;
+        offlineBoss.zone = offlineMap.zones.get(0);
+        offlineBoss.markJoined(1_000_000L);
+        offlineBoss.changeToAttack();
+        offlineBoss.now = 1_000_000L + Boss.DEFAULT_LIVE_TIME_MS + 60_000L;
+        offlineBoss.update();
+        assertSame(offlineMap.zones.get(0), offlineBoss.zone);
+        assertFalse(offlineBoss.isDie());
+    }
+
+    @Test public void brolyPinnedToMapSpreadsFiveInstancesAcrossDistinctRandomZonesAndOnlyAnnouncesSuperForm() {
+        Map map = new Map(ConstMap.DAO_BULONG, "Dao Bulong", (byte) 0, (byte) 0, (byte) 0, (byte) 0, (byte) 0,
+                new int[60][80], new int[]{0}, 8, false, 256, new ArrayList<>(), new ArrayList<>());
+        map.npcs = new ArrayList<>();
+        Manager.MAPS.add(map);
+        java.util.Set<Integer> usedZoneIds = new java.util.HashSet<>();
+        for (int i = 0; i < BossFactory.BROLY_PER_MAP; i++) {
+            ScriptedBroly broly = new ScriptedBroly(ConstMap.DAO_BULONG);
+            assertFalse(broly.announcesLocation());
+            broly.joinMap();
+            assertNotNull(broly.zone);
+            assertEquals(ConstMap.DAO_BULONG, broly.zone.map.mapId);
+            assertTrue("Expected distinct zone for each Broly on same map", usedZoneIds.add(broly.zone.zoneId));
+        }
+        assertEquals(5, usedZoneIds.size());
+        ScriptedBroly transformed = new ScriptedBroly(ConstMap.DAO_BULONG);
+        transformed.zone = map.zones.get(0);
+        transformed.triggerTransform(BossFactory.SUPER_BROLY, 3_000_000);
+        assertTrue(transformed.announcesLocation());
+    }
+
+    @Test public void brolyTransformToSuperBrolyInheritsOfficialHpJoinsCompanionAndGrantsVipPet() {
+        Zone arena = zone(0);
+        ScriptedBroly boss = new ScriptedBroly();
+        boss.zone = arena;
+        boss.location.x = 200;
+        boss.location.y = 200;
+
+        boss.nPoint.hpMax = 1_499_999;
+        assertFalse(boss.canAdvance());
+        boss.nPoint.hpMax = 5_000_000;
+        assertTrue(boss.canAdvance());
+
+        boss.triggerTransform(BossFactory.SUPER_BROLY, 5_000_000);
+        assertEquals(BossFactory.SUPER_BROLY, boss.bossType);
+        assertEquals(5_000_000, boss.nPoint.hpMax);
+        assertEquals(5_000_000, boss.nPoint.hp);
+        assertEquals(5_000_000 / 25, boss.nPoint.dame);
+        assertFalse(boss.notLastPhase());
+        assertNotNull(boss.pet);
+        assertSame(arena, boss.pet.zone);
+        assertEquals(Pet.FOLLOW, boss.pet.status);
+        assertEquals(Broly.SUPER_BROLY_PET_POWER, boss.pet.nPoint.power);
+
+        Player winner = player(10, arena, null); winner.isBoss = false;
+        boss.rewards(winner);
+        assertNotNull(winner.pet);
+        assertEquals(Broly.SUPER_BROLY_PET_POWER, winner.pet.nPoint.power);
+    }
+
+    @Test public void brolyTransformToSuperBrolyRedJoinsCompanionAndGrantsFifteenMillionPet() {
+        Zone arena = zone(0);
+        ScriptedBroly boss = new ScriptedBroly();
+        boss.zone = arena;
+        boss.location.x = 250;
+        boss.location.y = 200;
+
+        boss.triggerTransform(BossFactory.SUPER_BROLY_RED, 8_000_000);
+        assertEquals(BossFactory.SUPER_BROLY_RED, boss.bossType);
+        assertEquals(BossData.SUPER_BROLY_RED.hp[0][0], boss.nPoint.hpMax);
+        assertFalse(boss.notLastPhase());
+        assertNotNull(boss.pet);
+        assertSame(arena, boss.pet.zone);
+        assertEquals(Pet.FOLLOW, boss.pet.status);
+        assertEquals(Broly.SUPER_BROLY_RED_PET_POWER, boss.pet.nPoint.power);
+
+        Player winner = player(11, arena, null); winner.isBoss = false;
+        boss.rewards(winner);
+        assertNotNull(winner.pet);
+        assertEquals(Broly.SUPER_BROLY_RED_PET_POWER, winner.pet.nPoint.power);
+    }
+
+    @Test public void superBrolyDeathPreservesThirtyMinuteRestWhileNormalBrolyRespawnsImmediately() {
+        Zone arena = zone(0);
+        ScriptedBroly superBoss = new ScriptedBroly();
+        superBoss.zone = arena;
+        superBoss.triggerTransform(BossFactory.SUPER_BROLY, 3_000_000);
+        superBoss.die();
+        superBoss.respawn();
+        assertEquals(BossFactory.BROLY, superBoss.bossType);
+        assertEquals(1800, superBoss.restSeconds());
+
+        ScriptedBroly redBoss = new ScriptedBroly();
+        redBoss.zone = arena;
+        redBoss.triggerTransform(BossFactory.SUPER_BROLY_RED, 3_000_000);
+        redBoss.die();
+        redBoss.respawn();
+        assertEquals(BossFactory.BROLY, redBoss.bossType);
+        assertEquals(1800, redBoss.restSeconds());
+
+        ScriptedBroly normalBoss = new ScriptedBroly();
+        normalBoss.zone = arena;
+        normalBoss.nPoint.hpMax = 500_000;
+        normalBoss.die();
+        normalBoss.respawn();
+        assertEquals(BossFactory.BROLY, normalBoss.bossType);
+        assertEquals(0, normalBoss.restSeconds());
+    }
+
+    @Test public void brolyAngryTracksProximityPerPlayerWithoutFarPlayerResettingTimer() {
+        Zone arena = zone(0);
+        ScriptedBroly boss = new ScriptedBroly();
+        boss.zone = arena;
+        boss.location.x = 200;
+        boss.location.y = 200;
+
+        Player nearPlayer = player(1, arena, null); nearPlayer.isBoss = false;
+        nearPlayer.location.x = 230; nearPlayer.location.y = 200;
+        Player farPlayer = player(2, arena, null); farPlayer.isBoss = false;
+        farPlayer.location.x = 700; farPlayer.location.y = 200;
+        arena.addPlayer(nearPlayer);
+        arena.addPlayer(farPlayer);
+
+        boss.now = 10_000L;
+        boss.triggerAngryCheck();
+        assertNull(boss.getPlayerAttack());
+        assertFalse(boss.effectSkill.isCharging);
+
+        boss.now = 13_000L;
+        boss.triggerAngryCheck();
+        assertNull(boss.getPlayerAttack());
+        assertFalse(boss.effectSkill.isCharging);
+
+        boss.now = 15_000L;
+        boss.triggerAngryCheck();
+        assertSame(nearPlayer, boss.getPlayerAttack());
+        assertFalse(boss.effectSkill.isCharging);
+    }
+
+    @Test public void leaderTimeoutCleansUpMinionsAndEvolvedChainTimeoutWakesRootWithoutAdvancing() throws Exception {
+        Zone arena = zone(0);
+        Field lastJoin = Boss.class.getDeclaredField("lastTimeJoinMap");
+        lastJoin.setAccessible(true);
+
+        Boss android20 = BossFactory.createBoss(BossFactory.ANDROID_20);
+        Boss android19 = BossFactory.createBoss(BossFactory.ANDROID_19);
+        android20.zone = arena;
+        android19.zone = arena;
+        arena.addPlayer(android20);
+        arena.addPlayer(android19);
+        android20.changeToAttack();
+        lastJoin.setLong(android20, System.currentTimeMillis() - Boss.DEFAULT_LIVE_TIME_MS - 1_000L);
+        android20.update();
+        assertNull(android20.zone);
+        assertNull(android19.zone);
+        assertNull(BossManager.gI().getBossById(BossFactory.ANDROID_19));
+        assertNotNull(BossManager.gI().getBossById(BossFactory.ANDROID_20));
+
+        Boss fide1 = BossFactory.createBoss(BossFactory.FIDE_DAI_CA_1);
+        fide1.setJustRestToFuture();
+        long farFutureRest = fide1.lastTimeRest;
+        Boss fide2 = BossFactory.createBoss(BossFactory.FIDE_DAI_CA_2);
+        fide2.zone = arena;
+        arena.addPlayer(fide2);
+        fide2.changeToAttack();
+        lastJoin.setLong(fide2, System.currentTimeMillis() - Boss.DEFAULT_LIVE_TIME_MS - 1_000L);
+        fide2.update();
+        assertNull(fide2.zone);
+        assertNull(BossManager.gI().getBossById(BossFactory.FIDE_DAI_CA_2));
+        assertNull(BossManager.gI().getBossById(BossFactory.FIDE_DAI_CA_3));
+        assertTrue("Expected chain root Fide 1 to wake up from far-future rest", fide1.lastTimeRest < farFutureRest);
+    }
+
+    @Test public void brolyResetPointGrowsWithinFixedBoundsAndCapsAtSixteenMillion() {
+        ScriptedBroly boss = new ScriptedBroly();
+        boss.zone = zone(0);
+        boss.nPoint.hpMax = 1_000_000;
+        boss.nPoint.hp = 600_000;
+        for (int i = 0; i < 40; i++) {
+            boss.hitForResetPoint(1, null);
+        }
+        assertTrue("Expected mid-HP growth in [14%, 17%], got " + boss.nPoint.hpMax,
+                boss.nPoint.hpMax >= 1_140_000 && boss.nPoint.hpMax <= 1_170_000);
+
+        boss.nPoint.hpMax = 15_500_000;
+        boss.nPoint.hp = 5_000_000;
+        for (int i = 0; i < 40; i++) {
+            boss.hitForResetPoint(1, null);
+        }
+        assertEquals(Broly.MAX_HP, boss.nPoint.hpMax);
+        assertEquals(Broly.MAX_HP / 25, boss.nPoint.dame);
+    }
+
+    @Test public void brolyLoveGrantsNormalPetAtFifteenMillionPowerOnlyOnce() {
         SuperBroly boss = new LoveBoss(); Player winner = player(1, zone(0), null); winner.isBoss = false;
         boss.rewards(winner);
-        assertNotNull(winner.pet); assertEquals(1_500_000, winner.pet.nPoint.power);
+        assertNotNull(winner.pet); assertEquals(15_000_000, winner.pet.nPoint.power);
         assertFalse(winner.pet.isMabu); assertSame(winner, winner.pet.master);
         Pet granted = winner.pet; boss.rewards(winner); assertSame(granted, winner.pet);
-        granted.nPoint.power = 2_000_000; boss.rewards(winner); assertEquals(2_000_000, winner.pet.nPoint.power);
+        granted.nPoint.power = 20_000_000; boss.rewards(winner); assertEquals(20_000_000, winner.pet.nPoint.power);
     }
 
     @Test public void brolyLoveRejectsInvalidWinnersAndPetKillsKeepMastersExistingPet() {
@@ -505,10 +748,23 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         assertTrue(boss.isDie()); assertSame(pet, master.pet); assertNull(pet.pet);
     }
 
+    @Test public void startImmediatelySpawnsBossOnFirstTickWithoutWaitingInitialRest() {
+        LoveBoss boss = new LoveBoss();
+        assertNull(boss.zone);
+        boss.update(); // JUST_RESPAWN -> REST
+        boss.update(); // still waiting 30-minute rest cooldown
+        assertNull(boss.zone);
+
+        boss.startImmediately();
+        boss.update(); // JUST_JOIN_MAP -> joins immediately
+        assertNotNull(boss.zone);
+        assertSame(zone(0), boss.zone);
+    }
+
     @Test public void brolyLoveCompanionFollowsAndIsRemovedBeforeNextSpawn() throws Exception {
         LoveBoss boss = new LoveBoss(); boss.joinMap(); Pet companion = boss.pet;
         assertNotNull(companion); assertSame(boss, companion.master); assertSame(boss.zone, companion.zone);
-        assertEquals(Pet.FOLLOW, companion.status); assertEquals(1_500_000, companion.nPoint.power);
+        assertEquals(Pet.FOLLOW, companion.status); assertEquals(15_000_000, companion.nPoint.power);
         boss.target(companion); assertNull(boss.getPlayerAttack()); assertNull(boss.getPlayerAttack());
         int x = boss.location.x < 500 ? 1000 : 100;
         nro.services.PlayerService.gI().playerMove(boss, x, boss.location.y);

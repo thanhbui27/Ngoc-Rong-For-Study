@@ -458,6 +458,19 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
         select(p, Skill.DRAGON, 1); assertTrue(skills.useSkill(p, target, null, null));
         assertEquals(Integer.MAX_VALUE - 500000000, p.nPoint.hp);
     }
+    @Test public void shieldedDefenderTakesOneDamageButStillReflectsPreShieldDamage() {
+        Player attacker = player(), defender = player(); defender.typePk = ConstPlayer.PK_ALL;
+        attacker.nPoint.hp = attacker.nPoint.hpMax = 500_000;
+        defender.nPoint.hp = defender.nPoint.hpMax = 200_000;
+        defender.effectSkill.isShielding = true;
+        defender.nPoint.tlPST = 50;
+        ((FixedPoints)attacker.nPoint).damage = 100_000;
+        select(attacker, Skill.DRAGON, 1);
+        assertTrue(skills.useSkill(attacker, defender, null, null));
+        assertEquals(199_999, defender.nPoint.hp);
+        assertTrue(defender.effectSkill.isShielding);
+        assertEquals(450_000, attacker.nPoint.hp);
+    }
     @Test public void injuryReportsOnlyHpActuallyLostAndDeathOccursOnce() {
         CombatPlayer p = player(); assertEquals(1000, p.injured(null, Integer.MAX_VALUE, true, false));
         assertEquals(0, p.injured(null, 100, true, false)); assertEquals(1, p.deaths);

@@ -580,6 +580,9 @@ public class SkillService {
         int percentPST = plTarget.nPoint.tlPST;
         if (percentPST > 0 && dame > 0 && !plAtt.isDie()) {
             int damePST = (int) Math.min(Integer.MAX_VALUE, (long) dame * percentPST / 100);
+            if (damePST <= 0) {
+                return;
+            }
             Message msg;
             try {
                 msg = new Message(56);
@@ -637,11 +640,22 @@ public class SkillService {
         if (plInjure.isBoss && attackDamage > 0) {
             attackDamage = plAtt.nPoint.applyChampaBossDamage(attackDamage);
         }
+        boolean shieldedBeforeHit = plInjure.effectSkill != null && plInjure.effectSkill.isShielding;
         int hpBefore = plInjure.nPoint.hp;
+        int hpMaxBefore = plInjure.nPoint.hpMax;
         int dameHit = attackDamage > 0 ? plInjure.injured(plAtt, attackDamage, false, false) : 0;
         // Some boss overrides report requested damage rather than remaining HP.
         dameHit = Math.max(0, Math.min(hpBefore, dameHit));
-        phanSatThuong(plAtt, plInjure, dameHit);
+        int pstDamage = dameHit;
+        if (shieldedBeforeHit && dameHit > 0 && attackDamage > dameHit) {
+            int rawIncoming = plInjure.isBoss ? attackDamage / 2 : attackDamage;
+            int preShieldDamage = plInjure.nPoint.subDameInjureWithDeff(rawIncoming, plAtt);
+            if (plInjure.nPoint.tlGiamst > 0) {
+                preShieldDamage -= plInjure.nPoint.calPercent(preShieldDamage, Math.min(100, plInjure.nPoint.tlGiamst));
+            }
+            pstDamage = Math.max(dameHit, Math.min(Math.max(hpBefore, hpMaxBefore), preShieldDamage));
+        }
+        phanSatThuong(plAtt, plInjure, pstDamage);
         hutHPMP(plAtt, dameHit, false);
         Message msg;
         try {

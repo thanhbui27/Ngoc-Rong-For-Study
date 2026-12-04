@@ -7,7 +7,13 @@ import nro.consts.ConstPlayer;
 import nro.consts.ConstRatio;
 import nro.event.Event;
 import nro.lib.RandomCollection;
+import nro.models.boss.VoDaiSinhTu.BossVoDaiSinhTu;
+import nro.models.boss.boss_ban_do_kho_bau.BossBanDoKhoBau;
+import nro.models.boss.boss_doanh_trai.BossDoanhTrai;
+import nro.models.boss.boss_khi_gas_huy_diet.BossKhiGasHuyDiet;
 import nro.models.boss.cdrd.CBoss;
+import nro.models.boss.dhvt.BossDHVT;
+import nro.models.boss.event.EscortedBoss;
 import nro.models.boss.iboss.BossInterface;
 import nro.models.boss.mabu_war.BossMabuWar;
 import nro.models.boss.nappa.Kuku;
@@ -106,8 +112,11 @@ public abstract class Boss extends Player implements BossInterface {
     protected int TIME_LV_UP = 1000;
     protected boolean joinMapIdle;
 
+    public static final long DEFAULT_LIVE_TIME_MS = 30L * 60_000L;
+
     public int timeAppear = 0;
     public long lastTimeUpdate;
+    protected long lastTimeJoinMap;
     public int TIME_RESEND_LOCATION = 15;
     protected List<Integer> typeBosses;
     protected volatile boolean canUpLevel;
@@ -143,6 +152,10 @@ public abstract class Boss extends Player implements BossInterface {
     }
 
     public Boss(HashMap<Integer, BossData> map) {
+        this(map, true);
+    }
+
+    protected Boss(HashMap<Integer, BossData> map, boolean registerImmediately) {
         super();
         this.id = BossManager.gI().nextBossId();
         this.nextLevel = map;
@@ -154,7 +167,9 @@ public abstract class Boss extends Player implements BossInterface {
         this.isBoss = true;
         this.canUpdate = true;
         this.initTalk();
-        initBoss();
+        if (registerImmediately) {
+            initBoss();
+        }
     }
 
     public final void initBoss() {
@@ -265,6 +280,14 @@ public abstract class Boss extends Player implements BossInterface {
     public void update() {
         super.update();
         try {
+            if ((this.status == ATTACK || this.status == IDLE || this.status == TALK_BEFORE)
+                    && !this.canUpLevel && !this.phaseChangeScheduled
+                    && this.lastTimeJoinMap > 0
+                    && shouldAutoDespawn()
+                    && currentBossTimeMillis() - this.lastTimeJoinMap >= getLiveTimeMillis()) {
+                expireAndDespawn();
+                return;
+            }
             if (!this.effectSkill.isHaveEffectSkill()
                     && !this.effectSkill.isCharging) {
                 this.immortalMp();
@@ -281,6 +304,7 @@ public abstract class Boss extends Player implements BossInterface {
                     case JUST_JOIN_MAP -> {
                         joinMap();
                         if (this.zone != null) {
+                            this.lastTimeJoinMap = currentBossTimeMillis();
                             changeStatus(TALK_BEFORE);
                         }
                     }
@@ -327,7 +351,7 @@ public abstract class Boss extends Player implements BossInterface {
             }
             if (Util.canDoWithTime(lastTimeUpdate, 60000)) {
                 if (timeAppear >= TIME_RESEND_LOCATION) {
-                    if (this.zone != null && !MapService.gI().isMapBanDoKhoBau(this.zone.map.mapId)
+                    if (shouldAnnounceLocation() && this.zone != null && !MapService.gI().isMapBanDoKhoBau(this.zone.map.mapId)
                             && !MapService.gI().isMapDoanhTrai(this.zone.map.mapId) && !(this instanceof BossMabuWar)
                             && !(this instanceof Boss_ThanMeo) && !(this instanceof Boss_Yanjiro)) {
                         ServerNotify.gI().notify("Boss " + this.name + " vừa xuất hiện tại " + this.zone.map.mapName);
@@ -426,6 +450,7 @@ public abstract class Boss extends Player implements BossInterface {
             PlayerService.gI().hoiPhuc(this, this.nPoint.hpMax, 0);
             Service.getInstance().sendPlayerInfo(this);
             EffectSkillService.gI().sendEffectStopCharge(this);
+            this.lastTimeJoinMap = currentBossTimeMillis();
             this.changeToAttack();
         } catch (InterruptedException e) {
         }
@@ -507,8 +532,90 @@ public abstract class Boss extends Player implements BossInterface {
 
     @Override
     public void die() {
+        this.lastTimeJoinMap = 0L;
         setJustRest();
         changeStatus(DIE);
+    }
+
+    protected long currentBossTimeMillis() {
+        return System.currentTimeMillis();
+    }
+
+    protected long getLiveTimeMillis() {
+        return DEFAULT_LIVE_TIME_MS;
+    }
+
+    protected boolean shouldAutoDespawn() {
+        if (this.zone == null || this.zone.map == null) {
+            return false;
+        }
+        if (this.zone.map.isMapOffline || this.zone.map.type != ConstMap.MAP_NORMAL) {
+            return false;
+        }
+        return !(this instanceof CBoss)
+                && !(this instanceof BossMabuWar)
+                && !(this instanceof BossDHVT)
+                && !(this instanceof BossVoDaiSinhTu)
+                && !(this instanceof EscortedBoss)
+                && !(this instanceof BossDoanhTrai)
+                && !(this instanceof BossBanDoKhoBau)
+                && !(this instanceof BossKhiGasHuyDiet)
+                && !(this instanceof Boss_ThanMeo)
+                && !(this instanceof Boss_Yanjiro);
+    }
+
+    protected void expireAndDespawn() {
+        this.lastTimeJoinMap = 0L;
+        this.nPoint.setHp(0);
+        if (this.pet != null) {
+            this.pet.dispose();
+            this.pet = null;
+        }
+        MapService.gI().exitMap(this);
+
+        int[] minionIds = BossFactory.getMinionBossIdsForLeader((int) this.id);
+        for (int minionId : minionIds) {
+            for (Boss b : BossManager.BOSSES_IN_GAME.toArray(new Boss[0])) {
+                if (b != null && b != this && b.id == minionId) {
+                    b.disposeExpiredTransient();
+                }
+            }
+        }
+
+        int chainRootId = BossFactory.getChainRootBossId((int) this.id);
+        if (chainRootId != 0) {
+            Boss root = BossManager.gI().getBossById(chainRootId);
+            if (root != null) {
+                root.setJustRest();
+            } else {
+                Boss freshRoot = BossFactory.createBoss(chainRootId);
+                if (freshRoot != null) {
+                    freshRoot.setJustRest();
+                }
+            }
+            disposeExpiredTransient();
+            return;
+        }
+
+        if (BossFactory.isTransientMinionBoss((int) this.id)) {
+            disposeExpiredTransient();
+            return;
+        }
+
+        this.setJustRest();
+        this.changeStatus(RESPAWN);
+    }
+
+    protected final void disposeExpiredTransient() {
+        this.lastTimeJoinMap = 0L;
+        this.nPoint.setHp(0);
+        if (this.pet != null) {
+            this.pet.dispose();
+            this.pet = null;
+        }
+        MapService.gI().exitMap(this);
+        BossManager.BOSSES_IN_GAME.remove(this);
+        super.dispose();
     }
 
     @Override
@@ -648,8 +755,14 @@ public abstract class Boss extends Player implements BossInterface {
         changingBoss();
     }
 
+    protected boolean shouldAnnounceLocation() {
+        return true;
+    }
+
     protected void annouceBoss() {
-        ServerNotify.gI().notify("Boss " + this.name + " vừa xuất hiện tại " + this.zone.map.mapName);
+        if (this.zone != null && this.zone.map != null) {
+            ServerNotify.gI().notify("Boss " + this.name + " vừa xuất hiện tại " + this.zone.map.mapName);
+        }
     }
 
     protected void changingBoss() {
@@ -672,6 +785,7 @@ public abstract class Boss extends Player implements BossInterface {
 
     @Override
     public void respawn() {
+        this.lastTimeJoinMap = 0L;
         this.init();
         this.indexTalkBefore = 0;
         this.indexTalkAfter = 0;
@@ -869,6 +983,13 @@ public abstract class Boss extends Player implements BossInterface {
 
     public void setJustRest() {
         this.lastTimeRest = System.currentTimeMillis();
+    }
+
+    public void startImmediately() {
+        this.lastTimeRest = 0L;
+        if (this.status == JUST_RESPAWN || this.status == REST) {
+            this.changeStatus(JUST_JOIN_MAP);
+        }
     }
 
     public void setJustRestToFuture() {

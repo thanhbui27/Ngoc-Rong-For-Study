@@ -235,6 +235,48 @@ public class BossFactory {
                 || id == CHIEN_BINH_3 || id == CHIEN_BINH_4 || id == CHIEN_BINH_5 || id == CHIEN_BINH_6);
     }
 
+    public static final int BROLY_PER_MAP = 5;
+
+    private static final int[] EMPTY_BOSS_IDS = new int[0];
+
+    public static int[] getMinionBossIdsForLeader(int leaderId) {
+        return switch (leaderId) {
+            case ANDROID_20 -> new int[] { ANDROID_19 };
+            case ANDROID_13 -> new int[] { ANDROID_14, ANDROID_15 };
+            case KINGKONG -> new int[] { POC, PIC };
+            case TIEU_DOI_TRUONG -> new int[] { SO1, SO2, SO3, SO4 };
+            case TIEU_DOI_TRUONGNAMEK -> new int[] { SO1NAMEK, SO2NAMEK, SO3NAMEK, SO4NAMEK };
+            case SIEU_BO_HUNG -> new int[] { XEN_CON_6 };
+            case XEN_BO_HUNG -> new int[] { XEN_CON };
+            case THIENSU -> new int[] { HUYDIET };
+            case WHIS -> new int[] { BILL };
+            case SUPERBOJACK -> new int[] { BIDO, BOJACK, BUJIN, KOGU, ZANGYA };
+            default -> EMPTY_BOSS_IDS;
+        };
+    }
+
+    public static boolean isTransientMinionBoss(int bossId) {
+        return switch (bossId) {
+            case ANDROID_19, ANDROID_14, ANDROID_15, POC, PIC,
+                    SO1, SO2, SO3, SO4, SO1NAMEK, SO2NAMEK, SO3NAMEK, SO4NAMEK,
+                    XEN_CON, XEN_CON_6, HUYDIET, BILL,
+                    BIDO, BOJACK, BUJIN, KOGU, ZANGYA -> true;
+            default -> false;
+        };
+    }
+
+    public static int getChainRootBossId(int bossId) {
+        return switch (bossId) {
+            case FIDE_DAI_CA_2, FIDE_DAI_CA_3 -> FIDE_DAI_CA_1;
+            case XEN_BO_HUNG_2, XEN_BO_HUNG_HOAN_THIEN -> XEN_BO_HUNG_1;
+            case SUPERBLACKGOKU -> BLACKGOKU;
+            case CHILL2 -> CHILL;
+            case COOLER2 -> COOLER;
+            case CUMBER2 -> CUMBER;
+            default -> 0;
+        };
+    }
+
     public static void initBoss() {
         new Thread(() -> {
             int[] bossIds = {
@@ -242,13 +284,25 @@ public class BossFactory {
                     XEN_CON_1, XEN_CON_2, XEN_CON_3, XEN_CON_4, XEN_CON_5,
                     BLACKGOKU, CHILL, COOLER, KUKU, MAP_DAU_DINH, RAMBO,
                     TIEU_DOI_TRUONG, TIEU_DOI_TRUONGNAMEK, FIDE_DAI_CA_1,
-                    ANDROID_20, ANDROID_13, KINGKONG, CUMBER, SUPER_BROLY_RED
+                    ANDROID_20, ANDROID_13, KINGKONG, CUMBER
             };
             for (int bossId : bossIds) {
                 try {
-                    createBoss(bossId);
+                    Boss boss = createBoss(bossId);
+                    if (boss != null) {
+                        boss.startImmediately();
+                    }
                 } catch (Exception e) {
                     logger.error("Err initboss " + bossId, e);
+                }
+            }
+            for (short mapId : BossData.BROLY.get(BROLY).mapJoin) {
+                for (int i = 0; i < BROLY_PER_MAP; i++) {
+                    try {
+                        new Broly((int) mapId).startImmediately();
+                    } catch (Exception e) {
+                        logger.error("Err initboss BROLY map " + mapId, e);
+                    }
                 }
             }
         }).start();

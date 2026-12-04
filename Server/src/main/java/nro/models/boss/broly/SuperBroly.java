@@ -25,7 +25,7 @@ public class SuperBroly extends Boss {
         ChangeMapService.gI().changeMap(this, this.zone, x, this.zone.map.yPhysicInTop(x, 0));
         if (this.pet == null) {
             PetService.gI().createNewPet(this, false, false, false, false, false, false);
-            this.pet.nPoint.power = 1_500_000;
+            this.pet.nPoint.power = Broly.SUPER_BROLY_RED_PET_POWER;
             this.pet.status = Pet.FOLLOW;
         }
         this.pet.joinMapMaster();
@@ -70,7 +70,7 @@ public class SuperBroly extends Boss {
         synchronized (pl) {
             if (pl.pet == null) {
                 PetService.gI().createNewPet(pl, false, false, false, false, false, false);
-                pl.pet.nPoint.power = 1_500_000;
+                pl.pet.nPoint.power = Broly.SUPER_BROLY_RED_PET_POWER;
             }
         }
     }

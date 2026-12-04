@@ -171,10 +171,10 @@ public class BossData {
                         put(BossFactory.SUPER_BROLY, new BossData(
                                         "Super Broly %1", // name
                                         ConstPlayer.XAYDA, // gender
-                                        Boss.DAME_NORMAL, // type dame
+                                        Boss.DAME_PERCENT_HP_HUND, // type dame
                                         Boss.HP_NORMAL, // type hp
-                                        300000, // dame
-                                        new int[][] { { 200000000, 500000000 } }, // hp
+                                        4, // dame (4% HP, scales with inherited HP)
+                                        new int[][] { { 1_500_000, 16_000_000 } }, // hp
                                         new short[] { 294, 295, 296 }, // outfit
                                         new short[] { 5, 6, 27, 28, 29, 30, 13, 10, 31, 32, 33, 34, 20, 19, 35, 36, 37,
                                                         38 }, // map join
@@ -217,7 +217,7 @@ public class BossData {
                                         { Skill.TAI_TAO_NANG_LUONG, 5, 25000 },
                                         { Skill.TAI_TAO_NANG_LUONG, 6, 30000 }, { Skill.TAI_TAO_NANG_LUONG, 7, 30000 }
                         },
-                        _5_PHUT);
+                        _30_PHUT);
         // --------------------------------------------------------------------------Boss
         // hải tặc
 

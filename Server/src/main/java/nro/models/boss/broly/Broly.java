@@ -1,44 +1,92 @@
 package nro.models.boss.broly;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import nro.consts.ConstRatio;
 import nro.models.boss.Boss;
 import nro.models.boss.BossData;
 import nro.models.boss.BossFactory;
 import nro.models.map.Zone;
+import nro.models.player.Pet;
 import nro.models.player.Player;
 import nro.models.skill.Skill;
 import nro.services.EffectSkillService;
+import nro.services.MapService;
+import nro.services.PetService;
+import nro.services.PlayerService;
 import nro.services.Service;
 import nro.services.SkillService;
 import nro.services.func.ChangeMapService;
 import nro.utils.SkillUtil;
 import nro.utils.Util;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
-import nro.models.player.Pet;
-import nro.services.PetService;
-import nro.services.PlayerService;
-import nro.utils.Log;
-import org.apache.commons.lang3.time.StopWatch;
-
 public class Broly extends Boss {
 
-    static final int MAX_HP = 50000000;
+    public static final int MIN_SUPER_HP = 1_500_000;
+    public static final int MAX_HP = 16_000_000;
+    public static final int SUPER_BROLY_RED_RATE_PERCENT = 20;
+    public static final long SUPER_BROLY_PET_POWER = 1_500_000L;
+    public static final long SUPER_BROLY_RED_PET_POWER = 15_000_000L;
 
-    private final Map angryPlayers;
+    private static final long ANGRY_PROXIMITY_MILLIS = 5_000L;
+    private static final int ANGRY_PROXIMITY_DISTANCE = 100;
+
+    private final Integer fixedMapId;
+    private final Map<Long, Long> nearbySince;
     private final List<Player> playersAttack;
     private boolean angry;
-    protected StopWatch stopWatch;
+    private boolean warningAuraActive;
+    private Integer pendingRespawnRestSeconds;
 
     public Broly() {
-        super(BossData.BROLY);
-        this.angryPlayers = new HashMap();
-        this.playersAttack = new ArrayList<>();
-        stopWatch = new StopWatch();
+        this(null);
+    }
+
+    public Broly(Integer fixedMapId) {
+        super(BossData.BROLY, false);
+        this.fixedMapId = fixedMapId;
+        this.nearbySince = new ConcurrentHashMap<>();
+        this.playersAttack = new CopyOnWriteArrayList<>();
+        initBoss();
+    }
+
+    @Override
+    protected boolean shouldAnnounceLocation() {
+        return this.bossType != BossFactory.BROLY;
+    }
+
+    public static int clampSuperBrolyHp(int hp) {
+        return Math.max(MIN_SUPER_HP, Math.min(MAX_HP, hp));
+    }
+
+    public static long getPetPowerForBossType(int bossType) {
+        if (bossType == BossFactory.SUPER_BROLY_RED) {
+            return SUPER_BROLY_RED_PET_POWER;
+        }
+        if (bossType == BossFactory.SUPER_BROLY) {
+            return SUPER_BROLY_PET_POWER;
+        }
+        return 0L;
+    }
+
+    protected long currentTimeMillis() {
+        return currentBossTimeMillis();
+    }
+
+    protected long getTransformDelayMillis() {
+        return 30_000L;
+    }
+
+    protected int selectSuperBrolyType() {
+        return Util.isTrue(SUPER_BROLY_RED_RATE_PERCENT, 100)
+                ? BossFactory.SUPER_BROLY_RED
+                : BossFactory.SUPER_BROLY;
     }
 
     @Override
@@ -51,7 +99,9 @@ public class Broly extends Boss {
         if (!canAttackWithTime(400)) {
             return;
         }
-        brolyAngry();
+        if (this.bossType == BossFactory.BROLY) {
+            brolyAngry();
+        }
         Player pl = getPlayerAttack();
         if (pl != null && pl.location != null) {
             if (useSpecialSkill()) {
@@ -84,87 +134,150 @@ public class Broly extends Boss {
         }
     }
 
-    private void brolyAngry() {
-        for (Player player : this.zone.getPlayers()) {
-            if (!stopWatch.isStarted()) {
-                stopWatch.start();
+    protected void brolyAngry() {
+        if (this.zone == null) {
+            return;
+        }
+        long now = currentTimeMillis();
+        Set<Long> stillNearby = new HashSet<>();
+        List<Player> playersInZone = new ArrayList<>(this.zone.getPlayers());
+        for (Player player : playersInZone) {
+            if (player == null || player == this || player == this.pet || player.isBoss || player.isMiniPet
+                    || player.isDie() || player.zone != this.zone
+                    || (player.effectSkin != null && player.effectSkin.isVoHinh)) {
+                continue;
             }
-            if (!playersAttack.contains(player)) {
+            if (playersAttack.contains(player)) {
+                continue;
+            }
+            if (Util.getDistance(this, player) <= ANGRY_PROXIMITY_DISTANCE) {
                 if (!angry) {
-                    handleNotAngryCase(player);
+                    handleNotAngryCase(player, now, stillNearby);
                 } else {
                     handleAngryCase(player);
                 }
             }
         }
+        nearbySince.keySet().retainAll(stillNearby);
+        if (warningAuraActive && (angry || nearbySince.isEmpty())) {
+            warningAuraActive = false;
+            EffectSkillService.gI().sendEffectStopCharge(this);
+        }
+        playersAttack.removeIf(target -> target == null || target.isDie() || target.zone != this.zone);
         if (playersAttack.isEmpty() && angry) {
             resetAngryState();
         }
     }
 
-    private void handleNotAngryCase(Player player) {
-        if (Util.getDistance(this, player) <= 100 && !player.isDie()) {
+    private void handleNotAngryCase(Player player, long now, Set<Long> stillNearby) {
+        Long existing = nearbySince.putIfAbsent(player.id, now);
+        long firstSeen = existing != null ? existing : now;
+        if (existing == null) {
             this.chat("Tránh xa ta ra đừng để ta nóng!");
-            EffectSkillService.gI().startCharge(this);
-            if (stopWatch.getTime(TimeUnit.SECONDS) >= 5) {
-                this.angry = true;
-                this.chat("Ngươi làm ta tức giận rồi đó");
+            if (!warningAuraActive) {
+                warningAuraActive = true;
+                EffectSkillService.gI().sendEffectCharge(this);
+            }
+        }
+        if (now - firstSeen >= ANGRY_PROXIMITY_MILLIS) {
+            this.angry = true;
+            this.chat("Ngươi làm ta tức giận rồi đó");
+            if (!playersAttack.contains(player)) {
                 playersAttack.add(player);
             }
+            nearbySince.remove(player.id);
         } else {
-            stopWatch.reset();
+            stillNearby.add(player.id);
         }
     }
 
     private void handleAngryCase(Player player) {
-        if (Util.getDistance(this, player) <= 100 && !player.isDie()) {
-            this.chat("Dám lại gần ta, ta giận rồi đấy");
+        this.chat("Dám lại gần ta, ta giận rồi đấy");
+        if (!playersAttack.contains(player)) {
             playersAttack.add(player);
         }
+        nearbySince.remove(player.id);
     }
 
     private void resetAngryState() {
         angry = false;
-        stopWatch.reset();
+        nearbySince.clear();
+        if (warningAuraActive) {
+            warningAuraActive = false;
+            EffectSkillService.gI().sendEffectStopCharge(this);
+        }
     }
 
     @Override
     protected void changeBossAppear() {
         try {
             sendEffectCharge(this);
-            int currentIndex = this.typeBosses.indexOf((int) this.bossType);
-            Integer nextType = this.typeBosses.get(currentIndex + 1);
-            this.bossType = nextType;
-            this.data = nextLevel.get(nextType);
-            TimeUnit.MILLISECONDS.sleep(30000);
-            init();
-            PlayerService.gI().hoiPhuc(this, this.nPoint.hpMax, 0);
-            if (this.bossType == BossFactory.SUPER_BROLY) {
-                PetService.gI().createNewPet(this, false, false, false, false, false, false, (byte) Util.nextInt(0, 2));
+            int inheritedHp = clampSuperBrolyHp(this.nPoint.hpMax);
+            int nextType = selectSuperBrolyType();
+            long delay = getTransformDelayMillis();
+            if (delay > 0) {
+                TimeUnit.MILLISECONDS.sleep(delay);
             }
+            applySuperBrolyTransform(nextType, inheritedHp);
             Service.getInstance().sendPlayerInfo(this);
             EffectSkillService.gI().sendEffectEndCharge(this);
             this.changeToAttack();
         } catch (InterruptedException e) {
-        
+            Thread.currentThread().interrupt();
         }
+    }
+
+    protected void applySuperBrolyTransform(int nextType, int inheritedHp) {
+        this.bossType = nextType;
+        this.data = nextType == BossFactory.SUPER_BROLY_RED
+                ? BossData.SUPER_BROLY_RED
+                : nextLevel.get(BossFactory.SUPER_BROLY);
+        init();
+        if (this.bossType == BossFactory.SUPER_BROLY) {
+            int superHp = clampSuperBrolyHp(inheritedHp);
+            this.nPoint.hpg = superHp;
+            this.nPoint.dameg = Math.max(1, superHp / 25);
+            this.nPoint.calPoint();
+        }
+        PlayerService.gI().hoiPhuc(this, this.nPoint.hpMax, 0);
+        if (this.pet != null) {
+            this.pet.dispose();
+            this.pet = null;
+        }
+        long petPower = getPetPowerForBossType(this.bossType);
+        if (petPower > 0) {
+            PetService.gI().createNewPet(this, false, false, false, false, false, false, (byte) Util.nextInt(0, 2));
+            this.pet.nPoint.power = petPower;
+            this.pet.status = Pet.FOLLOW;
+            this.pet.joinMapMaster();
+        }
+        this.lastTimeJoinMap = currentBossTimeMillis();
+    }
+
+    @Override
+    protected boolean isNotLastTypeBoss() {
+        return this.bossType == BossFactory.BROLY;
     }
 
     @Override
     protected boolean canAdvancePhase() {
-        return super.canAdvancePhase() && nPoint.hpMax >= 1500000;
+        return super.canAdvancePhase() && nPoint.hpMax >= MIN_SUPER_HP;
     }
 
     @Override
     protected void rewardNextPhase(Player attacker) {
         playersAttack.clear();
+        nearbySince.clear();
         super.rewardNextPhase(attacker);
     }
 
     @Override
     protected int handleDamageForSpecialBoss(int damage, Player plAtt) {
         if (plAtt != null) {
-            int skill = plAtt.playerSkill.skillSelect.template.id;
+            int skill = (plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null
+                    && plAtt.playerSkill.skillSelect.template != null)
+                    ? plAtt.playerSkill.skillSelect.template.id
+                    : -1;
             switch (skill) {
                 case Skill.KAMEJOKO, Skill.ANTOMIC, Skill.MASENKO, Skill.LIEN_HOAN -> {
                     damage = 1;
@@ -174,32 +287,32 @@ public class Broly extends Boss {
 
                 }
                 default -> {
-                    if (damage > this.nPoint.hpMax / 100) {
-                        damage = this.nPoint.hpMax / 100;
+                    int maxDamage = Math.max(1, this.nPoint.hpMax / 100);
+                    if (damage > maxDamage) {
+                        damage = maxDamage;
                     }
                 }
             }
-            addPlayerAttack(plAtt);
+            if (this.bossType == BossFactory.BROLY) {
+                addPlayerAttack(plAtt);
+            }
         }
-        resetPoint();
+        if (this.bossType == BossFactory.BROLY) {
+            resetPoint();
+        }
         return damage;
     }
 
     private int maxCountResetPoint = Util.nextInt(30, 35);
     private int countResetPoint;
 
-    private void resetPoint() {
+    private synchronized void resetPoint() {
         if (this.countResetPoint++ >= maxCountResetPoint && this.nPoint.hpMax < MAX_HP && this.nPoint.getCurrPercentHP() < 80) {
-         //   System.out.println("a");
-            double min = Util.nextDouble(this.nPoint.hpMax * 0.14, this.nPoint.hpMax * 0.7);
-            double max = Util.nextDouble(this.nPoint.hpMax * 0.2, this.nPoint.hpMax * 0.3);
-            this.nPoint.hpMax += this.nPoint.getCurrPercentHP() < 50 ? max : min;
-            if (this.nPoint.hpMax > MAX_HP) {
-                this.nPoint.hpMax = MAX_HP;
-            }
-            if (this.bossType == BossFactory.BROLY) {
-                this.nPoint.dame = this.nPoint.hpMax / 25;
-            }
+            double midHpGrow = Util.nextDouble(this.nPoint.hpMax * 0.14, this.nPoint.hpMax * 0.17);
+            double lowHpGrow = Util.nextDouble(this.nPoint.hpMax * 0.20, this.nPoint.hpMax * 0.30);
+            int gain = Math.max(1, (int) (this.nPoint.getCurrPercentHP() < 50 ? lowHpGrow : midHpGrow));
+            this.nPoint.hpMax = Math.min(MAX_HP, this.nPoint.hpMax + gain);
+            this.nPoint.dame = Math.max(1, this.nPoint.hpMax / 25);
             Service.getInstance().Send_Info_NV(this);
             maxCountResetPoint = Util.nextInt(30, 35);
             countResetPoint = 0;
@@ -209,26 +322,23 @@ public class Broly extends Boss {
 
     @Override
     public Player getPlayerAttack() {
-        if (!playersAttack.isEmpty() && this.bossType == BossFactory.BROLY) {
-            Player pl = playersAttack.get(0);
-            if (pl == null) {
-                playersAttack.remove(pl);
-                return null;
+        if (this.bossType == BossFactory.BROLY) {
+            while (!playersAttack.isEmpty()) {
+                Player pl = playersAttack.get(0);
+                if (pl == null || pl.isDie() || pl.zone != this.zone) {
+                    playersAttack.remove(0);
+                    continue;
+                }
+                return pl;
             }
-            if (pl.isDie() || pl.zone != this.zone) {
-             //   System.out.println("Remove2: " + pl.name);
-                playersAttack.remove(pl);
-                return null;
-            }
-            return pl;
-        } else {
-            try {
-                super.getPlayerAttack();
-            } catch (Exception e) {
-               
-            }
+            this.plAttack = null;
+            return null;
         }
-        return plAttack;
+        try {
+            return super.getPlayerAttack();
+        } catch (Exception e) {
+            return plAttack;
+        }
     }
 
     private void addPlayerAttack(Player plAtt) {
@@ -242,12 +352,14 @@ public class Broly extends Boss {
         if (!haveInList) {
             if (plAtt.isPet) {
                 Player master = ((Pet) plAtt).master;
-                playersAttack.add(master);
+                if (master != null && !playersAttack.contains(master)) {
+                    playersAttack.add(master);
+                }
             } else {
                 playersAttack.add(plAtt);
             }
-            Service.getInstance().chat(this, "Mi làm ta nổi giận rồi "
-                    + plAtt.name.replaceAll("$", "").replaceAll("#", ""));
+            String attackerName = plAtt.name != null ? plAtt.name.replace("$", "").replace("#", "") : "";
+            Service.getInstance().chat(this, "Mi làm ta nổi giận rồi " + attackerName);
         }
     }
 
@@ -268,7 +380,7 @@ public class Broly extends Boss {
     public void checkPlayerDie(Player pl) {
         if (pl != null && pl.isDie()) {
             Service.getInstance().chat(this, "Chừa nha " + pl.name + " động vào ta chỉ có chết.");
-            this.angryPlayers.put(pl, 0);
+            this.nearbySince.remove(pl.id);
             this.playersAttack.remove(pl);
             this.plAttack = null;
         }
@@ -276,7 +388,10 @@ public class Broly extends Boss {
 
     @Override
     public void joinMap() {
-        this.zone = getMapCanJoin(mapJoin[Util.nextInt(0, mapJoin.length - 1)]);
+        int targetMapId = this.fixedMapId != null
+                ? this.fixedMapId
+                : mapJoin[Util.nextInt(0, mapJoin.length - 1)];
+        this.zone = getMapCanJoin(targetMapId);
         if (this.zone == null) {
             return;
         }
@@ -285,21 +400,40 @@ public class Broly extends Boss {
     }
 
     @Override
+    public void die() {
+        this.pendingRespawnRestSeconds = this.data != null ? this.data.secondsRest : null;
+        super.die();
+    }
+
+    @Override
+    protected void expireAndDespawn() {
+        this.pendingRespawnRestSeconds = this.data != null ? this.data.secondsRest : null;
+        super.expireAndDespawn();
+    }
+
+    @Override
     public void respawn() {
+        Integer restAfterDie = this.pendingRespawnRestSeconds;
+        this.pendingRespawnRestSeconds = null;
+        if (this.pet != null) {
+            this.pet.dispose();
+            this.pet = null;
+        }
         this.bossType = this.typeBosses.get(0);
         this.data = this.nextLevel.get(this.bossType);
         super.respawn();
+        if (restAfterDie != null && restAfterDie >= 0) {
+            this.secondTimeRestToNextTimeAppear = restAfterDie;
+        }
         this.plAttack = null;
         this.angry = false;
+        this.warningAuraActive = false;
         this.countResetPoint = 0;
-        if (this.stopWatch != null) {
-            this.stopWatch.reset();
-        }
         if (this.playersAttack != null) {
             this.playersAttack.clear();
         }
-        if (this.angryPlayers != null) {
-            this.angryPlayers.clear();
+        if (this.nearbySince != null) {
+            this.nearbySince.clear();
         }
     }
 
@@ -318,8 +452,45 @@ public class Broly extends Boss {
         super.dispose();
     }
 
+    private boolean hasBrolyInZone(Zone zone) {
+        if (zone == null) {
+            return false;
+        }
+        List<Player> bosses = zone.getBosses();
+        synchronized (bosses) {
+            for (Player b : bosses) {
+                if (b instanceof Broly && b != this) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Override
     public Zone getMapCanJoin(int mapId) {
+        nro.models.map.Map map = MapService.gI().getMapById(mapId);
+        if (map != null && map.zones != null && !map.zones.isEmpty()) {
+            List<Zone> freeZones = new ArrayList<>();
+            List<Zone> eligibleZones = new ArrayList<>();
+            for (Zone z : map.zones) {
+                if (z != null && z.isBossCanJoin(this)) {
+                    eligibleZones.add(z);
+                    if (!hasBrolyInZone(z)) {
+                        freeZones.add(z);
+                    }
+                }
+            }
+            if (!freeZones.isEmpty()) {
+                return freeZones.get(Util.nextInt(0, freeZones.size() - 1));
+            }
+            if (!eligibleZones.isEmpty()) {
+                return eligibleZones.get(Util.nextInt(0, eligibleZones.size() - 1));
+            }
+            if (this.fixedMapId != null) {
+                return null;
+            }
+        }
         return super.getMapCanJoin(mapId);
     }
 
@@ -329,8 +500,18 @@ public class Broly extends Boss {
 
     @Override
     public void rewards(Player pl) {
-        if (this.bossType == BossFactory.SUPER_BROLY && pl != null && pl.isPl() && pl.pet == null) {
-            PetService.gI().createNewPet(pl, false, false, false, false, false, false, (byte) Util.nextInt(0, 2));
+        if (pl instanceof Pet pet) {
+            pl = pet.master;
+        }
+        long petPower = getPetPowerForBossType(this.bossType);
+        if (petPower <= 0 || pl == null || !pl.isPl()) {
+            return;
+        }
+        synchronized (pl) {
+            if (pl.pet == null) {
+                PetService.gI().createNewPet(pl, false, false, false, false, false, false, (byte) Util.nextInt(0, 2));
+                pl.pet.nPoint.power = petPower;
+            }
         }
     }
 
