@@ -173,6 +173,24 @@ existing images and advances the item cache version; no client rebuild is
 needed for the shop icons.
 
 
+## Direct combine menus (2026-12-04)
+
+`direct-combine-menu.patch` is applied to the local Unity client. The shared
+combine button now sends its preview request once and displays the server's
+choices directly. It no longer opens the single-option "Thường" menu, whose
+button sent the same request a second time. This covers all combine panels,
+including equipment, earrings, crystal stars, books and dragon-ball fusion.
+The unused menu builder and resend action have been removed.
+
+The server also opens crystal-star drilling directly from Bà Hạt Mít instead
+of asking "Bằng ngọc" first. Bunma, Dende and Appule open their shops directly;
+existing quest, race and Namek-dragon branches still take priority.
+Cost confirmations and menus with distinct choices remain in place.
+
+The Unity project is outside this repository. Rebuild the client from the
+patched sources to remove "Thường" in an existing executable; deploying the
+server alone cannot update that client menu.
+
 ## Switching skills after a rejected mana cost
 
 `skill-mana-switch.patch` is applied to the local Unity client. Switching from

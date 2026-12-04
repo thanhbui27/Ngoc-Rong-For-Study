@@ -177,7 +177,6 @@ public class ConstNpc {
         public static final int MENU_ACCEPT_GO_TO_CDRD = 5020;
 
         // index menu ba hat mit
-        public static final int MENU_PHA_LE_HOA_TRANG_BI = 500;
         public static final int MENU_CHUYEN_HOA_TRANG_BI = 501;
         public static final int MENU_OPTION_SHOP_BUA = 502;
         public static final int MENU_START_COMBINE = 503;

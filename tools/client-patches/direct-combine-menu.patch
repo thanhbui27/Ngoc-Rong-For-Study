@@ -1,0 +1,39 @@
+--- a/Assets/Scripts/Panel.cs
++++ b/Assets/Scripts/Panel.cs
+@@ -7464,7 +7464,6 @@
+ 				selected = (GameCanvas.isTouch ? (-1) : 0);
+ 				InfoDlg.showWait();
+ 				Service.gI().combine(1, vItemCombine);
+-				AutoSpecialSkillFunctions.startMenu();
+ 				return;
+ 			}
+ 			if (selected > vItemCombine.size() - 1)
+--- a/Assets/Scripts/Functions/AutoFunctions/AutoSpecialSkillFunctions.cs
++++ b/Assets/Scripts/Functions/AutoFunctions/AutoSpecialSkillFunctions.cs
+@@ -180,11 +180,6 @@
+ 				}
+ 				GameCanvas.menu.startAt(myVector3, 3);
+ 			}
+-			bool flag6 = idAction == 6;
+-			if (flag6)
+-			{
+-				Service.gI().combine(1, GameCanvas.panel.vItemCombine);
+-			}
+ 			bool flag7 = idAction == 8;
+ 			if (flag7)
+ 			{
+@@ -314,14 +309,6 @@
+ 			}
+ 		}
+ 
+-		// Token: 0x06000AD3 RID: 2771 RVA: 0x000AE59C File Offset: 0x000AC79C
+-		public static void startMenu()
+-		{
+-			MyVector myVector = new MyVector();
+-			myVector.addElement(new Command("Thường", AutoSpecialSkillFunctions.gI(), 6, null));
+-			GameCanvas.menu.startAt(myVector, 3);
+-		}
+-
+ 		// Token: 0x06000AD4 RID: 2772 RVA: 0x000AE274 File Offset: 0x000AC474
+ 		public void onChatFromMee(string text, string to)
+ 		{

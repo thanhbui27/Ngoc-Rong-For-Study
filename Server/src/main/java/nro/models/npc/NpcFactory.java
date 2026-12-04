@@ -1001,8 +1001,8 @@ public class NpcFactory {
                             if (canOpenNpc(player)) {
                                 if (!TaskService.gI().checkDoneTaskTalkNpc(player, this)) {
                                     if (player.gender == ConstPlayer.TRAI_DAT) {
-                                        this.createOtherMenu(player, ConstNpc.BASE_MENU,
-                                                "Cậu cần trang bị gì cứ đến chỗ tôi nhé", "Cửa\nhàng");
+                                        player.iDMark.setIndexMenu(ConstNpc.BASE_MENU);
+                                        this.openShopWithGender(player, ConstNpc.SHOP_BUNMA_QK_0, 0);
                                     } else {
                                         NpcService.gI().createTutorial(player, this.avartar,
                                                 "Xin lỗi cưng, chị chỉ bán đồ cho người Trái Đất");
@@ -1036,8 +1036,8 @@ public class NpcFactory {
                                                 "Gọi rồng", "Từ chối");
                                     } else {
                                         if (player.gender == ConstPlayer.NAMEC) {
-                                            this.createOtherMenu(player, ConstNpc.BASE_MENU,
-                                                    "Anh cần trang bị gì cứ đến chỗ em nhé", "Cửa\nhàng");
+                                            player.iDMark.setIndexMenu(ConstNpc.BASE_MENU);
+                                            this.openShopWithGender(player, ConstNpc.SHOP_DENDE_0, 0);
                                         } else {
                                             NpcService.gI().createTutorial(player, this.avartar,
                                                     "Xin lỗi anh, em chỉ bán đồ cho dân tộc Namếc");
@@ -1069,8 +1069,8 @@ public class NpcFactory {
                             if (canOpenNpc(player)) {
                                 if (!TaskService.gI().checkDoneTaskTalkNpc(player, this)) {
                                     if (player.gender == ConstPlayer.XAYDA) {
-                                        this.createOtherMenu(player, ConstNpc.BASE_MENU,
-                                                "Ngươi cần trang bị gì cứ đến chỗ ta nhé", "Cửa\nhàng");
+                                        player.iDMark.setIndexMenu(ConstNpc.BASE_MENU);
+                                        this.openShopWithGender(player, ConstNpc.SHOP_APPULE_0, 0);
                                     } else {
                                         NpcService.gI().createTutorial(player, this.avartar,
                                                 "Về hành tinh hạ đẳng của ngươi mà mua đồ cùi nhé. Tại đây ta chỉ bán đồ cho người Xayda thôi");
@@ -2003,9 +2003,8 @@ public class NpcFactory {
                                                         CombineServiceNew.EP_SAO_TRANG_BI);
                                                 break;
                                             case 1:
-                                                createOtherMenu(player, ConstNpc.MENU_PHA_LE_HOA_TRANG_BI,
-                                                        "Ngươi muốn pha lê hóa trang bị bằng cách nào?", "Bằng ngọc",
-                                                        "Từ chối");
+                                                CombineServiceNew.gI().openTabCombine(player,
+                                                        CombineServiceNew.PHA_LE_HOA_TRANG_BI);
                                                 break;
                                             case 2: // NANG CAP SAO PHA LE
                                                 CombineServiceNew.gI().openTabCombine(player,
@@ -2044,13 +2043,6 @@ public class NpcFactory {
                                                         CombineServiceNew.NANG_CAP_DO_TL);
                                                 break;
 
-                                        }
-                                    } else if (player.iDMark.getIndexMenu() == ConstNpc.MENU_PHA_LE_HOA_TRANG_BI) {
-                                        switch (select) {
-                                            case 0:
-                                                CombineServiceNew.gI().openTabCombine(player,
-                                                        CombineServiceNew.PHA_LE_HOA_TRANG_BI);
-                                                break;
                                         }
                                     } else if (player.iDMark.getIndexMenu() == ConstNpc.MENU_CHUYEN_HOA_TRANG_BI) {
                                         switch (select) {
