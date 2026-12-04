@@ -13,7 +13,6 @@ import nro.services.Service;
 import nro.utils.Log;
 import nro.utils.Util;
 import java.time.Duration;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -31,8 +30,9 @@ import lombok.Getter;
 @Getter
 public class SantaCity extends Map {
 
-    private boolean isOpened;
-    private boolean isClosed;
+    private volatile boolean isOpened;
+    private volatile boolean isClosed;
+    private ZonedDateTime openedWindow;
 
     public SantaCity(int mapId, String mapName, byte planetId, byte tileId, byte bgId, byte bgType, byte type,
             int[][] tileMap, int[] tileTop, int zones, boolean isMapOffline, int maxPlayer, List<WayPoint> wayPoints,
@@ -97,30 +97,28 @@ public class SantaCity extends Map {
     }
 
     public void timer(int hours, int minutes, int seconds, long time) {
-        LocalDateTime localNow = LocalDateTime.now();
-        ZoneId currentZone = ZoneId.of("Asia/Ho_Chi_Minh");
-        ZonedDateTime zonedNow = ZonedDateTime.of(localNow, currentZone);
-        ZonedDateTime zonedNext5 = zonedNow.withHour(hours).withMinute(minutes).withSecond(seconds);
-        if (zonedNow.compareTo(zonedNext5) > 0) {
-            zonedNext5 = zonedNext5.plusDays(1);
-        }
-
-        Duration duration = Duration.between(zonedNow, zonedNext5);
-        long initalDelay = duration.getSeconds();
-        Runnable runnable = new Runnable() {
-            public void run() {
-                try {
-                    reset();
-                    open();
-                    Thread.sleep(time);
-                    close();
-                } catch (InterruptedException ex) {
-                    Log.error(SantaCity.class, ex, ex.getMessage());
-                }
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        scheduler.scheduleAtFixedRate(() -> {
+            try {
+                updateSchedule(ZonedDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")), hours, minutes, seconds, time);
+            } catch (Exception ex) {
+                Log.error(SantaCity.class, ex, ex.getMessage());
             }
-        };
-        ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
-        scheduler.scheduleAtFixedRate(runnable, initalDelay, 1 * 24 * 60 * 60, TimeUnit.SECONDS);
+        }, 0, 1, TimeUnit.SECONDS);
+    }
+
+    synchronized void updateSchedule(ZonedDateTime now, int hours, int minutes, int seconds, long time) {
+        now = now.withZoneSameInstant(ZoneId.of("Asia/Ho_Chi_Minh"));
+        ZonedDateTime start = now.withHour(hours).withMinute(minutes).withSecond(seconds).withNano(0);
+        if (now.isBefore(start)) start = start.minusDays(1);
+        boolean active = Duration.between(start, now).toMillis() < time;
+        if (active && !start.equals(openedWindow)) {
+            reset();
+            open();
+            openedWindow = start;
+        } else if (!active && isOpened && !isClosed) {
+            close();
+        }
     }
 
     public void reset() {

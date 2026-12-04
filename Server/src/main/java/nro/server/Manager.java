@@ -263,11 +263,6 @@ public class Manager {
                         mapTemp.bgType, mapTemp.type, tileMap, tileTop,
                         mapTemp.zones, mapTemp.isMapOffline(),
                         mapTemp.maxPlayerPerZone, mapTemp.wayPoints, mapTemp.effectMaps);
-                if (map != null) {
-                    SantaCity santaCity = (SantaCity) map;
-                    // 3600000 = 1H
-                    santaCity.timer(21, 0, 0, 7200000);
-                }
             } else {
                 map = new nro.models.map.Map(mapTemp.id,
                         mapTemp.name, mapTemp.planetId, mapTemp.tileId, mapTemp.bgId,
@@ -279,6 +274,9 @@ public class Manager {
                 MAPS.add(map);
                 map.initMob(mapTemp.mobTemp, mapTemp.mobLevel, mapTemp.mobHp, mapTemp.mobX, mapTemp.mobY);
                 map.initNpc(mapTemp.npcId, mapTemp.npcX, mapTemp.npcY, mapTemp.npcAvatar);
+                if (map instanceof SantaCity santaCity) {
+                    santaCity.timer(21, 0, 0, 7200000);
+                }
             }
         }
         Referee r = new Referee();
