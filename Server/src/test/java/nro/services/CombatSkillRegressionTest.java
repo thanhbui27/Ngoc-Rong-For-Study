@@ -138,6 +138,30 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
         defender.nPoint.neChiMang=100; skill.template.id=Skill.SUPER_KAME;
         attacker.nPoint.getDameAttackSkillNotFocus(skill,defender); assertFalse(attacker.nPoint.isCrit);
     }
+    @Test public void teleportIntrinsic145BoostsNextKameAndIsConsumedByTheFirstHit() {
+        for (boolean punchFirst : new boolean[]{false, true}) {
+            Player p = player(); p.nPoint = new NPoint(p);
+            p.nPoint.dame = 63000; p.nPoint.hp = p.nPoint.hpMax = 1000;
+            p.nPoint.mp = p.nPoint.mpMax = 10000; p.nPoint.stamina = 100;
+            p.playerIntrinsic.intrinsic.id = 6; p.playerIntrinsic.intrinsic.param1 = 145;
+            Mob target = mob(arena, 100); target.point.hp = target.point.maxHp = 100000000;
+            select(p, Skill.DICH_CHUYEN_TUC_THOI, 1);
+            assertTrue(skills.useSkill(p, null, target, null));
+            assertEquals(145, p.nPoint.dameAfter); assertTrue(p.nPoint.isCrit100);
+            if (punchFirst) {
+                Skill punch = select(p, Skill.DRAGON, 1); punch.damage = 100;
+                assertTrue(skills.useSkill(p, null, target, null));
+                assertEquals(0, p.nPoint.dameAfter); assertFalse(p.nPoint.isCrit100);
+            }
+            Skill kame = select(p, Skill.KAMEJOKO, 1); kame.damage = 450;
+            int before = target.point.hp;
+            assertTrue(skills.useSkill(p, null, target, null));
+            int damage = before - target.point.hp;
+            long expected = punchFirst ? 283500L : 1389150L;
+            assertTrue("Kame damage=" + damage, damage >= expected * 95 / 100 && damage <= expected * 105 / 100);
+            assertEquals(0, p.nPoint.dameAfter); assertFalse(p.nPoint.isCrit100);
+        }
+    }
 
     @Test public void armorPenetrationUsesTheCorrectAttackTypeAndNeverProducesNegativeArmor() {
         Player attacker=player(), defender=player(); defender.nPoint.def=100;
