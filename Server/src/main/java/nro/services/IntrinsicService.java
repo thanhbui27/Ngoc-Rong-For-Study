@@ -92,7 +92,7 @@ public class IntrinsicService {
                             + COST_OPEN[index] + " Tr vàng ?",
                     "Mở\nNội Tại", "Từ chối");
         } else {
-            Service.getInstance().sendThongBao(player, "Lỗi");
+            Service.getInstance().sendThongBao(player, "Hãy mở VIP để tái lập giá vàng về ban đầu");
         }
     }
 
@@ -115,20 +115,29 @@ public class IntrinsicService {
     }
 
     public void open(Player player) {
-        // if (player.nPoint.power >= 10000000000L) {
-        // int goldRequire = COST_OPEN[player.playerIntrinsic.countOpen] * 1000000;
-        // if (player.inventory.gold >= goldRequire) {
-        // player.inventory.gold -= goldRequire;
-        // PlayerService.gI().sendInfoHpMpMoney(player);
-        // changeIntrinsic(player);
-        // player.playerIntrinsic.countOpen++;
-        // } else {
-        // Service.getInstance().sendThongBao(player, "Bạn không đủ vàng, còn thiếu "
-        // + Util.numberToMoney(goldRequire - player.inventory.gold) + " vàng nữa");
-        // }
-        // } else {
-        Service.getInstance().sendThongBao(player, "Chức năng đã đóng");
-        // }
+        synchronized (player) {
+            if (player.iDMark.getIndexMenu() != ConstNpc.CONFIRM_OPEN_INTRINSIC) return;
+            player.iDMark.setIndexMenu(ConstNpc.IGNORE_MENU);
+            if (player.nPoint.power < 10000000000L) {
+                Service.getInstance().sendThongBao(player, "Yêu cầu sức mạnh tối thiểu 10 tỷ");
+                return;
+            }
+            int index = player.playerIntrinsic.countOpen;
+            if (index < 0 || index >= COST_OPEN.length) {
+                Service.getInstance().sendThongBao(player, "Hãy mở VIP để tái lập giá vàng về ban đầu");
+                return;
+            }
+            long goldRequire = COST_OPEN[index] * 1000000L;
+            if (player.inventory.gold < goldRequire) {
+                Service.getInstance().sendThongBao(player, "Bạn không đủ vàng, còn thiếu "
+                        + Util.numberToMoney(goldRequire - player.inventory.gold) + " vàng nữa");
+                return;
+            }
+            player.inventory.subGold(goldRequire);
+            player.playerIntrinsic.countOpen++;
+            changeIntrinsic(player);
+            PlayerService.gI().sendInfoHpMpMoney(player);
+        }
     }
 
     public void openVip(Player player) {
