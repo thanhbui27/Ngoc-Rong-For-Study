@@ -499,7 +499,7 @@ public class ShopService {
                 case 518 -> "Đã mở rộng rương đồ lên " + player.inventory.itemsBox.size() + " ô.";
                 default -> "Mua thành công " + listing.temp.name;
             };
-            Service.gI().sendThongBaoOK(player, result);
+            Service.gI().sendThongBao(player, result);
             if (shopId == ConstNpc.SHOP_BA_HAT_MIT_0) openShopBua(player, shopId, 0);
             else if (shopId == ConstNpc.SHOP_BA_HAT_MIT_1) openShopBua(player, shopId, 1);
             else if (shopId == ConstNpc.SHOP_BA_HAT_MIT_2) openShopBua(player, shopId, 2);
