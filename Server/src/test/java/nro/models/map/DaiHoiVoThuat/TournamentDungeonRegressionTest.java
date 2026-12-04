@@ -586,6 +586,22 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         assertEquals(50, Broly.getSuperSpawnRatePercent(1_000_000));
         assertEquals(100, Broly.getSuperSpawnRatePercent(1_500_000));
 
+        assertEquals(10, Broly.getSuperSpawnRatePercent(100_000, true));
+        assertEquals(40, Broly.getSuperSpawnRatePercent(500_000, true));
+        assertEquals(80, Broly.getSuperSpawnRatePercent(1_000_000, true));
+        assertEquals(100, Broly.getSuperSpawnRatePercent(1_500_000, true));
+        assertEquals(20, Broly.getSuperBrolyRedRatePercent(false));
+        assertEquals(30, Broly.getSuperBrolyRedRatePercent(true));
+
+        long h1959 = ZonedDateTime.of(2026, 12, 4, 19, 59, 0, 0, Broly.VIETNAM_ZONE).toInstant().toEpochMilli();
+        long h2000 = ZonedDateTime.of(2026, 12, 4, 20, 0, 0, 0, Broly.VIETNAM_ZONE).toInstant().toEpochMilli();
+        long h0559 = ZonedDateTime.of(2026, 12, 5, 5, 59, 0, 0, Broly.VIETNAM_ZONE).toInstant().toEpochMilli();
+        long h0600 = ZonedDateTime.of(2026, 12, 5, 6, 0, 0, 0, Broly.VIETNAM_ZONE).toInstant().toEpochMilli();
+        assertFalse(Broly.isNightTime(h1959));
+        assertTrue(Broly.isNightTime(h2000));
+        assertTrue(Broly.isNightTime(h0559));
+        assertFalse(Broly.isNightTime(h0600));
+
         boss.triggerTransform(BossFactory.SUPER_BROLY, 5_000_000);
         assertEquals(BossFactory.SUPER_BROLY, boss.bossType);
         assertEquals(5_000_000, boss.nPoint.hpMax);

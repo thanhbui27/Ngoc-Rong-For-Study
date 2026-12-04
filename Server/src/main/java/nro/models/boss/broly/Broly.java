@@ -1,5 +1,7 @@
 package nro.models.boss.broly;
 
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -31,12 +33,19 @@ public class Broly extends Boss {
     public static final int MIN_SUPER_HP = 1_500_000;
     public static final int MAX_HP = 16_000_000;
     public static final int SUPER_BROLY_RED_RATE_PERCENT = 20;
+    public static final int SUPER_BROLY_RED_NIGHT_RATE_PERCENT = 30;
     public static final long SUPER_BROLY_PET_POWER = 1_500_000L;
     public static final long SUPER_BROLY_RED_PET_POWER = 15_000_000L;
+    public static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    public static final int NIGHT_START_HOUR = 20;
+    public static final int NIGHT_END_HOUR = 6;
 
     private static final int SUPER_RATE_LOW_HP = 5;
     private static final int SUPER_RATE_MID_HP = 20;
     private static final int SUPER_RATE_HIGH_HP = 50;
+    private static final int SUPER_RATE_LOW_HP_NIGHT = 10;
+    private static final int SUPER_RATE_MID_HP_NIGHT = 40;
+    private static final int SUPER_RATE_HIGH_HP_NIGHT = 80;
     private static final long ANGRY_PROXIMITY_MILLIS = 5_000L;
     private static final int ANGRY_PROXIMITY_DISTANCE = 100;
 
@@ -71,17 +80,30 @@ public class Broly extends Boss {
         return Math.max(MIN_SUPER_HP, Math.min(MAX_HP, hp));
     }
 
+    public static boolean isNightTime(long epochMillis) {
+        int hour = Instant.ofEpochMilli(epochMillis).atZone(VIETNAM_ZONE).getHour();
+        return hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR;
+    }
+
     public static int getSuperSpawnRatePercent(int hpMax) {
+        return getSuperSpawnRatePercent(hpMax, false);
+    }
+
+    public static int getSuperSpawnRatePercent(int hpMax, boolean night) {
         if (hpMax >= MIN_SUPER_HP) {
             return 100;
         }
         if (hpMax >= 1_000_000) {
-            return SUPER_RATE_HIGH_HP;
+            return night ? SUPER_RATE_HIGH_HP_NIGHT : SUPER_RATE_HIGH_HP;
         }
         if (hpMax >= 500_000) {
-            return SUPER_RATE_MID_HP;
+            return night ? SUPER_RATE_MID_HP_NIGHT : SUPER_RATE_MID_HP;
         }
-        return SUPER_RATE_LOW_HP;
+        return night ? SUPER_RATE_LOW_HP_NIGHT : SUPER_RATE_LOW_HP;
+    }
+
+    public static int getSuperBrolyRedRatePercent(boolean night) {
+        return night ? SUPER_BROLY_RED_NIGHT_RATE_PERCENT : SUPER_BROLY_RED_RATE_PERCENT;
     }
 
     public static long getPetPowerForBossType(int bossType) {
@@ -103,12 +125,13 @@ public class Broly extends Boss {
     }
 
     protected boolean shouldTransformToSuperOnLeave(int hpMax) {
-        int rate = getSuperSpawnRatePercent(hpMax);
+        int rate = getSuperSpawnRatePercent(hpMax, isNightTime(currentBossTimeMillis()));
         return rate >= 100 || Util.isTrue(rate, 100);
     }
 
     protected int selectSuperBrolyType() {
-        return Util.isTrue(SUPER_BROLY_RED_RATE_PERCENT, 100)
+        int redRate = getSuperBrolyRedRatePercent(isNightTime(currentBossTimeMillis()));
+        return Util.isTrue(redRate, 100)
                 ? BossFactory.SUPER_BROLY_RED
                 : BossFactory.SUPER_BROLY;
     }
