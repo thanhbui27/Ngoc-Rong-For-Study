@@ -46,6 +46,7 @@ public class Service {
     public void selectSkill(int id) { selections.Add(id); }
 }
 public class Char {
+    public bool meDead;
     public static Char actor = new Char();
     public static Char myCharz() { return actor; }
     public Task taskMaint = new Task();

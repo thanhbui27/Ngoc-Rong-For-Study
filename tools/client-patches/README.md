@@ -173,6 +173,19 @@ existing images and advances the item cache version; no client rebuild is
 needed for the shop icons.
 
 
+## DCTT across death and revival (2026-12-04)
+
+`dctt-revival-state.patch` is applied after `dctt-rejection-recovery.patch` in
+the local Unity project. Death, revival and incoming map data now clear pending
+position updates, old skill animations, queued movement actions and teleport
+movement locks. A position/skill update cannot restart a dead local character.
+The normal server-confirmed teleport path remains available after revival.
+
+`python tools/client-patches/test_dctt_revival.py` exercises the actual client
+methods for death during a cast, late position messages, revival, subsequent
+teleports and map cleanup. The existing skill-switch check also covers the
+modified cast guard. These client changes require a rebuilt executable.
+
 ## Rejected DCTT recovery (2026-12-04)
 
 `dctt-rejection-recovery.patch` is applied to the local Unity client. DCTT no

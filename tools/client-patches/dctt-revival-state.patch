@@ -1,0 +1,67 @@
+--- a/Assets/Scripts/Char.cs
++++ b/Assets/Scripts/Char.cs
+@@ -4992,6 +4992,7 @@
+ 
+ 	public void setSkillPaint(SkillPaint skillPaint, int sType)
+ 	{
++		if (me && (meDead || statusMe == 5 || statusMe == 14)) return;
+ 		if (me && myskill != null && myskill.template != null
+ 			&& !GameScr.gI().hasEnoughMp(myskill))
+ 		{
+@@ -7188,8 +7189,29 @@
+ 		twHp = 0;
+ 	}
+ 
++	public void clearPendingCombatMovement()
++	{
++		isSetPos = false;
++		tpos = 0;
++		telePortSkill = false;
++		isTeleport = false;
++		currentMovePoint = null;
++		endMovePointCommand = null;
++		skillPaint = null;
++		skillPaintRandomPaint = null;
++		dart = null;
++		arr = null;
++		effPaints = null;
++		attMobs = null;
++		attChars = null;
++		hasSendAttack = true;
++		cvx = cvy = 0;
++		if (me) stopUseChargeSkill();
++	}
++
+ 	public void startDie(short toX, short toY)
+ 	{
++		clearPendingCombatMovement();
+ 		isMonkey = 0;
+ 		isWaitMonkey = false;
+ 		if (me && isDie)
+@@ -7235,6 +7257,8 @@
+ 
+ 	public void liveFromDead()
+ 	{
++		clearPendingCombatMovement();
++		if (me) { meDead = false; isLockMove = false; }
+ 		cHP = cHPFull;
+ 		cMP = cMPFull;
+ 		statusMe = 1;
+@@ -7481,6 +7505,7 @@
+ 
+ 	public void setPos(short xPos, short yPos, sbyte typePos)
+ 	{
++		if (me && (meDead || statusMe == 5 || statusMe == 14)) return;
+ 		isSetPos = true;
+ 		this.xPos = xPos;
+ 		this.yPos = yPos;
+--- a/Assets/Scripts/Controller.cs
++++ b/Assets/Scripts/Controller.cs
+@@ -4679,6 +4679,7 @@
+ 
+     public void loadInfoMap(Message msg)
+     {
++        Char.myCharz().clearPendingCombatMovement();
+         try
+         {
+             if (mGraphics.zoomLevel == 1)
