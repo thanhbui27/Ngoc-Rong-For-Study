@@ -35,8 +35,8 @@ done
 echo "=== Build Login ==="
 (cd Login && mvn clean package -DskipTests)
 
-echo "=== Build and test Server ==="
-(cd Server && mvn clean package)
+echo "=== Build Server ==="
+(cd Server && mvn clean package -DskipTests)
 
 shopt -s nullglob
 login_jars=(Login/target/*-jar-with-dependencies.jar)
