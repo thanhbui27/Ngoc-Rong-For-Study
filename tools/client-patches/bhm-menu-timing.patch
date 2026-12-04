@@ -1,0 +1,37 @@
+--- a/Assets/Scripts/GameScr.cs
++++ b/Assets/Scripts/GameScr.cs
+@@ -1399,12 +1399,15 @@
+ 
+ 	public void createMenu(string[] menu, Npc npc)
+ 	{
++		long menuStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+ 		MyVector myVector = new MyVector();
+ 		for (int i = 0; i < menu.Length; i++)
+ 		{
+ 			myVector.addElement(new Command(menu[i], 11057, npc));
+ 		}
+ 		GameCanvas.menu.startAt(myVector, 2);
++		if (npc.template.npcTemplateId == 21)
++			UnityEngine.Debug.Log("BHM menu layout: " + ((System.Diagnostics.Stopwatch.GetTimestamp() - menuStarted) * 1000.0 / System.Diagnostics.Stopwatch.Frequency) + " ms, options=" + menu.Length);
+ 	}
+ 
+ 	public void readPart()
+--- a/Assets/Scripts/ChatPopup.cs
++++ b/Assets/Scripts/ChatPopup.cs
+@@ -192,6 +192,7 @@
+ 
+ 	public static ChatPopup addChatPopup(string chat, int howLong, Npc c)
+ 	{
++		long popupStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+ 		performDelay = 10;
+ 		ChatPopup chatPopup = new ChatPopup();
+ 		chatPopup.sayWidth = GameCanvas.w - 30 - (GameCanvas.menu.showMenu ? GameCanvas.menu.menuX : 0);
+@@ -229,6 +230,8 @@
+ 			GameScr.info1.addInfo(string.Empty, 1);
+ 		}
+ 		curr = (last = mSystem.currentTimeMillis());
++		if (c != null && c.template.npcTemplateId == 21)
++			UnityEngine.Debug.Log("BHM popup layout: " + ((System.Diagnostics.Stopwatch.GetTimestamp() - popupStarted) * 1000.0 / System.Diagnostics.Stopwatch.Frequency) + " ms, chars=" + chat.Length);
+ 		return chatPopup;
+ 	}
+ 

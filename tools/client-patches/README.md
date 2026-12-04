@@ -173,6 +173,16 @@ existing images and advances the item cache version; no client rebuild is
 needed for the shop icons.
 
 
+## Bà Hạt Mít first-open investigation (2026-12-04)
+
+`bhm-menu-timing.patch` is applied to the local Unity sources. It logs elapsed
+time for menu layout and popup text layout only for NPC 21 (Bà Hạt Mít), using
+Stopwatch and Unity Debug.Log. Reproduce the first crystal-function selection
+after restarting a rebuilt client and compare `BHM menu layout` and
+`BHM popup layout` against subsequent selections. These are diagnostic changes;
+the first-open freeze has not been reproduced or confirmed fixed locally.
+The running executable predates this patch and must be rebuilt to collect data.
+
 ## Direct combine menus (2026-12-04)
 
 `direct-combine-menu.patch` is applied to the local Unity client. The shared
