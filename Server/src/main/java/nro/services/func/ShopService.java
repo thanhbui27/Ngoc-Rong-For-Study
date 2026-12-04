@@ -353,8 +353,19 @@ public class ShopService {
                     // System.out.println(tab.name);
                     for (ItemShop itemShop : tab.itemShops) {
                         msg.writer().writeShort(itemShop.temp.id);
-                        msg.writer().writeShort(itemShop.iconSpec);
-                        msg.writer().writeInt(itemShop.costSpec);
+                        int priceIcon = itemShop.iconSpec;
+                        int price = itemShop.costSpec;
+                        if (shopId == ConstNpc.SHOP_SANTA_1 && itemShop.itemExchange < 0) {
+                            if (itemShop.gold > 0 && itemShop.gem == 0) {
+                                priceIcon = ItemService.gI().getLegacyTemplate(ConstItem.VANG).iconID;
+                                price = itemShop.gold;
+                            } else if (itemShop.gem > 0 && itemShop.gold == 0) {
+                                priceIcon = ItemService.gI().getLegacyTemplate(ConstItem.NGOC).iconID;
+                                price = itemShop.gem;
+                            }
+                        }
+                        msg.writer().writeShort(priceIcon);
+                        msg.writer().writeInt(price);
                         msg.writer().writeByte(itemShop.options.size());
                         for (ItemOption option : itemShop.options) {
                             msg.writer().writeShort(option.optionTemplate.id);
