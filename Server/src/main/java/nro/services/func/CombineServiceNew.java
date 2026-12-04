@@ -526,7 +526,11 @@ public class CombineServiceNew {
                         int target = id == 14 || id == 926 ? 925 : id - 1;
                         String text = "Biến 7 " + source.template.name + " thành 1 " + ItemService.gI().getLegacyTemplate(target).name;
                         if (id == 14 || id == 926) text += "\nCần 500 triệu vàng";
-                        baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, text, "Làm phép", "Từ chối");
+                        int count = dragonBallFusionCount(player, source);
+                        text += "\nÉp tất cả: dùng " + count * 7 + " viên, nhận " + count + " "
+                                + ItemService.gI().getLegacyTemplate(target).name;
+                        if (id == 14 || id == 926) text += "\nTổng phí: " + (count * 500000000L) + " vàng (theo số vàng hiện có)";
+                        baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, text, "Làm phép", "Ép tất cả", "Từ chối");
                         break;
                     }
                 }
@@ -1251,7 +1255,8 @@ public class CombineServiceNew {
             if (combine.preparedType != combine.typeCombine || combine.preparedItems.size() != combine.itemsCombine.size()
                     || combine.itemsCombine.isEmpty()) return;
             if ((combine.typeCombine == PHA_LE_HOA_TRANG_BI && (select < 0 || select > 2))
-                    || (combine.typeCombine != PHA_LE_HOA_TRANG_BI && select != 0)) {
+                    || (combine.typeCombine == NHAP_NGOC_RONG && (select < 0 || select > 1))
+                    || (combine.typeCombine != PHA_LE_HOA_TRANG_BI && combine.typeCombine != NHAP_NGOC_RONG && select != 0)) {
                 combine.preparedType = -1; combine.preparedItems.clear();
                 player.iDMark.setIndexMenu(ConstNpc.IGNORE_MENU); return;
             }
@@ -1307,7 +1312,7 @@ public class CombineServiceNew {
                     }
                     break;
                 case NHAP_NGOC_RONG:
-                    nhapNgocRong(player);
+                    nhapNgocRong(player, select == 1);
                     break;
                 case NANG_CAP_VAT_PHAM:
                     nangCapVatPham(player);
@@ -2515,7 +2520,14 @@ public class CombineServiceNew {
         }).findFirst().orElse(null);
     }
 
-    private void nhapNgocRong(Player player) {
+    private int dragonBallFusionCount(Player player, Item source) {
+        int count = source.quantity / 7;
+        int id = source.template.behaviorId();
+        if (id == 14 || id == 926) count = (int) Math.min(count, Math.max(0L, player.inventory.gold / 500000000L));
+        return count;
+    }
+
+    private void nhapNgocRong(Player player, boolean all) {
         if (player.combineNew.itemsCombine.size() != 1) return;
         Item source = player.combineNew.itemsCombine.get(0);
         int id = source.template.behaviorId(), target;
@@ -2523,10 +2535,13 @@ public class CombineServiceNew {
         if (id > 14 && id <= 20) target = id - 1;
         else if (id == 14 || id == 926) { target = 925; cost = 500000000L; }
         else return;
-        if (source.quantity < 7 || player.inventory.gold < cost) return;
+        int count = all ? dragonBallFusionCount(player, source) : 1;
+        cost *= count;
+        if (count <= 0 || source.quantity < count * 7 || player.inventory.gold < cost) return;
         Item reward = ItemService.gI().createLegacyItem((short)target);
+        reward.quantity = count;
         if (id == 926) reward.itemOptions.add(new ItemOption(93, 70));
-        if (!replaceItems(player, reward, new int[]{7}, source)) return;
+        if (!replaceItems(player, reward, new int[]{count * 7}, source)) return;
         player.inventory.subGold(cost);
         sendEffectCombineDB(player, reward.template.iconID);
         InventoryService.gI().sendItemBags(player); Service.getInstance().sendMoney(player); reOpenItemCombine(player);
@@ -3528,7 +3543,7 @@ public class CombineServiceNew {
             case PHA_LE_HOA_TRANG_BI_X10:
                 return "Chọn trang bị\n(Áo, quần, găng, giày hoặc rađa)\nSau đó chọn 'Nâng cấp'\n Khi nâng cấp thành công hoặc đủ 5 lần thì sẽ dừng lại";
             case NHAP_NGOC_RONG:
-                return "Vào hành trang\nChọn 7 viên ngọc cùng sao\nSau đó chọn 'Làm phép'";
+                return "Vào hành trang\nChọn chồng ngọc cùng sao (ít nhất 7 viên)\nChọn 'Làm phép' để ép 1 lần\nHoặc 'Ép tất cả' để ép số lượng lớn\nCứ 7 viên đổi 1 viên cấp cao, giữ lại ngọc dư";
             case CHE_TAO_DO_THIEN_SU:
                 return "Vào hành trang\nChọn 99 Công thức theo Hành tinh\nkèm 99 đá thiên sứ\n và 999 mảnh thiên sứ\n "
                         + "sẽ cho ra đồ thiên sứ từ 0-15% chỉ số"

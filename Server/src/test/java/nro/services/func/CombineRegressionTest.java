@@ -296,6 +296,51 @@ public class CombineRegressionTest extends nro.support.ItemTestCase {
         Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(14,7))); ready(p,NHAP_NGOC_RONG,0); service.startCombine(p,0);
         assertNotNull(find(p,925)); assertNull(find(p,1015)); assertNull(find(p,14)); assertEquals(19500000000L,p.inventory.gold);
     }
+    @Test public void bulkDragonBallFusionKeepsRemainderAndCannotReplay() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(20,703)); ready(p,NHAP_NGOC_RONG,0);
+        assertEquals("Ép tất cả",menu.buttons[1]); assertTrue(menu.text.contains("dùng 700 viên, nhận 100"));
+        service.startCombine(p,1); service.startCombine(p,1);
+        assertEquals(100,find(p,19).quantity); assertEquals(3,find(p,20).quantity);
+        assertEquals(20000000000L,p.inventory.gold);
+    }
+    @Test public void bulkDragonBallFusionSupportsEveryExistingTierAndReusesConsumedSlot() {
+        for(int id=14;id<=20;id++) {
+            Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(id,70)));
+            ready(p,NHAP_NGOC_RONG,0); service.startCombine(p,1);
+            assertNull(find(p,id)); assertEquals(10,find(p,id==14?925:id-1).quantity);
+            assertEquals(id==14?15000000000L:20000000000L,p.inventory.gold);
+        }
+    }
+    @Test public void bulkIceDragonBallFusionIsLimitedByGoldAndPreservesRewardExpiry() {
+        Player p=player(); p.inventory.gold=1200000000L; p.inventory.itemsBag.set(0,item(926,70));
+        ready(p,NHAP_NGOC_RONG,0); assertTrue(menu.text.contains("dùng 14 viên, nhận 2"));
+        assertTrue(menu.text.contains("1000000000 vàng")); service.startCombine(p,1);
+        assertEquals(56,find(p,926).quantity); assertEquals(2,find(p,925).quantity);
+        assertEquals(70,stat(find(p,925),93)); assertEquals(200000000L,p.inventory.gold);
+    }
+    @Test public void bulkDragonBallFusionRejectsFullBagWithoutConsumingAnything() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(14,15)));
+        ready(p,NHAP_NGOC_RONG,0); service.startCombine(p,1);
+        assertEquals(15,find(p,14).quantity); assertNull(find(p,925)); assertEquals(20000000000L,p.inventory.gold);
+    }
+    @Test public void bulkDragonBallFusionCanMergeIntoAnExistingStackInAFullBag() {
+        Player p=player(); p.inventory.itemsBag=new ArrayList<>(List.of(item(20,15),item(19,5,73,0)));
+        ready(p,NHAP_NGOC_RONG,0); service.startCombine(p,1);
+        assertEquals(1,find(p,20).quantity); assertEquals(7,find(p,19).quantity);
+    }
+    @Test public void singleDragonBallFusionStillConsumesOnlySevenAndCancelDoesNothing() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(20,70)); ready(p,NHAP_NGOC_RONG,0);
+        service.startCombine(p,2); assertEquals(70,find(p,20).quantity); assertNull(find(p,19));
+        ready(p,NHAP_NGOC_RONG,0); service.startCombine(p,0);
+        assertEquals(63,find(p,20).quantity); assertEquals(1,find(p,19).quantity);
+    }
+    @Test public void bulkDragonBallFusionRejectsChangedIngredientsAndInsufficientGold() {
+        Player p=player(); p.inventory.itemsBag.set(0,item(20,70)); ready(p,NHAP_NGOC_RONG,0);
+        find(p,20).quantity=69; service.startCombine(p,1); assertEquals(69,find(p,20).quantity); assertNull(find(p,19));
+        p=player(); p.inventory.gold=499999999L; p.inventory.itemsBag.set(0,item(14,70));
+        ready(p,NHAP_NGOC_RONG,0); service.startCombine(p,1);
+        assertEquals(70,find(p,14).quantity); assertNull(find(p,925)); assertEquals(499999999L,p.inventory.gold);
+    }
     @Test public void bookUpgradeFailureConsumesToolsButKeepsBook() {
         Player p=player(); Item book=item(1285,1,50,10,230,3,231,1000); p.inventory.itemsBag.set(0,book); p.inventory.itemsBag.set(1,item(1282,10));
         ready(p,NANG_CAP_SACH_TUYET_KY,0,1); service.startCombine(p,0); assertSame(book,p.inventory.itemsBag.get(0)); assertNull(find(p,1282)); assertNull(find(p,1286)); assertEquals(10f,service.chance,0);
