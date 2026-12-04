@@ -40,6 +40,18 @@ public class SkillService {
     }
 
     public boolean useSkill(Player player, Player plTarget, Mob mobTarget, Message message) {
+        boolean teleport = player != null && player.playerSkill != null
+                && player.playerSkill.skillSelect != null && player.playerSkill.skillSelect.template != null
+                && player.playerSkill.skillSelect.template.id == Skill.DICH_CHUYEN_TUC_THOI;
+        boolean used = useSkillInternal(player, plTarget, mobTarget, message);
+        // Older clients predict DCTT and block movement until position command 123 arrives.
+        if (!used && teleport && player.zone != null && !player.isDie()) {
+            Service.getInstance().setPos(player, player.location.x, player.location.y);
+        }
+        return used;
+    }
+
+    private boolean useSkillInternal(Player player, Player plTarget, Mob mobTarget, Message message) {
         try {
             if (player == null || player.zone == null || player.isDie()
                     || player.playerSkill == null || player.playerSkill.skillSelect == null

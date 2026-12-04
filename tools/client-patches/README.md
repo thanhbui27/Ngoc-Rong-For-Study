@@ -173,6 +173,16 @@ existing images and advances the item cache version; no client rebuild is
 needed for the shop icons.
 
 
+## Rejected DCTT recovery (2026-12-04)
+
+`dctt-rejection-recovery.patch` is applied to the local Unity client. DCTT no
+longer moves the local character or sets the movement-send lock before the
+server accepts the cast. Existing command 123 supplies the accepted position.
+The server also sends that command with the unchanged authoritative position
+when DCTT is rejected, allowing older clients to recover from their prediction.
+Range, mana and cooldown validation still apply. The client change requires
+a rebuilt executable; the rejection recovery is available after server deploy.
+
 ## Bà Hạt Mít first-open investigation (2026-12-04)
 
 `bhm-menu-timing.patch` is applied to the local Unity sources. It logs elapsed

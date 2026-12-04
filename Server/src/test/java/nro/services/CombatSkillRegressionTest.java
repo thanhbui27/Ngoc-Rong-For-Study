@@ -67,6 +67,10 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
     }
     private static class CombatPlayer extends Player {
         int deaths;
+        byte[] teleportPosition;
+        @Override public void sendMessage(nro.server.io.Message message) {
+            if (message.command == 123) teleportPosition = message.getData();
+        }
         @Override public int version() { return 214; }
         @Override public boolean isAdmin() { return false; }
         @Override public void setDie(Player attacker) {
@@ -328,6 +332,25 @@ public class CombatSkillRegressionTest extends nro.support.ItemTestCase {
         assertFalse(skills.useSkill(p, null, mob(arena, 151), null));
         assertFalse(skills.useSkill(p, null, mob(other, 100), null));
         assertEquals(1000, p.nPoint.mp); assertEquals(0, p.nPoint.numAttack); assertEquals(0, s.lastTimeUseThisSkill);
+    }
+    @Test public void rejectedTeleportReturnsAuthoritativePositionAndAllowsNextAttack() throws Exception {
+        for (int rejection = 0; rejection < 3; rejection++) {
+            CombatPlayer p = player(); Skill teleport = select(p, Skill.DICH_CHUYEN_TUC_THOI, 1);
+            Mob target = mob(arena, rejection == 0 ? 301 : 100);
+            if (rejection == 1) { teleport.manaUse = 100; p.nPoint.mp = 0; }
+            if (rejection == 2) { teleport.coolDown = 60000; teleport.lastTimeUseThisSkill = System.currentTimeMillis(); }
+            assertFalse(skills.useSkill(p, null, target, null));
+            assertNotNull(p.teleportPosition);
+            var position = new java.io.DataInputStream(new java.io.ByteArrayInputStream(p.teleportPosition));
+            assertEquals(p.id, position.readInt());
+            assertEquals(100, position.readShort()); assertEquals(100, position.readShort());
+            assertEquals(1, position.readByte());
+            assertEquals(1000, target.point.hp);
+            target.location.x = 100; p.nPoint.mp = 1000;
+            select(p, Skill.DRAGON, 1);
+            assertTrue(skills.useSkill(p, null, target, null));
+            assertTrue(target.point.hp < 1000);
+        }
     }
     @Test public void unownedOrLockedSkillCannotBeCast() {
         Player p = player(); Skill s = select(p, Skill.DRAGON, 1); Mob m = mob(arena, 100);

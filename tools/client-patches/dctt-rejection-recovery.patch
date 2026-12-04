@@ -1,0 +1,25 @@
+--- a/Assets/Scripts/Char.cs
++++ b/Assets/Scripts/Char.cs
+@@ -5169,21 +5169,8 @@
+ 		}
+ 		if (skillPaint.id >= 128 && skillPaint.id <= 134)
+ 		{
++			// Server command 123 owns the teleport; a rejected cast must not lock movement.
+ 			skillPaint = GameScr.sks[skillPaint.id - 65];
+-			if (charFocus != null)
+-			{
+-				cx = charFocus.cx;
+-				cy = charFocus.cy;
+-				currentMovePoint = null;
+-			}
+-			if (mobFocus != null)
+-			{
+-				cx = mobFocus.x;
+-				cy = mobFocus.y;
+-				currentMovePoint = null;
+-			}
+-			ServerEffect.addServerEffect(60, cx, cy, 1);
+-			telePortSkill = true;
+ 		}
+ 		if (skillPaint.id >= 107 && skillPaint.id <= 113)
+ 		{
