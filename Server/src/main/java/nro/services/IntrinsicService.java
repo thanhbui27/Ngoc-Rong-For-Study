@@ -18,6 +18,7 @@ public class IntrinsicService {
 
     private static IntrinsicService i;
     private static final int[] COST_OPEN = { 10, 20, 40, 80, 160, 320, 640, 1280 };
+    private static final int COST_OPEN_VIP = 100;
 
     public static IntrinsicService gI() {
         if (i == null) {
@@ -98,7 +99,7 @@ public class IntrinsicService {
 
     public void showConfirmOpenVip(Player player) {
         NpcService.gI().createMenuConMeo(player, ConstNpc.CONFIRM_OPEN_INTRINSIC_VIP, -1,
-                "Bạn có muốn mở Nội Tại\nvới giá là 500 hồng ngọc và\ntái lập giá vàng quay lại ban đầu không?",
+                "Bạn có muốn mở Nội Tại\nvới giá là " + COST_OPEN_VIP + " ngọc xanh và\ntái lập giá vàng quay lại ban đầu không?",
                 "Mở\nNội VIP", "Từ chối");
     }
 
@@ -142,8 +143,8 @@ public class IntrinsicService {
 
     public void openVip(Player player) {
         if (player.nPoint.power >= 10000000000L) {
-            int gem = 500;
-            if (player.inventory.getGem() >= 500) {
+            int gem = COST_OPEN_VIP;
+            if (player.inventory.getGem() >= gem) {
                 player.inventory.subGem(gem);
                 PlayerService.gI().sendInfoHpMpMoney(player);
                 changeIntrinsic(player);
