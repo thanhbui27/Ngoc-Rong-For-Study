@@ -967,59 +967,9 @@ public class UseItem {
     }
 
     private void showListBoss1(Player player, Item item) {
-        final byte OPCODE_SHOW_BOSS_LIST = -96;
-
-        Message msg = null;
-        try {
-            InventoryService.gI().subQuantityItemsBag(player, item, 1);
-
-            msg = new Message(OPCODE_SHOW_BOSS_LIST);
-            msg.writer().writeByte(0);
-            msg.writer().writeUTF("Boss (SL: " + BossManager.BOSSES_IN_GAME.size() + ")");
-
-            // Đếm số boss sống, không phải Yar
-            long aliveBossCount = BossManager.BOSSES_IN_GAME.stream()
-                    .filter(boss -> boss != null && !BossFactory.isYar((byte) boss.id))
-                    .count();
-            msg.writer().writeByte((int) aliveBossCount);
-
-            for (Boss boss : BossManager.BOSSES_IN_GAME) {
-                if (boss == null || BossFactory.isYar((byte) boss.id)) {
-                    continue;
-                }
-
-                msg.writer().writeInt((int) boss.id);
-                msg.writer().writeInt((int) boss.id); // Có thể bạn nên dùng id và model id khác nhau?
-                msg.writer().writeShort(boss.getHead());
-
-                if (player.isVersionAbove(220)) {
-                    Part part = PartManager.getInstance().find(boss.getHead());
-                    msg.writer().writeShort(part != null ? part.getIcon(0) : -1);
-                }
-
-                msg.writer().writeShort(boss.getBody());
-                msg.writer().writeShort(boss.getLeg());
-                msg.writer().writeUTF(boss.name);
-
-                if (boss.zone != null && boss.zone.map != null) {
-                    msg.writer().writeUTF("Sống");
-                    msg.writer().writeUTF(
-                            player.getSession().actived ? boss.zone.map.mapName + " (" + boss.zone.map.mapId + ")"
-                                    : boss.zone.map.mapName + " (" + boss.zone.map.mapId + ") khu " + boss.zone.zoneId);
-                } else {
-                    msg.writer().writeUTF("Chết");
-                    msg.writer().writeUTF("Chết rồi");
-                }
-            }
-
-            player.sendMessage(msg);
-        } catch (Exception e) {
-            e.printStackTrace(); // Hoặc Log.error(...)
-        } finally {
-            if (msg != null) {
-                msg.cleanup();
-            }
-        }
+        InventoryService.gI().subQuantityItemsBag(player, item, 1);
+        InventoryService.gI().sendItemBags(player);
+        Service.getInstance().showListBoss1(player);
     }
 
     public void nhanthoikhong(Player pl, Item it) {

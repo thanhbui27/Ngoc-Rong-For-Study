@@ -4,6 +4,7 @@ import security.PasswordHash;
 
 import java.io.DataOutputStream;
 import nro.consts.Cmd;
+import nro.consts.ConstMap;
 import nro.consts.ConstNpc;
 import nro.consts.ConstPlayer;
 import nro.data.DataGame;
@@ -157,12 +158,48 @@ public class Service {
         sendTitle1(player, id);
     }
 
+    public static final int MAX_BOSS_LIST_ENTRIES = Byte.MAX_VALUE;
+
+    public static List<Boss> getVisibleBossesForList() {
+        List<Boss> alive = new ArrayList<>();
+        List<Boss> dead = new ArrayList<>();
+        for (Boss boss : BossManager.BOSSES_IN_GAME) {
+            if (boss == null || boss.name == null || BossFactory.isYar(boss.id) || !boss.isWorldBossType()) {
+                continue;
+            }
+            if (boss instanceof Broly broly && broly.bossType == BossFactory.BROLY) {
+                continue;
+            }
+            Zone bossZone = boss.zone;
+            if (bossZone != null && bossZone.map != null) {
+                if (bossZone.map.isMapOffline || bossZone.map.type != ConstMap.MAP_NORMAL) {
+                    continue;
+                }
+                alive.add(boss);
+            } else {
+                dead.add(boss);
+            }
+        }
+        List<Boss> result = new ArrayList<>(Math.min(MAX_BOSS_LIST_ENTRIES, alive.size() + dead.size()));
+        for (Boss boss : alive) {
+            if (result.size() >= MAX_BOSS_LIST_ENTRIES) {
+                break;
+            }
+            result.add(boss);
+        }
+        for (Boss boss : dead) {
+            if (result.size() >= MAX_BOSS_LIST_ENTRIES) {
+                break;
+            }
+            result.add(boss);
+        }
+        return result;
+    }
+
     public void showListBoss(Player pl) {
         Message msg = null;
         try {
-            List<Boss> bosses = BossManager.BOSSES_IN_GAME.stream()
-                    .filter(boss -> boss != null && boss.name != null)
-                    .toList();
+            List<Boss> bosses = getVisibleBossesForList();
 
             msg = new Message(-91);
             msg.writer().writeByte(bosses.size());
@@ -171,9 +208,10 @@ public class Service {
                 String bossInfo = "Boss: " + boss.name;
                 String location;
 
-                if (boss.zone != null && boss.zone.map != null) {
+                Zone bossZone = boss.zone;
+                if (bossZone != null && bossZone.map != null) {
                     bossInfo += " (HP: " + Util.numberToMoney(boss.nPoint.hp) + ")";
-                    location = boss.zone.map.mapName + " (" + boss.zone.map.mapId + ") khu vực: " + boss.zone.zoneId;
+                    location = bossZone.map.mapName + " (" + bossZone.map.mapId + ") khu vực: " + bossZone.zoneId;
                 } else {
                     location = "Chưa xuất hiện";
                 }
@@ -182,7 +220,7 @@ public class Service {
             }
             pl.sendMessage(msg);
         } catch (Exception e) {
-            Log.error(Service.class, e); // Hoặc in ra lỗi nếu chưa dùng logger
+            Log.error(Service.class, e);
         } finally {
             if (msg != null) {
                 msg.cleanup();
@@ -190,19 +228,17 @@ public class Service {
         }
     }
 
-    private void showListBoss1(Player player) {
+    public void showListBoss1(Player player) {
         final byte OPCODE_SHOW_BOSS_LIST = -96;
         Message msg = null;
 
         try {
+            List<Boss> bosses = getVisibleBossesForList();
+            boolean actived = player.getSession() != null && player.getSession().actived;
+
             msg = new Message(OPCODE_SHOW_BOSS_LIST);
             msg.writer().writeByte(0);
-            msg.writer().writeUTF("Boss (SL: " + BossManager.BOSSES_IN_GAME.size() + ")");
-
-            List<Boss> bosses = BossManager.BOSSES_IN_GAME.stream()
-                    .filter(b -> b != null && !BossFactory.isYar((byte) b.id))
-                    .toList();
-
+            msg.writer().writeUTF("Boss (SL: " + bosses.size() + ")");
             msg.writer().writeByte(bosses.size());
 
             for (Boss boss : bosses) {
@@ -218,13 +254,14 @@ public class Service {
                 msg.writer().writeShort(boss.getLeg());
                 msg.writer().writeUTF(boss.name);
 
-                if (boss.zone != null && boss.zone.map != null) {
+                Zone bossZone = boss.zone;
+                if (bossZone != null && bossZone.map != null) {
                     msg.writer().writeUTF("Sống");
-                    String mapInfo = boss.zone.map.mapName + " (" + boss.zone.map.mapId + ")";
-                    if (!player.getSession().actived) {
+                    String mapInfo = bossZone.map.mapName + " (" + bossZone.map.mapId + ")";
+                    if (!actived) {
                         msg.writer().writeUTF(mapInfo);
                     } else {
-                        msg.writer().writeUTF(mapInfo + " khu " + boss.zone.zoneId);
+                        msg.writer().writeUTF(mapInfo + " khu " + bossZone.zoneId);
                     }
                 } else {
                     msg.writer().writeUTF("Chết");
@@ -233,7 +270,7 @@ public class Service {
             }
             player.sendMessage(msg);
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.error(Service.class, e);
         } finally {
             if (msg != null) {
                 msg.cleanup();

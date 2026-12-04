@@ -545,13 +545,7 @@ public abstract class Boss extends Player implements BossInterface {
         return DEFAULT_LIVE_TIME_MS;
     }
 
-    protected boolean shouldAutoDespawn() {
-        if (this.zone == null || this.zone.map == null) {
-            return false;
-        }
-        if (this.zone.map.isMapOffline || this.zone.map.type != ConstMap.MAP_NORMAL) {
-            return false;
-        }
+    public boolean isWorldBossType() {
         return !(this instanceof CBoss)
                 && !(this instanceof BossMabuWar)
                 && !(this instanceof BossDHVT)
@@ -562,6 +556,17 @@ public abstract class Boss extends Player implements BossInterface {
                 && !(this instanceof BossKhiGasHuyDiet)
                 && !(this instanceof Boss_ThanMeo)
                 && !(this instanceof Boss_Yanjiro);
+    }
+
+    protected boolean shouldAutoDespawn() {
+        Zone currentZone = this.zone;
+        if (currentZone == null || currentZone.map == null) {
+            return false;
+        }
+        if (currentZone.map.isMapOffline || currentZone.map.type != ConstMap.MAP_NORMAL) {
+            return false;
+        }
+        return isWorldBossType();
     }
 
     protected void expireAndDespawn() {

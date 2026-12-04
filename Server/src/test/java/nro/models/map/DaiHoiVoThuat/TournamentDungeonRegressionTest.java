@@ -813,6 +813,40 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         assertTrue(boss.isDie()); assertSame(pet, master.pet); assertNull(pet.pet);
     }
 
+    @Test public void bossListHidesNormalBrolyKeepsSuperBrolyPreventsYardratByteCollisionAndCapsAt127() {
+        Zone arena = zone(0);
+        // Normal Broly must be hidden
+        ScriptedBroly normalBroly = new ScriptedBroly(0);
+        normalBroly.zone = arena;
+
+        // Super Broly whose low byte collides with TAP_SU_1 (-104) must STILL be visible
+        ScriptedBroly superBroly = new ScriptedBroly(0);
+        superBroly.zone = arena;
+        superBroly.triggerTransform(BossFactory.SUPER_BROLY, 4_000_000);
+        superBroly.id = -1_000_000_104L; // low byte == -104 (TAP_SU_1)
+        assertFalse(BossFactory.isYar(superBroly.id));
+        assertTrue(BossFactory.isYar(BossFactory.TAP_SU_1));
+
+        // MabuWar boss must be excluded so event/dungeon bosses do not crowd out world bosses
+        Boss mabuBoss = new nro.models.boss.mabu_war.Drabula_Tang1(114, 0);
+        mabuBoss.zone = zone(114);
+
+        // Add >130 extra non-Broly bosses to verify signed byte cap (127)
+        for (int i = 0; i < 135; i++) {
+            Boss extra = new SuperBroly();
+            extra.id = -2_000_000 - i;
+            extra.zone = (i < 5) ? arena : null;
+        }
+
+        List<Boss> visible = nro.services.Service.getVisibleBossesForList();
+        assertEquals(Byte.MAX_VALUE, visible.size());
+        assertFalse("Normal Broly should be hidden from boss list", visible.contains(normalBroly));
+        assertFalse("MabuWar boss should be excluded from world boss list", visible.contains(mabuBoss));
+        assertTrue("Super Broly must appear even if low byte collides with Yardrat id", visible.contains(superBroly));
+        // Alive bosses appear before dead bosses
+        assertNotNull(visible.get(0).zone);
+    }
+
     @Test public void startImmediatelySpawnsBossOnFirstTickWithoutWaitingInitialRest() {
         LoveBoss boss = new LoveBoss();
         assertNull(boss.zone);
