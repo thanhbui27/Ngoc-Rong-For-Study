@@ -8,6 +8,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import nro.models.map.Zone;
+import nro.models.map.SantaCity;
 import nro.models.map.dungeon.zones.ZSnakeRoad;
 import nro.models.player.Location;
 import nro.models.player.Player;
@@ -171,7 +172,7 @@ public class Mob {
 
     public void update() {
         if (this.isDie()) {
-            if ((zone instanceof ZSnakeRoad)) {
+            if (zone instanceof ZSnakeRoad || zone.map instanceof SantaCity) {
                 return;
             }
             if ((zone.map.type == ConstMap.MAP_NORMAL
