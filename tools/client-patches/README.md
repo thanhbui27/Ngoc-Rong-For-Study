@@ -173,6 +173,37 @@ existing images and advances the item cache version; no client rebuild is
 needed for the shop icons.
 
 
+## DCTT interrupting a rejected map transfer (2026-12-05)
+
+`dctt-map-reset.patch` is applied after `dctt-revival-state.patch` in the local
+Unity project. A rejected map transfer (command 46) now releases `ischangingMap`
+as soon as its reply arrives. Previously, a reset to a different height waited
+for animation state 16 to finish before releasing that flag. A DCTT position
+reply (123), or death followed by revival, could interrupt that animation and
+leave movement packets permanently suppressed while the character moved locally.
+The next authoritative position then pulled the character back.
+
+Waypoint detection skips state 16, including the air-map boundary, so releasing
+the request flag does not immediately retry the rejected transfer during its
+reset animation. Ordinary DCTT replies still preserve an actual pending map
+transfer's movement gate.
+
+`python tools/client-patches/test_dctt_revival.py` reproduces the interrupted-reset
+failure on the previous source and passes on the patched source. It uses the
+actual reset, position-update, waypoint and movement-send methods, covering DCTT,
+death/revival, both waypoint paths, normal/same-height resets and a still-pending
+map transfer. `test_skill_switch.py` also passes all 54 assertions. These are
+isolated regressions; the user's exact live packet sequence was not captured.
+The client must be rebuilt; deploying the server alone cannot apply this fix.
+
+The existing Windows x64 IL2CPP build at `NroHihi/build/Nro Bun.exe` was rebuilt
+successfully on 2026-12-05 with obfuscation enabled. The batch Editor exited with
+code 0; the managed build input contains all three updated methods, and native
+GameAssembly/metadata were regenerated. The prior build, source backup, build log
+and new artifact hashes are retained outside this repository in
+`D:/Code/game nro/.codex-backups/dctt-map-reset-20261205`. Live gameplay remains
+unverified; no live account or VPS was accessed for this change.
+
 ## DCTT across death and revival (2026-12-04)
 
 `dctt-revival-state.patch` is applied after `dctt-rejection-recovery.patch` in

@@ -1,0 +1,34 @@
+--- a/Assets/Scripts/Char.cs
++++ b/Assets/Scripts/Char.cs
+@@ -1712,6 +1712,7 @@
+ 
+ 	public bool isInWaypoint()
+ 	{
++		if (statusMe == 16) return false;
+ 		if (TileMap.isInAirMap() && cy >= TileMap.pxh - 48)
+ 		{
+ 			return true;
+@@ -3267,13 +3268,14 @@
+ 
+ 	public void setResetPoint(int x, int y)
+ 	{
++		// The server has rejected the transfer; DCTT or death may interrupt its reset animation.
++		ischangingMap = false;
+ 		InfoDlg.hide();
+ 		currentMovePoint = null;
+ 		int num = cx - x;
+ 		if (cy - y == 0)
+ 		{
+ 			cx = x;
+-			ischangingMap = false;
+ 			isLockKey = false;
+ 			return;
+ 		}
+@@ -3374,7 +3376,6 @@
+ 			cy = cp3;
+ 			statusMe = 1;
+ 			cp3 = 0;
+-			ischangingMap = false;
+ 			Service.gI().charMove();
+ 		}
+ 		cf = 23;
