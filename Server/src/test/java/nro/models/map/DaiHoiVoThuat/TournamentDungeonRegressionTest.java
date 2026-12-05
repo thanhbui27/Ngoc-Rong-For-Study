@@ -475,6 +475,36 @@ public class TournamentDungeonRegressionTest extends nro.support.ItemTestCase {
         void target(Player player) { plAttack = player; targetCountChangePlayerAttack = 100; countChangePlayerAttack = 0; }
     }
 
+    @Test public void superBrolySpecialSkillsKeepFullDamageBeforeDefense() {
+        Zone arena = zone(0);
+        Player attacker = player(1, arena, null);
+        Skill skill = new Skill();
+        skill.template = new SkillTemplate();
+        attacker.playerSkill.skillSelect = skill;
+        for (Boss boss : new Boss[] { new ScriptedBroly(0), new LoveBoss() }) {
+            boss.zone = arena;
+            for (int bossType : new int[] { BossFactory.SUPER_BROLY, BossFactory.SUPER_BROLY_RED }) {
+                boss.bossType = bossType;
+                boss.nPoint.hp = boss.nPoint.hpMax = 1_000_000;
+                boss.nPoint.def = 100;
+                for (int skillId : new int[] { Skill.TU_SAT, Skill.QUA_CAU_KENH_KHI, Skill.MAKANKOSAPPO }) {
+                    skill.template.id = (byte) skillId;
+                    int hpBefore = boss.nPoint.hp;
+                    assertEquals(900, boss.injured(attacker, 1000, true, false));
+                    assertEquals(hpBefore - 900, boss.nPoint.hp);
+                }
+                skill.template.id = Skill.DRAGON;
+                assertEquals(400, boss.injured(attacker, 1000, true, false));
+            }
+        }
+        Boss otherBoss = new LoveBoss(); otherBoss.zone = arena;
+        otherBoss.bossType = BossFactory.BILL;
+        otherBoss.nPoint.hp = otherBoss.nPoint.hpMax = 1_000_000;
+        otherBoss.nPoint.def = 100;
+        skill.template.id = Skill.TU_SAT;
+        assertEquals(400, otherBoss.injured(attacker, 1000, true, false));
+    }
+
     @Test public void transformedBrolyRespawnsAsBrolyAndRemovesOldCompanion() {
         class PhasedBroly extends Broly {
             void transformForTest() { bossType = BossFactory.SUPER_BROLY; data = BossData.BROLY.get(bossType); init(); }
