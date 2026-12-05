@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import nro.models.item.ItemTemplate;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -16,12 +17,13 @@ public class MysteryGiftRewardsTest {
 
     @Test public void fullRollSpaceHasTheAgreedRatesAndContainsOnlyTheAllowedCostumes() {
         for (var kind : new LuckyGiftRewards.Kind[]{LuckyGiftRewards.Kind.GOKU_NORMAL, LuckyGiftRewards.Kind.CADIC_NORMAL,
-                LuckyGiftRewards.Kind.VIP, LuckyGiftRewards.Kind.BLACK}) {
+                LuckyGiftRewards.Kind.GOKU_VIP, LuckyGiftRewards.Kind.CADIC_VIP, LuckyGiftRewards.Kind.BLACK}) {
             int timed = 0, permanent = 0, materials = 0;
             Set<Integer> allowed = switch (kind) {
                 case GOKU_NORMAL -> Set.of(1595, 1587);
                 case CADIC_NORMAL -> Set.of(1743, 1745);
-                case VIP -> Set.of(1553, 1693);
+                case GOKU_VIP -> Set.of(1553);
+                case CADIC_VIP -> Set.of(1693);
                 default -> Set.of(2020);
             };
             Random random = new Random(456);
@@ -43,9 +45,27 @@ public class MysteryGiftRewardsTest {
                     else permanent++;
                 }
             }
-            assertEquals(kind == LuckyGiftRewards.Kind.VIP ? 10 : 20, permanent);
-            assertEquals(kind == LuckyGiftRewards.Kind.VIP ? 1490 : kind == LuckyGiftRewards.Kind.BLACK ? 1980 : 980, timed);
-            assertEquals(kind == LuckyGiftRewards.Kind.VIP ? 8500 : kind == LuckyGiftRewards.Kind.BLACK ? 8000 : 9000, materials);
+            boolean vip = kind == LuckyGiftRewards.Kind.GOKU_VIP || kind == LuckyGiftRewards.Kind.CADIC_VIP;
+            assertEquals(vip ? 10 : 20, permanent);
+            assertEquals(vip ? 1490 : kind == LuckyGiftRewards.Kind.BLACK ? 1980 : 980, timed);
+            assertEquals(vip ? 8500 : kind == LuckyGiftRewards.Kind.BLACK ? 8000 : 9000, materials);
+        }
+    }
+
+    @Test public void vipBagTemplatesOnlyAwardTheirOwnCharacter() {
+        for (int bagId : new int[]{3001, 3003}) {
+            ItemTemplate template = new ItemTemplate();
+            template.id = (short) bagId;
+            template.type = 27;
+            template.iconID = (short) (14518 + bagId - 3000);
+            var kind = LuckyGiftRewards.kind(template);
+            assertEquals(bagId == 3001 ? LuckyGiftRewards.Kind.GOKU_VIP : LuckyGiftRewards.Kind.CADIC_VIP, kind);
+            Random random = new Random(456);
+            for (int bucket = 0; bucket < 1500; bucket++) {
+                var reward = MysteryGiftRewards.roll(kind, bucket, random);
+                assertEquals(bagId == 3001 ? 1553 : 1693, reward.templateId());
+                assertEquals(LuckyGiftRewards.Namespace.CURRENT, reward.namespace());
+            }
         }
     }
 
@@ -79,9 +99,10 @@ public class MysteryGiftRewardsTest {
 
     @Test public void allMaterialFamiliesUseReducedQuantitiesAtBothEndsOfEveryTier() {
         var kinds = new LuckyGiftRewards.Kind[]{LuckyGiftRewards.Kind.GOKU_NORMAL,
-                LuckyGiftRewards.Kind.VIP, LuckyGiftRewards.Kind.BLACK};
-        int[][] quantities = {{1,3},{2,5},{5,10}};
-        for (int tier = 0; tier < kinds.length; tier++) {
+                LuckyGiftRewards.Kind.GOKU_VIP, LuckyGiftRewards.Kind.CADIC_VIP, LuckyGiftRewards.Kind.BLACK};
+        int[][] quantities = {{1,3},{2,5},{2,5},{5,10}};
+        for (int index = 0; index < kinds.length; index++) {
+            int tier = index == 0 ? 0 : index == 3 ? 2 : 1;
             Map<String,Integer> totals = new HashMap<>();
             for (int family = 0; family < 100; family++) for (boolean high : new boolean[]{false,true}) {
                 int selected = family;
@@ -89,7 +110,7 @@ public class MysteryGiftRewardsTest {
                     @Override public int nextInt(int bound) { return bound == 100 ? selected : high ? bound - 1 : 0; }
                     @Override public int nextInt(int origin, int bound) { return high ? bound - 1 : origin; }
                 };
-                var reward = MysteryGiftRewards.roll(kinds[tier], 9999, random);
+                var reward = MysteryGiftRewards.roll(kinds[index], 9999, random);
                 assertEquals(LuckyGiftRewards.Namespace.LEGACY, reward.namespace());
                 int id = reward.templateId();
                 String name = id >= 1066 && id <= 1070 ? "shards" : id >= 220 && id <= 224 ? "stones"
@@ -97,7 +118,7 @@ public class MysteryGiftRewardsTest {
                         : id >= 1079 && id <= 1083 ? "luck" : id == 987 ? "protection"
                         : id == 225 ? "fragments" : "buffs";
                 if (!high) totals.merge(name, 1, Integer::sum);
-                int expected = name.equals("shards") ? quantities[tier][high ? 1 : 0]
+                int expected = name.equals("shards") ? quantities[index][high ? 1 : 0]
                         : name.equals("stones") && high ? tier + 1 : name.equals("fragments") && high ? 3 : 1;
                 assertEquals(name + " tier " + tier, expected, reward.quantity());
             }
@@ -114,7 +135,7 @@ public class MysteryGiftRewardsTest {
         for (int id = 1074; id <= 1083; id++) materials.add(id);
         for (var kind : new LuckyGiftRewards.Kind[]{LuckyGiftRewards.Kind.FLOWER,
                 LuckyGiftRewards.Kind.GOKU_NORMAL, LuckyGiftRewards.Kind.CADIC_NORMAL,
-                LuckyGiftRewards.Kind.VIP, LuckyGiftRewards.Kind.BLACK}) {
+                LuckyGiftRewards.Kind.GOKU_VIP, LuckyGiftRewards.Kind.CADIC_VIP, LuckyGiftRewards.Kind.BLACK}) {
             Set<Integer> expected = new java.util.HashSet<>(materials);
             expected.addAll(kind == LuckyGiftRewards.Kind.BLACK ? Set.of(1150,1151,1152,1154) : Set.of(381,382,383,385));
             Set<Integer> actual = new java.util.HashSet<>();

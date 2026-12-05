@@ -14,7 +14,7 @@ public final class LuckyGiftRewards {
     public static final int DREAM_CLOUD_ID = 3093;
     public static final int DREAM_DINO_ID = 3094;
 
-    public enum Kind { FLOWER, EGG, GOKU_NORMAL, CADIC_NORMAL, VIP, BLACK }
+    public enum Kind { FLOWER, EGG, GOKU_NORMAL, CADIC_NORMAL, GOKU_VIP, CADIC_VIP, BLACK }
     public enum Namespace { CURRENT, LEGACY }
     public record Bonus(int optionId, int value) { }
     public record Reward(int templateId, Namespace namespace, int quantity, List<Bonus> bonuses) {
@@ -31,7 +31,8 @@ public final class LuckyGiftRewards {
             return switch (template.id) {
                 case 3000 -> Kind.GOKU_NORMAL;
                 case 3002 -> Kind.CADIC_NORMAL;
-                case 3001, 3003 -> Kind.VIP;
+                case 3001 -> Kind.GOKU_VIP;
+                case 3003 -> Kind.CADIC_VIP;
                 default -> Kind.BLACK;
             };
         }

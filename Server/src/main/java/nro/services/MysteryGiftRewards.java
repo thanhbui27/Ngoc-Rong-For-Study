@@ -40,7 +40,7 @@ public final class MysteryGiftRewards {
         int permanent, costumeChance;
         switch (kind) {
             case GOKU_NORMAL, CADIC_NORMAL -> { permanent = 20; costumeChance = 1000; }
-            case VIP -> { permanent = 10; costumeChance = 1500; }
+            case GOKU_VIP, CADIC_VIP -> { permanent = 10; costumeChance = 1500; }
             case BLACK -> { permanent = 20; costumeChance = 2000; }
             default -> throw new IllegalArgumentException("Not a mystery bag");
         }
@@ -48,7 +48,8 @@ public final class MysteryGiftRewards {
         int id = switch (kind) {
             case GOKU_NORMAL -> random.nextBoolean() ? 1595 : 1587;
             case CADIC_NORMAL -> random.nextBoolean() ? 1743 : 1745;
-            case VIP -> random.nextBoolean() ? 1553 : 1693;
+            case GOKU_VIP -> 1553;
+            case CADIC_VIP -> 1693;
             default -> 2020;
         };
         return costume(id, bucket >= permanent, random);
@@ -82,7 +83,7 @@ public final class MysteryGiftRewards {
     static Reward material(Kind kind, RandomGenerator random) {
         int tier = switch (kind) {
             case GOKU_NORMAL, CADIC_NORMAL -> 0;
-            case FLOWER, VIP -> 1;
+            case FLOWER, GOKU_VIP, CADIC_VIP -> 1;
             case BLACK -> 2;
             default -> throw new IllegalArgumentException("Gift has no material rewards");
         };
